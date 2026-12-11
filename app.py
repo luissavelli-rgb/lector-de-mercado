@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
-from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion
+from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
 from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m
@@ -61,7 +61,7 @@ def velas(inst):
 
 
 c1, c2, c3 = st.columns(3)
-minutos = c1.selectbox("Vencimiento", [5, 15, 30, 60], index=1, format_func=lambda m: f"{m} minutos")
+minutos = c1.selectbox("Vencimiento", [5, 10, 15, 30, 60], index=2, format_func=lambda m: f"{m} minutos")
 pago = c2.number_input("Pago de Exnova (%)", 50, 100, 85, step=1, help="Lo que paga Exnova si aciertas, en este activo y vencimiento.")
 saldo = c3.number_input("Saldo (USD)", 5.0, 100000.0, 50.0, step=5.0)
 equilibrio = 100 / (1 + pago / 100)
@@ -355,6 +355,31 @@ if inactivos:
                 "".join(f"<span class='chip off'>{m}</span>" for m in inactivos), unsafe_allow_html=True)
 
 resumen = []
+def tabla_vencimientos(r):
+    """¿Con qué vencimiento funcionó mejor cada señal en los últimos 20 días?"""
+    eq = r["equilibrio"]
+    for c, titulo in (("rebote", "Rebote en piso/techo"), ("continuacion", "Continuación de tendencia")):
+        v = r["vencimientos"][c]
+        filas = [{"Vencimiento": f"{f['min']} min", "Acierto": f"{f['acierto']}%" if f["n"] else "—", "Casos": f["n"],
+                  "Peor caso probable": f"{f['lim']:.0f}%" if f["n"] else "—",
+                  "¿Supera tu {:.1f}%?".format(eq): ("✅ sí" if f["ventaja"] else ("pocos casos" if f["n"] < MIN_CASOS else "❌ no"))}
+                 for f in v["filas"]]
+        m = v["mejor"]
+        if m is None:
+            resumen = "todavía no hay casos suficientes para comparar vencimientos."
+        elif m["ventaja"]:
+            resumen = (f"el que mejor funcionó fue **{m['min']} min** ({m['acierto']}% en {m['n']} casos) y "
+                       f"**supera** el {eq:.1f}% que necesitas incluso en el peor caso probable.")
+        else:
+            resumen = (f"el que mejor funcionó fue **{m['min']} min** ({m['acierto']}% en {m['n']} casos), pero "
+                       f"**ninguno supera con seguridad** el {eq:.1f}% que necesitas. Si operas, que sea en demo o con el mínimo.")
+        st.markdown(f"**⏱️ {titulo}: ¿qué vencimiento funcionó mejor?** En los últimos 20 días, {resumen}")
+        st.dataframe(pd.DataFrame(filas), hide_index=True, width='stretch')
+    st.caption("Medido con las mismas señales en datos reales de 20 días (empate = pérdida). 'Peor caso probable' ya "
+               "descuenta la suerte de haber probado 5 vencimientos. Lo que funcionó estos días puede cambiar: es "
+               "estadística, no una promesa.")
+
+
 for r in resultados:
     resumen.append({"Mercado": r["nombre"], "Estado": ETIQUETA[r["estado"]],
                     "Dirección": (r.get("senal") or {}).get("dir", "—"),
@@ -397,6 +422,7 @@ for r in resultados:
                        if s["n"] else f"{c}: sin casos" for c, s in r["stats"].items()) +
                    f" · Precios hasta las {r['hora_datos'].tz_convert(BOG):%I:%M %p}. "
                    "Compara siempre con el precio de Exnova antes de decidir.")
+        tabla_vencimientos(r)
         if r["estado"] in ("senal", "cerca_piso", "cerca_techo", "noticia"):
             texto_whatsapp.append(f"\n*{nombre}*: {accion}")
         if r["estado"] in ("senal", "senal_sin_ventaja"):

@@ -81,6 +81,24 @@ def prueba_historica(df, sen, columna, minutos):
     return {"n": int(m.sum()), "acierto": round(100 * float(gana.mean()), 1)}
 
 
+VENCIMIENTOS = (5, 10, 15, 30, 60)
+Z_VARIOS = 2.054   # al comparar 5 vencimientos hay que exigir más (si no, uno "gana" por suerte)
+
+
+def por_vencimiento(df, sen, columna, equilibrio):
+    """Misma señal medida con cada vencimiento. Se dice cuál funcionó mejor en los últimos 20 días,
+    pero solo se le llama 'ventaja' si su límite bajo (corregido por probar 5 opciones) supera el equilibrio."""
+    filas = []
+    for m in VENCIMIENTOS:
+        s = prueba_historica(df, sen, columna, m)
+        lb = limite_bajo(s["acierto"], s["n"], z=Z_VARIOS) if s["n"] else 0.0
+        filas.append({"min": m, "n": s["n"], "acierto": s["acierto"], "lim": round(lb, 1),
+                      "ventaja": s["n"] >= MIN_CASOS and lb > equilibrio})
+    validas = [f for f in filas if f["n"] >= MIN_CASOS]
+    mejor = max(validas, key=lambda f: f["lim"]) if validas else None
+    return {"filas": filas, "mejor": mejor}
+
+
 def niveles(df, n=3):
     """Pisos y techos para mostrar: extremos de fractales (5 velas de 15 min) agrupados."""
     m15 = df[["high", "low", "close"]].resample("15min").agg({"high": "max", "low": "min", "close": "last"}).dropna().iloc[-288:]
@@ -141,6 +159,7 @@ def leer_mercado(m5: pd.DataFrame, minutos: int, pago_pct: float) -> dict:
         elif f.techo - f.close <= 1.0 * a:
             r["estado"] = "cerca_techo"
     r["ventajas"] = {c: tiene_ventaja(c) for c in stats}
+    r["vencimientos"] = {c: por_vencimiento(df, sen, c, equilibrio) for c in ("rebote", "continuacion")}
     return r
 
 
