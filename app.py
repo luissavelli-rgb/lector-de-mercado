@@ -17,7 +17,7 @@ for _mod in (_datos, _analisis, _lectura):
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles
+from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
 BOG = "America/Bogota"
@@ -31,6 +31,9 @@ st.markdown("""<style>
 .block-container{padding-top:1.2rem;max-width:860px}
 .tarjeta{border-radius:14px;padding:14px 16px;margin:6px 0 10px;background:rgba(127,127,127,.08);line-height:1.5}
 .grande{font-size:1.15rem;font-weight:600}
+.ya{border-radius:14px;padding:10px 12px;text-align:center;border:2px solid transparent}
+.ya-c{background:rgba(22,163,74,.16)}.ya-p{background:rgba(220,38,38,.16)}.ya-best{border-color:#facc15;box-shadow:0 0 12px rgba(250,204,21,.45)}
+.ya-num{font-size:2rem;font-weight:900;line-height:1.1}
 .radar{border-radius:12px;padding:10px 14px;margin:4px 0;border-left:8px solid}
 .r-call{background:rgba(22,163,74,.18);border-color:#16a34a}.r-put{background:rgba(220,38,38,.18);border-color:#dc2626}
 .r-gris{opacity:.62}.r-top{font-size:1.08rem;font-weight:800}
@@ -280,6 +283,73 @@ def caja_veredicto(pr, mins, eq):
             f"Para comparar: en cualquier momento de esos 20 días subió {pr['base_sube']:.0f}% de las veces.</div></div>")
 
 
+def panel_ya(inst, nombre, probs, m1, eq):
+    """¿Si entro AHORA, qué ha funcionado mejor: CALL o PUT, a 5 o 10 minutos?"""
+    # noticias fuertes cerca: manda sobre todo lo demás
+    cal = calendario()
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    if cal is not None and len(cal):
+        cerca = cal[cal.country.isin(MONEDAS[nombre]) & (cal.hora >= ahora - pd.Timedelta(minutes=15)) &
+                    (cal.hora <= ahora + pd.Timedelta(minutes=30))]
+        if len(cerca):
+            n0 = cerca.iloc[0]
+            st.error(f"📰 **NO OPERAR {nombre} ahora:** noticia fuerte {n0.country} «{n0.title}» a las "
+                     f"{n0.hora.tz_convert(BOG):%I:%M %p}. Alrededor de las noticias el precio salta sin aviso.")
+    opciones = []
+    for mm in (5, 10):
+        q = probs.get(mm)
+        if not q or q["n"] == 0:
+            continue
+        lo, hi = q["ic"]
+        opciones.append({"dir": "CALL", "min": mm, "pct": q["sube"], "peor": lo, "n": q["n"]})
+        opciones.append({"dir": "PUT", "min": mm, "pct": q["baja"], "peor": 100 - hi, "n": q["n"]})
+    st.markdown("### ⚡ Si entro AHORA")
+    if not opciones:
+        st.caption("Sin casos parecidos suficientes para medir ahora.")
+        return
+    mejor = max(opciones, key=lambda o: o["peor"])
+    cols = st.columns(len(opciones))
+    for col, o in zip(cols, opciones):
+        vale = o["peor"] > eq
+        clase = ("ya-c" if o["dir"] == "CALL" else "ya-p") + (" ya-best" if o is mejor else "")
+        flecha = "⬆️" if o["dir"] == "CALL" else "⬇️"
+        col.markdown(f"<div class='ya {clase}'><div><b>{flecha} {o['dir']} {o['min']} min</b></div>"
+                     f"<div class='ya-num' style='color:{'#22c55e' if o['dir'] == 'CALL' else '#ef4444'}'>{o['pct']:.0f}%</div>"
+                     f"<div style='font-size:.8rem'>{'✅ supera tu ' + format(eq, '.0f') + '%' if vale else '❌ no alcanza tu ' + format(eq, '.0f') + '%'}"
+                     f"</div><div style='font-size:.75rem;opacity:.75'>{o['n']} casos parecidos</div></div>",
+                     unsafe_allow_html=True)
+    if mejor["peor"] > eq:
+        st.success(f"Lo que mejor funcionó en momentos como este: **{mejor['dir']} {mejor['min']} min** "
+                   f"({mejor['pct']:.0f}%, y aun en el peor caso probable {mejor['peor']:.0f}%).")
+    else:
+        st.info(f"El más alto es **{mejor['dir']} {mejor['min']} min con {mejor['pct']:.0f}%**, pero ninguno supera con "
+                f"seguridad el {eq:.1f}% que necesitas: entrar ahora es casi lanzar una moneda. Mejor esperar una zona del radar.")
+    # patrones en las últimas velas de 1 min
+    pat = marcar_patrones(m1).iloc[-3:]
+    vistos = [(t, k) for t, k in pat.items() if k]
+    if vistos:
+        t, k = vistos[-1]
+        nom, direc, que = NOMBRES[k]
+        est5 = patrones_cache(inst, 5).get(k, {"n": 0})
+        hace = int((ahora - (t + pd.Timedelta(minutes=1))).total_seconds() // 60)
+        if est5.get("n", 0) >= 8:
+            dato = f"En los últimos días, a 5 min fue {'hacia arriba' if direc > 0 else 'hacia abajo'} el **{est5['acierto']:.0f}%** de {est5['n']} veces."
+            if est5["acierto"] < 45:
+                dato += " ⚠️ **Funcionó al revés**: no le creas mucho."
+            elif est5["ic"][0] > 50:
+                dato += " 💪 Es un patrón **fuerte** en este par."
+        else:
+            dato = "Pocos casos recientes para saber si funciona en este par."
+        texto = (f"{'🟢' if direc > 0 else '🔴'} **Patrón: {nom}** hace {max(hace, 0)} min ({que}). "
+                 f"Normalmente sugiere que el precio **{'SUBA' if direc > 0 else 'BAJE'}**. {dato}")
+        (st.success if direc > 0 else st.error)(texto)
+        clave = (nombre, k, str(t))
+        avis = st.session_state.setdefault("avisos_pat", set())
+        if clave not in avis:
+            avis.add(clave)
+            st.toast(f"{'🟢' if direc > 0 else '🔴'} {nombre}: {nom} — sugiere que {'suba' if direc > 0 else 'baje'}", icon="⚠️")
+
+
 @st.fragment(run_every="20s")
 def panel_vivo():
     if not mercado_abierto():
@@ -305,6 +375,7 @@ def panel_vivo():
     zs = zonas_cache(inst, ultima5, round(equilibrio, 1))
     nv = zs["_niveles"]
     p0 = float(m1.close.iloc[-1])
+    panel_ya(inst, vivo, probs, m1, equilibrio)
     # ---------- plan de entrada ----------
     st.markdown("### 🎯 Dónde entrar (medido en los últimos 20 días)")
     dist_p = (p0 - nv["piso"]) / nv["atr"]
@@ -463,6 +534,16 @@ def panel_vivo():
                 fig.add_annotation(x=x1, y=nivel, xanchor="right", yanchor=pos, showarrow=False,
                                    text=txt, font=dict(size=12 if j == 0 else 10, color="#fff"),
                                    bgcolor=col if j == 0 else "rgba(71,85,105,.85)", borderpad=3)
+    q10 = probs.get(10)
+    if q10 and q10["n"]:
+        sube10 = q10["sube"] >= q10["baja"]
+        pct10 = q10["sube"] if sube10 else q10["baja"]
+        firme = q10["veredicto"] != "neutral"
+        colr = ("22,163,74" if sube10 else "220,38,38")
+        fig.add_annotation(x=X([d.index[-1]])[0], y=p0, ax=60, ay=-55 if sube10 else 55, showarrow=True, arrowhead=3,
+                           arrowsize=1.6, arrowwidth=4, arrowcolor=f"rgba({colr},{1 if firme else .55})",
+                           text=f"<b>10 min: {'⬆ SUBE' if sube10 else '⬇ BAJA'} {pct10:.0f}%</b>" + ("" if firme else "<br>(casi 50/50)"),
+                           font=dict(color="#fff", size=13), bgcolor=f"rgba({colr},{.95 if firme else .6})", borderpad=4)
     fig.add_hline(y=p0, line=dict(color="#facc15", width=1), annotation_text=f"<b>ahora {p(p0)}</b>",
                   annotation_position="right", annotation_font=dict(color="#facc15"))
     fig.add_vline(x=t0.tz_convert(BOG), line=dict(color="rgba(250,204,21,.6)", width=1, dash="dot"))
