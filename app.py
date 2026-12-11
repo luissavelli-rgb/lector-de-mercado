@@ -155,7 +155,7 @@ tick();setInterval(tick,250);
 st.subheader("📺 En vivo (velas de 1 minuto)")
 c4, c5 = st.columns([2, 1])
 vivo = c4.selectbox("Mercado (solo los de las sesiones abiertas)", activos, key="vivo")
-mins_proy = c5.selectbox("Mirar hacia adelante", [15, 30, 60], index=1, format_func=lambda m: f"próximas {m} velas ({m} min)")
+mins_proy = c5.selectbox("Mirar hacia adelante", [5, 10, 15, 30, 60], index=3, format_func=lambda m: f"próximas {m} velas ({m} min)")
 reloj()
 
 VEREDICTO = {"alcista": ("v-alc", "🟢⬆️", "INCLINACIÓN AL ALZA"), "bajista": ("v-baj", "🔴⬇️", "INCLINACIÓN A LA BAJA"),
@@ -206,7 +206,7 @@ def panel_vivo():
         st.warning("Sin velas recientes.")
         return
     ultima5 = str(m5.index[-1])
-    probs = {mm: prob_cache(inst, ultima5, mm) for mm in (15, 30, 60)}
+    probs = {mm: prob_cache(inst, ultima5, mm) for mm in (5, 10, 15, 30, 60)}
     pr = probs[mins_proy]
     est_pat = patrones_cache(inst, mins_proy)
     a_favor, en_contra, dibujos, rsi1 = razones(m1, pr, est_pat, mins_proy)
