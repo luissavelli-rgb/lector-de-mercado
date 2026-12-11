@@ -50,6 +50,16 @@ st.markdown("""<style>
 .v-neu{background:rgba(127,127,127,.10);border:2px solid rgba(127,127,127,.45)}
 .barra{display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:8px;font-weight:700;font-size:.9rem;color:#fff}
 .barra div{display:flex;align-items:center;justify-content:center}
+.st-key-avisos{position:sticky;top:3.75rem;z-index:999;background:#0f172a;border:1px solid #334155;border-radius:12px;
+ padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
+@media (max-width:640px){.st-key-avisos{position:relative;top:0}}
+.aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
+.aviso-tit span,.aviso-vacio span{font-weight:400;font-size:.75rem;color:#94a3b8}
+.aviso-vacio{color:#cbd5e1;font-size:.9rem;padding:4px 2px}
+[class*="st-key-av_c"] button{background:rgba(22,163,74,.28);border:1px solid #16a34a;color:#fff;font-weight:700}
+[class*="st-key-av_p"] button{background:rgba(220,38,38,.28);border:1px solid #dc2626;color:#fff;font-weight:700}
+[class*="_nuevo_"] button{animation:pulso 1.1s ease-in-out 4}
+@keyframes pulso{50%{box-shadow:0 0 0 4px #facc15,0 0 16px #facc15}}
 </style>""", unsafe_allow_html=True)
 
 def _p_vivo(): pass
@@ -65,6 +75,7 @@ PAG_DET = st.Page(_p_det, title="Detalle de señal", icon="🔎", url_path="deta
 _pg = st.navigation([PAG_VIVO, PAG_HOR, PAG_HIST, PAG_DET], position="top")
 _pg.run()
 PAGINA = _pg.title
+ZONA_AVISOS = st.container(key="avisos")   # barra de oportunidades: siempre lo primero
 
 st.title("📈 Lector de Mercado")
 st.caption("Educativo: no es una recomendación de inversión ni una garantía.")
@@ -224,13 +235,8 @@ tick();setInterval(tick,250);
 </script>""", height=62)
 
 
-@st.fragment(run_every="30s")
-def radar():
-    """Mira todos los mercados abiertos a la vez y avisa dónde hay una entrada o una a punto de darse."""
-    if not mercado_abierto():
-        return
-    ahora = pd.Timestamp(datetime.now(timezone.utc))
-    seg = int((ahora.ceil("5min") - ahora).total_seconds())
+def calc_radar():
+    """Mercados abiertos tocando (o a punto de tocar) su piso o techo."""
     todos = []
     for m in activos:
         inst = MERCADOS[m]
@@ -248,12 +254,23 @@ def radar():
             continue
     bueno = lambda a: a["mejor"] is not None and a["mejor"]["ventaja"]
     todos.sort(key=lambda a: (not bueno(a), a["tipo"] != "senal", a.get("dist", 0)))
+    return todos
+
+
+@st.fragment(run_every="30s")
+def radar():
+    """Mira todos los mercados abiertos a la vez y avisa dónde hay una entrada o una a punto de darse."""
+    if not mercado_abierto():
+        return
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    seg = int((ahora.ceil("5min") - ahora).total_seconds())
+    todos = calc_radar()
+    bueno = lambda a: a["mejor"] is not None and a["mejor"]["ventaja"]
     with st.expander("📡 Radar: mercados tocando su piso o techo"):
         st.caption(f"Próxima vela de 5 min cierra en {seg // 60}:{seg % 60:02d}")
         if not todos:
             st.caption("Ningún mercado abierto está tocando ni a punto de tocar su piso o techo. Se revisa solo cada 30 s.")
             return
-        avisados = st.session_state.setdefault("avisados", set())
         for i, a in enumerate(todos[:8]):
             m = a["mejor"]
             stats = (f"mejor vencimiento <b>{m['min']} min</b> · acertó {m['acierto']:.0f}% en {m['n']} casos · "
@@ -273,11 +290,6 @@ def radar():
             if c2.button("Ver ▶", key=f"radar_{i}_{a['mercado']}_{a['clave']}", width='stretch'):
                 st.session_state["ir_a"] = a["mercado"]
                 st.rerun()
-            clave = (a["mercado"], a["clave"], a["tipo"], str(a["vela"]))
-            if clave not in avisados:
-                avisados.add(clave)
-                st.toast(("🔔 " if a["tipo"] == "senal" else "⏳ ") + f"{a['mercado']}: {flecha} · {a['titulo']}" +
-                         (" ✅" if bueno(a) else " (sin ventaja)"), icon="📡")
         st.caption("✅ = esa entrada superó tu equilibrio en los últimos 20 días; gris = no lo superó (solo demo). "
                    "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
 
@@ -291,7 +303,6 @@ def horarios_panel():
     if not prox:
         st.caption("No hay horarios en las próximas 24 h (fin de semana).")
         return
-    avis = st.session_state.setdefault("avisos_hor", set())
     vivos = {}
     for i, h in enumerate(prox[:2]):
         merc = h["mercado"]
@@ -323,18 +334,11 @@ def horarios_panel():
         if c2.button("Ver ▶", key=f"hor_{i}_{merc}_{h['slot']}", width='stretch'):
             st.session_state["ir_a"] = merc
             st.rerun()
-        clave = (merc, h["slot"], str(h["entrada"].date()))
-        if 0 < f <= 5 * 60 and clave not in avis:
-            avis.add(clave)
-            st.toast(f"⏰ {merc}: {flecha} {h['min']} min en {f // 60}:{f % 60:02d} ({h['win']:.0f}% en 10 meses)", icon="⏰")
     st.page_link(PAG_HOR, label="Ver todos los horarios de hoy, con resultados y detalles →", icon="⏰")
 
 
-@st.fragment(run_every="60s")
-def ranking():
-    """Tabla: en cada mercado abierto, la opción con más % ahora (CALL/PUT, 5 a 60 min)."""
-    if not mercado_abierto():
-        return
+def calc_ranking():
+    """Todas las opciones (CALL/PUT, 5-60 min) por encima de 50% en los mercados abiertos."""
     cal = calendario()
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     filas = []
@@ -367,6 +371,12 @@ def ranking():
                     filas.append(o)
         except Exception:
             continue
+    return filas
+
+
+def calc_gigantes():
+    """Velas de 5 min gigantes recién cerradas (para el rebote de 30 min)."""
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
     # ⚡ rebote después de una vela gigante (10 meses, 7 mercados juntos: 56.6% a 30 min en 1.263 casos)
     gigantes = []
     for m in activos:
@@ -387,9 +397,19 @@ def ranking():
                 gigantes.append((m, cuerpo, abs(cuerpo) / atr, t_ult))
         except Exception:
             continue
+    return gigantes
+
+
+@st.fragment(run_every="60s")
+def ranking():
+    """Tabla: en cada mercado abierto, la opción con más % ahora (CALL/PUT, 5 a 60 min)."""
+    if not mercado_abierto():
+        return
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    filas = calc_ranking()
+    gigantes = calc_gigantes()
     if gigantes:
         st.markdown("### ⚡ Vela gigante: posible rebote")
-        avis_g = st.session_state.setdefault("avisos_gig", set())
         for j, (m, cuerpo, veces, t_ult) in enumerate(gigantes):
             dirc = "PUT" if cuerpo > 0 else "CALL"
             flecha = "⬇️ PUT" if dirc == "PUT" else "⬆️ CALL"
@@ -404,23 +424,11 @@ def ranking():
             if c2.button("Ver ▶", key=f"gig_{j}_{m}", width='stretch'):
                 st.session_state["ir_a"] = m
                 st.rerun()
-            clave = (m, str(t_ult))
-            if clave not in avis_g:
-                avis_g.add(clave)
-                st.toast(f"⚡ {m}: vela gigante → {flecha} 30 min (57% en 10 meses)", icon="⚡")
     with st.expander("🏆 Dónde está el % más alto ahora (todos los mercados)"):
         if not filas:
             st.caption("Sin datos suficientes ahora.")
             return
         filas.sort(key=lambda x: (x["vale"] and not x["noticia"], x["pct"]), reverse=True)
-        fuertes = [o for o in filas if o["pct"] >= 60 and not o["noticia"]]
-        if fuertes:
-            o = fuertes[0]
-            avis = st.session_state.setdefault("avisos_rank", set())
-            clave = (o["mercado"], o["dir"], o["min"], ahora.floor("5min"))
-            if clave not in avis:
-                avis.add(clave)
-                st.toast(f"🔥 {o['mercado']}: {o['dir']} {o['min']} min · {o['pct']:.0f}%" + (" ✅" if o["vale"] else " (sin confirmar)"), icon="🏆")
         muestra = filas[:8]
         for i, o in enumerate(muestra):
             flecha = "⬆️ CALL" if o["dir"] == "CALL" else "⬇️ PUT"
@@ -699,6 +707,122 @@ def pagina_detalle():
         st.switch_page(PAG_VIVO)
 
 
+def _flecha(d):
+    return "⬆️ CALL" if d == "CALL" else "⬇️ PUT"
+
+
+def oportunidades():
+    """Todas las oportunidades del momento, la más fuerte primero (para la barra de avisos de arriba)."""
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    ops = []
+    # ⏰ horarios: desde 15 min antes hasta 1 min después de la entrada
+    for h_ in proximos(ahora, horas=1):
+        f = int(h_["falta"])
+        if f > 15 * 60:
+            continue
+        cuando = "AHORA" if f <= 60 else f"en {f // 60}:{f % 60:02d}"
+        ops.append({"prio": 0 if f <= 60 else 3, "mercado": h_["mercado"], "dir": h_["dir"],
+                    "corto": f"⏰ {h_['mercado']} {_flecha(h_['dir'])} {h_['min']}m · {cuando}",
+                    "largo": f"⏰ **Señal por horario: {h_['mercado']} {_flecha(h_['dir'])} {h_['min']} min.** Entrada a las "
+                             f"{h_['entrada'].tz_convert(BOG):%I:%M %p} (al cierre de la vela de 5 min de las "
+                             f"{h_['vela'].tz_convert(BOG):%I:%M %p}), vence {h_['vence'].tz_convert(BOG):%I:%M %p}. "
+                             f"Ganó {h_['win']:.0f}% de {h_['n']} días en 10 meses.",
+                    "id": ("hor", h_["mercado"], h_["slot"], str(h_["entrada"].date())),
+                    "detalle": (h_["mercado"], h_["slot"])})
+    if mercado_abierto():
+        try:
+            for m, cuerpo, veces, t_ult in calc_gigantes():
+                d = "PUT" if cuerpo > 0 else "CALL"
+                ops.append({"prio": 1, "mercado": m, "dir": d, "corto": f"⚡ {m} {_flecha(d)} 30m · 57%",
+                            "largo": f"⚡ **Vela gigante en {m}:** la vela de 5 min de las {t_ult.tz_convert(BOG):%I:%M %p} "
+                                     f"{'subió' if cuerpo > 0 else 'bajó'} {veces:.1f} veces lo normal. Posible rebote "
+                                     f"**{_flecha(d)} 30 min**: pasó en el 57% de 1.263 casos (10 meses, 7 mercados). "
+                                     "Ventaja pequeña. Vale hasta que cierre la próxima vela de 5 min.",
+                            "id": ("gig", m, str(t_ult))})
+        except Exception:
+            pass
+        try:
+            for a in calc_radar():
+                mj = a["mejor"]
+                if a["tipo"] != "senal" or mj is None or not mj["ventaja"]:
+                    continue
+                ops.append({"prio": 2, "mercado": a["mercado"], "dir": a["dir"],
+                            "corto": f"🔔 {a['mercado']} {_flecha(a['dir'])} {mj['min']}m · {mj['acierto']:.0f}%",
+                            "largo": f"🔔 **{a['mercado']}: {a['titulo']}** en la vela de 5 min que acaba de cerrar. "
+                                     f"Mejor vencimiento {mj['min']} min: acertó {mj['acierto']:.0f}% en {mj['n']} casos "
+                                     "(últimos 20 días). Vale hasta que cierre la próxima vela de 5 min.",
+                            "id": ("rad", a["mercado"], a["clave"], str(a["vela"]))})
+        except Exception:
+            pass
+        try:
+            filas = sorted(calc_ranking(), key=lambda o: (o["vale"], o["pct"]), reverse=True)
+        except Exception:
+            filas = []
+        usados = set()
+        for o in filas:
+            if o["pct"] < 60 or o["noticia"] or o["mercado"] in usados:
+                continue
+            usados.add(o["mercado"])
+            nota = (f"✅ Aun el peor caso probable ({o['peor']:.0f}%) supera tu equilibrio de {equilibrio:.0f}%." if o["vale"] else
+                    f"⚠️ Sin confirmar: el peor caso probable ({o['peor']:.0f}%) no alcanza tu {equilibrio:.0f}%. Solo para demo.")
+            ops.append({"prio": 2 if o["vale"] else 4, "mercado": o["mercado"], "dir": o["dir"],
+                        "corto": f"🔥 {o['mercado']} {_flecha(o['dir'])} {o['min']}m · {o['pct']:.0f}%" + (" ✅" if o["vale"] else ""),
+                        "largo": f"🔥 **{o['mercado']} {_flecha(o['dir'])} {o['min']} min:** en {o['n']} momentos parecidos de los "
+                                 f"últimos 20 días acertó {o['pct']:.0f}%. {nota}",
+                        "id": ("rank", o["mercado"], o["dir"], o["min"], str(ahora.floor("5min")))})
+            if len(usados) >= 3:
+                break
+    ops.sort(key=lambda o: o["prio"])
+    return ops
+
+
+def abrir_oportunidad(o):
+    st.session_state["ir_a"] = o["mercado"]
+    st.session_state["op_foco"] = o
+    st.switch_page(PAG_VIVO)
+
+
+@st.fragment(run_every="30s")
+def barra_avisos():
+    """Una sola barra arriba con las oportunidades del momento; al tocar una se abre ese mercado."""
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    hora_txt = f"revisado {ahora.tz_convert(BOG):%I:%M:%S %p}"
+    try:
+        ops = oportunidades()
+    except Exception:
+        ops = []
+    vistos = st.session_state.setdefault("avisos_vistos", set())
+    if not ops:
+        prox = next((x for x in proximos(ahora, horas=96) if x["falta"] > 0), None)
+        sig = ""
+        if prox:
+            e = prox["entrada"].tz_convert(BOG)
+            dia = "" if e.date() == ahora.tz_convert(BOG).date() else DIAS[e.dayofweek] + " "
+            sig = f" · próxima ⏰ {dia}{e:%I:%M %p}: {prox['mercado']} {_flecha(prox['dir'])} {prox['min']} min"
+        st.markdown(f"<div class='aviso-vacio'>🔔 Sin oportunidades ahora{sig} · <span>{hora_txt}</span></div>",
+                    unsafe_allow_html=True)
+        return
+    n_vis = min(len(ops), 3)
+    cols = st.columns([1.25] + [2] * n_vis + ([0.8] if len(ops) > n_vis else []), vertical_alignment="center")
+    cols[0].markdown(f"<div class='aviso-tit'>🔔 {len(ops)} {'oportunidad' if len(ops) == 1 else 'oportunidades'}"
+                     f"<br><span>{hora_txt}</span></div>", unsafe_allow_html=True)
+    for i, o in enumerate(ops[:n_vis]):
+        nuevo = o["id"] not in vistos
+        with cols[i + 1].container(key=f"av_{'c' if o['dir'] == 'CALL' else 'p'}_{'nuevo' if nuevo else 'visto'}_{i}"):
+            if st.button(("🆕 " if nuevo else "") + o["corto"], key=f"avb_{i}", width="stretch", help="Abrir el gráfico y los detalles"):
+                abrir_oportunidad(o)
+    if len(ops) > n_vis:
+        with cols[-1].popover(f"+{len(ops) - n_vis}", width="stretch"):
+            for j, o in enumerate(ops[n_vis:]):
+                if st.button(o["corto"], key=f"avm_{j}", width="stretch"):
+                    abrir_oportunidad(o)
+    vistos.update(o["id"] for o in ops)
+
+
+with ZONA_AVISOS:
+    barra_avisos()
+
+
 if PAGINA == "Horarios de hoy":
     pagina_horarios()
     st.stop()
@@ -720,6 +844,13 @@ if "ir_a" in st.session_state:
         foco = True
         st.success(f"📺 Mostrando **{destino}** en vivo." + ("" if destino not in inactivos else
                    " Ojo: está fuera de su sesión, se mueve poco."))
+        op = st.session_state.pop("op_foco", None)
+        if op and op.get("mercado") == destino:
+            st.info(op["largo"] + " Abajo: el gráfico en vivo y el **Si entro AHORA** de este mercado. "
+                    "Compara siempre con el precio de Exnova. Es análisis, no consejo financiero.")
+            if op.get("detalle"):
+                st.session_state["detalle"] = op["detalle"]
+                st.page_link(PAG_DET, label="Ver detalles y resultados de este horario", icon="🔎")
 if not foco:
     horarios_panel()
     ranking()
@@ -861,11 +992,6 @@ def panel_ya(inst, nombre, probs, m1, eq, zs=None):
         texto = (f"{'🟢' if direc > 0 else '🔴'} **Patrón: {nom}** hace {max(hace, 0)} min ({que}). "
                  f"Normalmente sugiere que el precio **{'SUBA' if direc > 0 else 'BAJE'}**. {dato}")
         (st.success if direc > 0 else st.error)(texto)
-        clave = (nombre, k, str(t))
-        avis = st.session_state.setdefault("avisos_pat", set())
-        if clave not in avis:
-            avis.add(clave)
-            st.toast(f"{'🟢' if direc > 0 else '🔴'} {nombre}: {nom} — sugiere que {'suba' if direc > 0 else 'baje'}", icon="⚠️")
 
 
 @st.fragment(run_every="20s")
