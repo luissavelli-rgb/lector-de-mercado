@@ -50,9 +50,10 @@ st.markdown("""<style>
 .v-neu{background:rgba(127,127,127,.10);border:2px solid rgba(127,127,127,.45)}
 .barra{display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:8px;font-weight:700;font-size:.9rem;color:#fff}
 .barra div{display:flex;align-items:center;justify-content:center}
-.st-key-avisos{position:sticky;top:64px;z-index:999;background:#0f172a;border:1px solid #334155;border-radius:12px;
+[data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:sticky;top:64px;z-index:999}
+.st-key-avisos{background:#0f172a;border:1px solid #334155;border-radius:12px;
  padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
-@media (max-width:640px){.st-key-avisos{position:relative;top:0}}
+@media (max-width:640px){[data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:relative;top:0}}
 .aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
 .aviso-tit span,.aviso-vacio span{font-weight:400;font-size:.75rem;color:#94a3b8}
 .aviso-vacio{color:#cbd5e1;font-size:.9rem;padding:4px 2px}
