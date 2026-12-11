@@ -854,7 +854,7 @@ if "ir_a" in st.session_state:
             components.html(f"<script>/*{datetime.now().timestamp()}*/let n=0;const t=setInterval(()=>{{n++;try{{"
                             "const e=window.parent.document.querySelector('.st-key-op_foco');"
                             "if(e){{const y=e.getBoundingClientRect().top;if(y<100||y>400)e.scrollIntoView({{block:'start'}});}}"
-                            "}}catch(x){{}}if(n>=12)clearInterval(t);}},300)</script>", height=0)
+                            "}}catch(x){{}}if(n>=12)clearInterval(t);}},300)</script>", height=1)
             if op.get("detalle"):
                 st.session_state["detalle"] = op["detalle"]
                 st.page_link(PAG_DET, label="Ver detalles y resultados de este horario", icon="🔎")
