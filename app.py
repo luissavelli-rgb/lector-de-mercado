@@ -53,7 +53,8 @@ st.markdown("""<style>
 [data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:sticky;top:64px;z-index:999}
 .st-key-avisos{background:#0f172a;border:1px solid #334155;border-radius:12px;
  padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
-@media (max-width:640px){[data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:relative;top:0}}
+@media (max-width:640px){.st-key-avisos [data-testid=stHorizontalBlock]{flex-wrap:nowrap!important;overflow-x:auto;gap:.4rem}
+ .st-key-avisos [data-testid=stColumn]{min-width:150px!important;flex:0 0 auto!important;width:auto!important}}
 .aviso-abierta{font-size:.86rem;color:#e2e8f0;border-top:1px solid #334155;padding-top:5px;margin-top:2px}
 .aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
 .aviso-tit span,.aviso-vacio span{font-weight:400;font-size:.75rem;color:#94a3b8}
@@ -115,6 +116,35 @@ with st.expander("⚙️ Ajustes: vencimiento, pago y saldo"):
     minutos = c1.selectbox("Vencimiento", [5, 10, 15, 30, 60], index=2, format_func=lambda m: f"{m} minutos")
     pago = c2.number_input("Pago de Exnova (%)", 50, 100, 85, step=1, help="Lo que paga Exnova si aciertas, en este activo y vencimiento.")
     saldo = c3.number_input("Saldo (USD)", 5.0, 100000.0, 50.0, step=5.0)
+    st.markdown("**🏦 Lo que Exnova ofrece ahora** · desmarca lo que Exnova tenga cerrado o no deje elegir. "
+                "La barra de arriba, el ranking, el radar y los horarios solo mostrarán lo que puedes operar.")
+    VENCS = [5, 10, 15, 30, 60]
+
+    def _guardar_exnova():
+        st.query_params["ex_m"] = ",".join(str(list(MERCADOS).index(m)) for m in st.session_state["ex_merc"])
+        st.query_params["ex_v"] = ",".join(str(v) for v in st.session_state["ex_min"])
+
+    if "ex_merc" not in st.session_state:      # al abrir: lo último guardado en el enlace, o todo marcado
+        try:
+            st.session_state["ex_merc"] = [list(MERCADOS)[int(i)] for i in st.query_params.get("ex_m", "").split(",") if i != ""] \
+                if "ex_m" in st.query_params else list(MERCADOS)
+            st.session_state["ex_min"] = [int(v) for v in st.query_params.get("ex_v", "").split(",") if v != "" and int(v) in VENCS] \
+                if "ex_v" in st.query_params else list(VENCS)
+        except Exception:
+            st.session_state["ex_merc"], st.session_state["ex_min"] = list(MERCADOS), list(VENCS)
+    e1, e2 = st.columns([3, 2])
+    e1.multiselect("Mercados disponibles en Exnova", list(MERCADOS), key="ex_merc", on_change=_guardar_exnova)
+    e2.multiselect("Vencimientos que ofrece", VENCS, key="ex_min", on_change=_guardar_exnova,
+                   format_func=lambda v: f"{v} min")
+EX_MERC = set(st.session_state.get("ex_merc", list(MERCADOS)))
+EX_MIN = set(st.session_state.get("ex_min", [5, 10, 15, 30, 60]))
+
+
+def puedo(m, mins=None):
+    """¿Se puede operar en Exnova ahora este mercado (y este vencimiento)?"""
+    return m in EX_MERC and (mins is None or mins in EX_MIN)
+
+
 equilibrio = 100 / (1 + pago / 100)
 monto = max(1.0, round(saldo * 0.01, 2))
 st.caption(f"Necesitas acertar más de **{equilibrio:.1f}%** para no perder (pago {pago}%). "
@@ -245,6 +275,8 @@ def calc_radar():
     """Mercados abiertos tocando (o a punto de tocar) su piso o techo."""
     todos = []
     for m in activos:
+        if not puedo(m):
+            continue
         inst = MERCADOS[m]
         try:
             m5 = velas(inst)
@@ -255,6 +287,10 @@ def calc_radar():
             precio = float(pr_now.close.iloc[-1]) if len(pr_now) else float(m5.close.iloc[-1])
             for a in radar_mercado(m5, zs, precio):
                 a["mercado"] = m
+                z = zs.get(a.get("clave"))
+                if z:   # el mejor vencimiento entre los que Exnova ofrece
+                    val = [f for f in z["filas"] if f["n"] >= 25 and f["min"] in EX_MIN]
+                    a["mejor"] = max(val, key=lambda f: f["lim"]) if val else None
                 todos.append(a)
         except Exception:
             continue
@@ -304,7 +340,7 @@ def radar():
 def horarios_panel():
     """Horarios del día en que un mercado casi siempre fue hacia el mismo lado (10 meses de datos)."""
     ahora = pd.Timestamp(datetime.now(timezone.utc))
-    prox = proximos(ahora, horas=96)
+    prox = [x for x in proximos(ahora, horas=96) if puedo(x["mercado"], x["min"])]
     st.markdown("#### ⏰ Próximas señales por horario")
     if not prox:
         st.caption("No hay horarios en las próximas 24 h (fin de semana).")
@@ -349,6 +385,8 @@ def calc_ranking():
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     filas = []
     for m in activos:
+        if not puedo(m):
+            continue
         inst = MERCADOS[m]
         try:
             m5 = velas(inst)
@@ -356,7 +394,7 @@ def calc_ranking():
                 continue
             ultima = str(m5.index[-1])
             ops = []
-            for mm in (5, 10, 15, 30, 60):
+            for mm in [v for v in (5, 10, 15, 30, 60) if v in EX_MIN]:
                 q = prob_cache(inst, ultima, mm)
                 if not q or q["n"] == 0:
                     continue
@@ -385,7 +423,11 @@ def calc_gigantes():
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     # ⚡ rebote después de una vela gigante (10 meses, 7 mercados juntos: 56.6% a 30 min en 1.263 casos)
     gigantes = []
+    if 30 not in EX_MIN:      # el rebote se mide a 30 min
+        return gigantes
     for m in activos:
+        if not puedo(m):
+            continue
         try:
             m5 = velas(MERCADOS[m])
             if len(m5) < 30:
@@ -632,6 +674,9 @@ def pagina_horarios():
         else:
             estado = f"⏳ entra en <b>{f // 3600} h {f % 3600 // 60:02d} min</b>" if f >= 3600 else f"⏳ entra en <b>{f // 60}:{f % 60:02d}</b>"
             clase = ("r-call" if h["dir"] == "CALL" else "r-put") + ("" if h is proxima else " r-gris")
+        if not puedo(merc, h["min"]):
+            estado += " · 🚫 no disponible en tu Exnova (Ajustes)"
+            clase += " r-gris"
         borde = " style='outline:2px solid #facc15'" if h is proxima else ""
         c1, c2, c3 = st.columns([5, 1, 1])
         c1.markdown(f"<div class='radar {clase}'{borde}><div class='r-top'>{h['entrada'].tz_convert(BOG):%I:%M %p} · {merc} · "
@@ -723,6 +768,8 @@ def oportunidades():
     ops = []
     # ⏰ horarios: desde 15 min antes hasta 1 min después de la entrada
     for h_ in proximos(ahora, horas=1):
+        if not puedo(h_["mercado"], h_["min"]):
+            continue
         f = int(h_["falta"])
         if f > 15 * 60:
             continue
@@ -800,7 +847,7 @@ def barra_avisos():
         ops = []
     vistos = st.session_state.setdefault("avisos_vistos", set())
     if not ops:
-        prox = next((x for x in proximos(ahora, horas=96) if x["falta"] > 0), None)
+        prox = next((x for x in proximos(ahora, horas=96) if x["falta"] > 0 and puedo(x["mercado"], x["min"])), None)
         sig = ""
         if prox:
             e = prox["entrada"].tz_convert(BOG)
