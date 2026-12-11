@@ -17,7 +17,7 @@ for _mod in (_datos, _analisis, _lectura):
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
+from lectura import wilson, probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
 BOG = "America/Bogota"
@@ -255,9 +255,10 @@ def ranking():
                 q = prob_cache(inst, ultima, mm)
                 if not q or q["n"] == 0:
                     continue
-                lo, hi = q["ic"]
-                ops.append({"dir": "CALL", "min": mm, "pct": q["sube"], "peor": lo, "n": q["n"]})
-                ops.append({"dir": "PUT", "min": mm, "pct": q["baja"], "peor": 100 - hi, "n": q["n"]})
+                # 10 opciones por mercado y nos quedamos con la mejor: margen más estricto (z=2.6) para no premiar la suerte
+                for d_, pct in (("CALL", q["sube"]), ("PUT", q["baja"])):
+                    lo = wilson(pct / 100 * q["n"], q["n"], 2.6)[0]
+                    ops.append({"dir": d_, "min": mm, "pct": pct, "peor": lo, "n": q["n"]})
             if not ops:
                 continue
             o = max(ops, key=lambda x: (x["pct"], x["peor"]))
