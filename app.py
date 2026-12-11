@@ -160,9 +160,27 @@ def velas1(inst):
     return df[df.index + pd.Timedelta(minutes=1) <= ahora]   # solo velas cerradas
 
 
+def velas_parcial(inst):
+    """Velas de 5 min cerradas + la vela de 5 min que se está formando (armada con las velas de 1 min)."""
+    m5 = velas(inst)
+    try:
+        m1 = velas1(inst)
+    except Exception:
+        return m5
+    if len(m5) == 0 or len(m1) == 0:
+        return m5
+    t = m5.index[-1] + pd.Timedelta(minutes=5)
+    r = m1[m1.index >= t]
+    if len(r) == 0:
+        return m5
+    parcial = pd.DataFrame({"open": [r.open.iloc[0]], "high": [r.high.max()], "low": [r.low.min()],
+                            "close": [r.close.iloc[-1]]}, index=pd.DatetimeIndex([t]))
+    return pd.concat([m5, parcial])
+
+
 @st.cache_data(ttl=60, show_spinner=False)
 def prob_cache(inst, ultima, mins):
-    return probabilidades(velas(inst), mins)
+    return probabilidades(velas_parcial(inst), mins)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -758,7 +776,9 @@ def panel_ya(inst, nombre, probs, m1, eq, zs=None):
         lo, hi = q["ic"]
         opciones.append({"dir": "CALL", "min": mm, "pct": q["sube"], "peor": lo, "n": q["n"]})
         opciones.append({"dir": "PUT", "min": mm, "pct": q["baja"], "peor": 100 - hi, "n": q["n"]})
-    st.markdown("### ⚡ Si entro AHORA")
+    st.markdown(f"### ⚡ Si entro AHORA <span style='font-size:.8rem;opacity:.7;font-weight:400'>· actualizado "
+                f"{pd.Timestamp(datetime.now(timezone.utc)).tz_convert(BOG):%I:%M:%S %p} con la vela de 1 min de las "
+                f"{(m1.index[-1]).tz_convert(BOG):%I:%M %p}</span>", unsafe_allow_html=True)
     if not opciones:
         st.caption("Sin casos parecidos suficientes para medir ahora.")
         return
@@ -849,7 +869,8 @@ def panel_vivo():
         st.warning("Sin velas recientes.")
         return
     ultima5 = str(m5.index[-1])
-    probs = {mm: prob_cache(inst, ultima5, mm) for mm in (5, 10, 15, 30, 60)}
+    ultima1 = str(m1.index[-1])   # se recalcula con cada vela de 1 min nueva (no solo cada 5 min)
+    probs = {mm: prob_cache(inst, ultima1, mm) for mm in (5, 10, 15, 30, 60)}
     pr = probs[mins_proy]
     est_pat = patrones_cache(inst, mins_proy)
     a_favor, en_contra, dibujos, rsi1 = razones(m1, pr, est_pat, mins_proy)
