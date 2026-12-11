@@ -54,7 +54,7 @@ st.markdown("""<style>
 .st-key-avisos{background:#0f172a;border:1px solid #334155;border-radius:12px;
  padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
 @media (max-width:640px){[data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:relative;top:0}}
-.st-key-op_foco{scroll-margin-top:140px}
+.st-key-op_foco{scroll-margin-top:170px}
 .aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
 .aviso-tit span,.aviso-vacio span{font-weight:400;font-size:.75rem;color:#94a3b8}
 .aviso-vacio{color:#cbd5e1;font-size:.9rem;padding:4px 2px}
@@ -77,6 +77,10 @@ PAG_DET = st.Page(_p_det, title="Detalle de señal", icon="🔎", url_path="deta
 _pg = st.navigation([PAG_VIVO, PAG_HOR, PAG_HIST, PAG_DET], position="top")
 _pg.run()
 PAGINA = _pg.title
+# La app está en español: que Chrome no la "traduzca" (cambiaba CALL por LLAMAR)
+components.html("<script>try{const d=window.parent.document;d.documentElement.lang='es';d.documentElement.setAttribute('translate','no');"
+                "if(!d.querySelector('meta[name=google]')){const m=d.createElement('meta');m.name='google';m.content='notranslate';d.head.appendChild(m);}}catch(x){}</script>",
+                height=1)
 ZONA_AVISOS = st.container(key="avisos")   # barra de oportunidades: siempre lo primero
 
 st.title("📈 Lector de Mercado")
@@ -853,7 +857,7 @@ if "ir_a" in st.session_state:
             # lleva la pantalla a esta explicación (si no, se queda donde estaba al tocar la barra)
             components.html(f"<script>/*{datetime.now().timestamp()}*/let n=0;const t=setInterval(()=>{{n++;try{{"
                             "const e=window.parent.document.querySelector('.st-key-op_foco');"
-                            "if(e){{const y=e.getBoundingClientRect().top;if(y<100||y>400)e.scrollIntoView({{block:'start'}});}}"
+                            "if(e){{const y=e.getBoundingClientRect().top;if(y<130||y>420)e.scrollIntoView({{block:'start'}});}}"
                             "}}catch(x){{}}if(n>=12)clearInterval(t);}},300)</script>", height=1)
             if op.get("detalle"):
                 st.session_state["detalle"] = op["detalle"]
