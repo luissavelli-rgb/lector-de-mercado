@@ -34,7 +34,8 @@ st.markdown("""<style>
 .block-container{padding-top:1.2rem;max-width:860px}
 .tarjeta{border-radius:14px;padding:14px 16px;margin:6px 0 10px;background:rgba(127,127,127,.08);line-height:1.5}
 .grande{font-size:1.15rem;font-weight:600}
-.ya{border-radius:14px;padding:10px 12px;text-align:center;border:2px solid transparent}
+.ya{border-radius:14px;padding:10px 12px;text-align:center;border:2px solid transparent;animation:flash 1.4s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 4px #60a5fa,0 0 18px #60a5fa;transform:scale(1.04)}100%{transform:scale(1)}}
 .ya-c{background:rgba(22,163,74,.16)}.ya-p{background:rgba(220,38,38,.16)}.ya-best{border-color:#facc15;box-shadow:0 0 12px rgba(250,204,21,.45)}
 .ya-num{font-size:2rem;font-weight:900;line-height:1.1}
 .radar{border-radius:12px;padding:10px 14px;margin:4px 0;border-left:8px solid}
@@ -158,6 +159,16 @@ def velas1(inst):
     df = df[~df.index.duplicated(keep="last")].sort_index()
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     return df[df.index + pd.Timedelta(minutes=1) <= ahora]   # solo velas cerradas
+
+
+def _refrescar():
+    """Botón Actualizar: borra los precios guardados para pedirlos de nuevo ya."""
+    for f in (minuto, precio_rapido, reciente, prob_cache):
+        try:
+            f.clear()
+        except Exception:
+            pass
+    st.session_state["refrescos"] = st.session_state.get("refrescos", 0) + 1
 
 
 def velas_parcial(inst):
@@ -718,10 +729,9 @@ st.subheader("📺 En vivo (velas de 1 minuto)")
 c4, c5 = st.columns([2, 1])
 vivo = c4.selectbox("Mercado (solo los de las sesiones abiertas)", activos, key="vivo")
 mins_proy = c5.selectbox("Mirar hacia adelante", [5, 10, 15, 30, 60], index=3, format_func=lambda m: f"próximos {m} min")
-c6, c7 = st.columns([3, 1])
 TF = {"1 min": 1, "5 min": 5, "10 min": 10, "15 min": 15, "30 min": 30, "1 hora": 60}
-tf_txt = c6.radio("Velas de", list(TF), index=0, horizontal=True, key="tf")
-grande = c7.toggle("Gráfico grande", key="grande")
+tf_txt = st.radio("Velas de", list(TF), index=0, horizontal=True, key="tf")
+grande = False   # pantalla completa: botón ⛶ arriba a la derecha del gráfico
 reloj()
 
 VEREDICTO = {"alcista": ("v-alc", "🟢⬆️", "INCLINACIÓN AL ALZA"), "bajista": ("v-baj", "🔴⬇️", "INCLINACIÓN A LA BAJA"),
@@ -776,9 +786,14 @@ def panel_ya(inst, nombre, probs, m1, eq, zs=None):
         lo, hi = q["ic"]
         opciones.append({"dir": "CALL", "min": mm, "pct": q["sube"], "peor": lo, "n": q["n"]})
         opciones.append({"dir": "PUT", "min": mm, "pct": q["baja"], "peor": 100 - hi, "n": q["n"]})
-    st.markdown(f"### ⚡ Si entro AHORA <span style='font-size:.8rem;opacity:.7;font-weight:400'>· actualizado "
-                f"{pd.Timestamp(datetime.now(timezone.utc)).tz_convert(BOG):%I:%M:%S %p} con la vela de 1 min de las "
-                f"{(m1.index[-1]).tz_convert(BOG):%I:%M %p}</span>", unsafe_allow_html=True)
+    st.markdown("### ⚡ Si entro AHORA")
+    ult = m1.index[-1] + pd.Timedelta(minutes=1)
+    atraso = int((ahora - ult).total_seconds() // 60)
+    cA, cB = st.columns([3, 1])
+    cA.caption(f"Revisado {ahora.tz_convert(BOG):%I:%M:%S %p} · último precio: vela de las {m1.index[-1].tz_convert(BOG):%I:%M %p}"
+               + (f" (**{atraso} min de retraso** del precio gratis)" if atraso >= 3 else "")
+               + ". Los % cambian despacio: salen de cientos de casos parecidos. Destellan cuando llega precio nuevo.")
+    cB.button("🔄 Actualizar", key="ya_refrescar", on_click=_refrescar, width='stretch')
     if not opciones:
         st.caption("Sin casos parecidos suficientes para medir ahora.")
         return
@@ -788,7 +803,7 @@ def panel_ya(inst, nombre, probs, m1, eq, zs=None):
         vale = o["peor"] > eq
         clase = ("ya-c" if o["dir"] == "CALL" else "ya-p") + (" ya-best" if o is mejor else "")
         flecha = "⬆️" if o["dir"] == "CALL" else "⬇️"
-        col.markdown(f"<div class='ya {clase}'><div><b>{flecha} {o['dir']} {o['min']} min</b></div>"
+        col.markdown(f"<div class='ya {clase}' data-v='{st.session_state.get('ya_nonce', '')}'><div><b>{flecha} {o['dir']} {o['min']} min</b></div>"
                      f"<div class='ya-num' style='color:{'#22c55e' if o['dir'] == 'CALL' else '#ef4444'}'>{o['pct']:.0f}%</div>"
                      f"<div style='font-size:.8rem'>{'✅ supera tu ' + format(eq, '.0f') + '%' if vale else '❌ no alcanza tu ' + format(eq, '.0f') + '%'}"
                      f"</div><div style='font-size:.75rem;opacity:.75'>{o['n']} casos parecidos</div></div>",
@@ -870,6 +885,7 @@ def panel_vivo():
         return
     ultima5 = str(m5.index[-1])
     ultima1 = str(m1.index[-1])   # se recalcula con cada vela de 1 min nueva (no solo cada 5 min)
+    st.session_state["ya_nonce"] = f"{ultima1}-{st.session_state.get('refrescos', 0)}"
     probs = {mm: prob_cache(inst, ultima1, mm) for mm in (5, 10, 15, 30, 60)}
     pr = probs[mins_proy]
     est_pat = patrones_cache(inst, mins_proy)
@@ -1070,7 +1086,7 @@ def panel_vivo():
         fig.add_vrect(x0=h["entrada"].tz_convert(BOG), x1=h["vence"].tz_convert(BOG), fillcolor=f"rgba({colh},.13)",
                       line_width=0, annotation_text=f"<b>⏰ {h['dir']} {h['min']} min · {h['win']:.0f}%</b>",
                       annotation_position="top left", annotation_font=dict(color=f"rgb({colh})", size=12))
-    fig.update_layout(height=820 if grande else 520, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
+    fig.update_layout(height=600, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
                       legend=dict(orientation="h", y=1.08, font=dict(size=11)), hovermode="x unified",
                       dragmode="pan", uirevision=f"{vivo}-{tf}")
     fig.update_xaxes(hoverformat="%d/%m %I:%M %p" if tf >= 30 else "%I:%M:%S %p",
