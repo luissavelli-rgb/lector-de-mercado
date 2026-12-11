@@ -728,7 +728,7 @@ def oportunidades():
             continue
         cuando = "AHORA" if f <= 60 else f"en {f // 60}:{f % 60:02d}"
         ops.append({"prio": 0 if f <= 60 else 3, "mercado": h_["mercado"], "dir": h_["dir"],
-                    "corto": f"⏰ {h_['mercado']} {_flecha(h_['dir'])} {h_['min']}m · {cuando}",
+                    "corto": f"⏰ {h_['mercado']} {_flecha(h_['dir'])} {h_['min']}m · {h_['win']:.0f}% · {cuando}",
                     "largo": f"⏰ **Señal por horario: {h_['mercado']} {_flecha(h_['dir'])} {h_['min']} min.** Entrada a las "
                              f"{h_['entrada'].tz_convert(BOG):%I:%M %p} (al cierre de la vela de 5 min de las "
                              f"{h_['vela'].tz_convert(BOG):%I:%M %p}), vence {h_['vence'].tz_convert(BOG):%I:%M %p}. "
@@ -804,7 +804,7 @@ def barra_avisos():
         if prox:
             e = prox["entrada"].tz_convert(BOG)
             dia = "" if e.date() == ahora.tz_convert(BOG).date() else DIAS[e.dayofweek] + " "
-            sig = f" · próxima ⏰ {dia}{e:%I:%M %p}: {prox['mercado']} {_flecha(prox['dir'])} {prox['min']} min"
+            sig = f" · próxima ⏰ {dia}{e:%I:%M %p}: {prox['mercado']} {_flecha(prox['dir'])} {prox['min']} min · acertó {prox['win']:.0f}%"
         st.markdown(f"<div class='aviso-vacio'>🔔 Sin oportunidades ahora{sig} · <span>{hora_txt}</span></div>",
                     unsafe_allow_html=True)
         return
@@ -815,7 +815,7 @@ def barra_avisos():
     for i, o in enumerate(ops[:n_vis]):
         nuevo = o["id"] not in vistos
         with cols[i + 1].container(key=f"av_{'c' if o['dir'] == 'CALL' else 'p'}_{'nuevo' if nuevo else 'visto'}_{i}"):
-            if st.button(("🆕 " if nuevo else "") + o["corto"], key=f"avb_{i}", width="stretch", help="Abrir el gráfico y los detalles"):
+            if st.button(("🆕 " if nuevo else "") + o["corto"], key=f"avb_{i}", width="stretch", help="El % es cuántas veces acertó esta señal en casos parecidos. Toca para abrir el gráfico y los detalles."):
                 abrir_oportunidad(o)
     if len(ops) > n_vis:
         with cols[-1].popover(f"+{len(ops) - n_vis}", width="stretch"):
@@ -854,11 +854,7 @@ if "ir_a" in st.session_state:
         if op and op.get("mercado") == destino:
             st.container(key="op_foco").info(op["largo"] + " Abajo: el gráfico en vivo y el **Si entro AHORA** de este mercado. "
                                              "Compara siempre con el precio de Exnova. Es análisis, no consejo financiero.")
-            # lleva la pantalla a esta explicación (si no, se queda donde estaba al tocar la barra)
-            components.html(f"<script>/*{datetime.now().timestamp()}*/let n=0;const t=setInterval(()=>{{n++;try{{"
-                            "const e=window.parent.document.querySelector('.st-key-op_foco');"
-                            "if(e){{const y=e.getBoundingClientRect().top;if(y<130||y>420)e.scrollIntoView({{block:'start'}});}}"
-                            "}}catch(x){{}}if(n>=12)clearInterval(t);}},300)</script>", height=1)
+            st.session_state["bajar_a_foco"] = True
             if op.get("detalle"):
                 st.session_state["detalle"] = op["detalle"]
                 st.page_link(PAG_DET, label="Ver detalles y resultados de este horario", icon="🔎")
@@ -1274,6 +1270,12 @@ if foco:
     horarios_panel()
     ranking()
     radar()
+if st.session_state.pop("bajar_a_foco", False):
+    # al final, cuando ya está todo dibujado: lleva la pantalla a la explicación de la oportunidad tocada
+    components.html(f"<script>/*{datetime.now().timestamp()}*/let n=0;const t=setInterval(()=>{{n++;try{{"
+                    "const e=window.parent.document.querySelector('.st-key-op_foco');"
+                    "if(e){{const y=e.getBoundingClientRect().top;if(y<130||y>420)e.scrollIntoView({{block:'start'}});}}"
+                    "}}catch(x){{}}if(n>=8)clearInterval(t);}},400)</script>", height=1)
 
 
 
