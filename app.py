@@ -54,7 +54,7 @@ st.markdown("""<style>
 .st-key-avisos{background:#0f172a;border:1px solid #334155;border-radius:12px;
  padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
 @media (max-width:640px){[data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:relative;top:0}}
-.st-key-op_foco{scroll-margin-top:170px}
+.aviso-abierta{font-size:.86rem;color:#e2e8f0;border-top:1px solid #334155;padding-top:5px;margin-top:2px}
 .aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
 .aviso-tit span,.aviso-vacio span{font-weight:400;font-size:.75rem;color:#94a3b8}
 .aviso-vacio{color:#cbd5e1;font-size:.9rem;padding:4px 2px}
@@ -785,6 +785,7 @@ def oportunidades():
 def abrir_oportunidad(o):
     st.session_state["ir_a"] = o["mercado"]
     st.session_state["op_foco"] = o
+    st.session_state["op_abierta"] = o
     st.switch_page(PAG_VIVO)
 
 
@@ -807,6 +808,7 @@ def barra_avisos():
             sig = f" · próxima ⏰ {dia}{e:%I:%M %p}: {prox['mercado']} {_flecha(prox['dir'])} {prox['min']} min · acertó {prox['win']:.0f}%"
         st.markdown(f"<div class='aviso-vacio'>🔔 Sin oportunidades ahora{sig} · <span>{hora_txt}</span></div>",
                     unsafe_allow_html=True)
+        _abierta()
         return
     n_vis = min(len(ops), 3)
     cols = st.columns([1.25] + [2] * n_vis + ([0.8] if len(ops) > n_vis else []), vertical_alignment="center")
@@ -823,6 +825,20 @@ def barra_avisos():
                 if st.button(o["corto"], key=f"avm_{j}", width="stretch"):
                     abrir_oportunidad(o)
     vistos.update(o["id"] for o in ops)
+    _abierta()
+
+
+def _abierta():
+    """Debajo de la barra (siempre visible): la oportunidad que se abrió, con su explicación."""
+    o = st.session_state.get("op_abierta")
+    if not o:
+        return
+    c1, c2 = st.columns([12, 1], vertical_alignment="center")
+    c1.markdown(f"<div class='aviso-abierta'>📌 <b>Abriste:</b> " +
+                o["largo"].replace("**", "") + "</div>", unsafe_allow_html=True)
+    if c2.button("✕", key="cerrar_abierta", help="Quitar esta explicación"):
+        st.session_state.pop("op_abierta", None)
+        st.rerun(scope="fragment")
 
 
 with ZONA_AVISOS:
@@ -854,7 +870,6 @@ if "ir_a" in st.session_state:
         if op and op.get("mercado") == destino:
             st.container(key="op_foco").info(op["largo"] + " Abajo: el gráfico en vivo y el **Si entro AHORA** de este mercado. "
                                              "Compara siempre con el precio de Exnova. Es análisis, no consejo financiero.")
-            st.session_state["bajar_a_foco"] = True
             if op.get("detalle"):
                 st.session_state["detalle"] = op["detalle"]
                 st.page_link(PAG_DET, label="Ver detalles y resultados de este horario", icon="🔎")
@@ -1270,12 +1285,6 @@ if foco:
     horarios_panel()
     ranking()
     radar()
-if st.session_state.pop("bajar_a_foco", False):
-    # al final, cuando ya está todo dibujado: lleva la pantalla a la explicación de la oportunidad tocada
-    components.html(f"<script>/*{datetime.now().timestamp()}*/let n=0;const t=setInterval(()=>{{n++;try{{"
-                    "const e=window.parent.document.querySelector('.st-key-op_foco');"
-                    "if(e){{const y=e.getBoundingClientRect().top;if(y<130||y>420)e.scrollIntoView({{block:'start'}});}}"
-                    "}}catch(x){{}}if(n>=8)clearInterval(t);}},400)</script>", height=1)
 
 
 
