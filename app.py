@@ -5,10 +5,10 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 import importlib, os
-import datos as _datos, analisis as _analisis, lectura as _lectura
+import datos as _datos, analisis as _analisis, lectura as _lectura, horarios as _horarios
 
 # En Streamlit Cloud, al subir código nuevo los módulos ya importados no se recargan solos.
-for _mod in (_datos, _analisis, _lectura):
+for _mod in (_datos, _analisis, _lectura, _horarios):
     _mt = os.path.getmtime(_mod.__file__)
     _antes = getattr(_mod, "_mtime", None)
     if (_antes is None and _mod is not _datos) or (_antes is not None and _mt > _antes):
@@ -17,6 +17,7 @@ for _mod in (_datos, _analisis, _lectura):
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
+from horarios import proximos, en_vivo, HORARIOS
 from lectura import wilson, probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
@@ -235,6 +236,60 @@ def radar():
                "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
 
 
+@st.fragment(run_every="30s")
+def horarios_panel():
+    """Horarios del día en que un mercado casi siempre fue hacia el mismo lado (10 meses de datos)."""
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    prox = proximos(ahora, horas=24)
+    st.markdown("### ⏰ Horarios con ventaja (10 meses de datos)")
+    if not prox:
+        st.caption("No hay horarios en las próximas 24 h (fin de semana).")
+        return
+    avis = st.session_state.setdefault("avisos_hor", set())
+    vivos = {}
+    for i, h in enumerate(prox[:5]):
+        merc = h["mercado"]
+        if merc not in vivos:
+            try:
+                vivos[merc] = en_vivo(velas(MERCADOS[merc]), merc)
+            except Exception:
+                vivos[merc] = {}
+        lv = vivos[merc].get(h["slot"], [])
+        g = sum(w for _, w in lv)
+        en_v = f"en vivo desde 12 dic: {g} de {len(lv)}" if lv else "en vivo desde 12 dic: aún sin casos"
+        flecha = "⬆️ CALL" if h["dir"] == "CALL" else "⬇️ PUT"
+        f = int(h["falta"])
+        if f <= 60:
+            cuando = "🟢 <b>ENTRA AHORA</b>"
+        elif f <= 15 * 60:
+            cuando = f"⏳ entra en <b>{f // 60}:{f % 60:02d}</b>"
+        else:
+            cuando = f"entra a las {h['entrada'].tz_convert(BOG):%I:%M %p}"
+        clase = ("r-call" if h["dir"] == "CALL" else "r-put") + ("" if f <= 15 * 60 else " r-gris")
+        c1, c2 = st.columns([5, 1])
+        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{h['entrada'].tz_convert(BOG):%I:%M %p} · {merc} · "
+                    f"{flecha} {h['min']} min</div><div>{cuando} (al cierre de la vela de 5 min de las "
+                    f"{h['vela'].tz_convert(BOG):%I:%M %p}) · vence {h['vence'].tz_convert(BOG):%I:%M %p}</div>"
+                    f"<div style='font-size:.88rem;margin-top:3px'>ganó <b>{h['win']:.0f}%</b> de {h['n']} días · "
+                    f"{h['meses']} meses por encima de tu equilibrio · {en_v}</div></div>", unsafe_allow_html=True)
+        if c2.button("Ver ▶", key=f"hor_{i}_{merc}_{h['slot']}", width='stretch'):
+            st.session_state["ir_a"] = merc
+            st.rerun()
+        clave = (merc, h["slot"], str(h["entrada"].date()))
+        if 0 < f <= 5 * 60 and clave not in avis:
+            avis.add(clave)
+            st.toast(f"⏰ {merc}: {flecha} {h['min']} min en {f // 60}:{f % 60:02d} ({h['win']:.0f}% en 10 meses)", icon="⏰")
+    with st.expander("Ver todos los horarios (hora de Bogotá)"):
+        filas = [{"Entrada": h["entrada"].tz_convert(BOG).strftime("%a %I:%M %p"), "Mercado": h["mercado"],
+                  "Opción": f"{h['dir']} {h['min']} min", "Ganó (10 meses)": f"{h['win']:.0f}%", "Meses buenos": h["meses"]}
+                 for h in prox]
+        st.dataframe(pd.DataFrame(filas), hide_index=True, width='stretch')
+    st.caption("Cómo se encontró: 10 meses de velas (feb-dic 2026). Se revisaron ~5.400 horarios; sólo quedan los que "
+               "ganaron en los primeros meses Y en los últimos (que no se usaron para elegirlos) y en 9+ de 11 meses. "
+               "Aun así alguno puede ser suerte: por eso se cuenta 'en vivo' desde el 12 dic. Si un horario baja de 54% "
+               "en vivo después de 20 casos, se quita. Ojo con noticias fuertes a esa hora.")
+
+
 @st.fragment(run_every="60s")
 def ranking():
     """Tabla: en cada mercado abierto, la opción con más % ahora (CALL/PUT, 5 a 60 min)."""
@@ -321,6 +376,7 @@ if "ir_a" in st.session_state:
     destino = st.session_state.pop("ir_a")
     if destino in activos:
         st.session_state["vivo"] = destino
+horarios_panel()
 ranking()
 radar()
 
@@ -667,6 +723,13 @@ def panel_vivo():
     fig.add_hline(y=p0, line=dict(color="#facc15", width=1), annotation_text=f"<b>ahora {p(p0)}</b>",
                   annotation_position="right", annotation_font=dict(color="#facc15"))
     fig.add_vline(x=t0.tz_convert(BOG), line=dict(color="rgba(250,204,21,.6)", width=1, dash="dot"))
+    for h in proximos(horas=1.5):
+        if h["mercado"] != vivo:
+            continue
+        colh = "22,163,74" if h["dir"] == "CALL" else "220,38,38"
+        fig.add_vrect(x0=h["entrada"].tz_convert(BOG), x1=h["vence"].tz_convert(BOG), fillcolor=f"rgba({colh},.13)",
+                      line_width=0, annotation_text=f"<b>⏰ {h['dir']} {h['min']} min · {h['win']:.0f}%</b>",
+                      annotation_position="top left", annotation_font=dict(color=f"rgb({colh})", size=12))
     fig.update_layout(height=820 if grande else 520, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
                       legend=dict(orientation="h", y=1.08, font=dict(size=11)), hovermode="x unified",
                       dragmode="pan", uirevision=f"{vivo}-{tf}")
