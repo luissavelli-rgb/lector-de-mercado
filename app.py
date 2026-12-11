@@ -472,7 +472,17 @@ def panel_vivo():
                           annotation_font=dict(size=10, color="#ef4444"))
     # patrones y estructura
     inicio = d.index[0]
-    patrones = [x for x in dibujos if x["tipo"] == "patron" and x["x"] >= inicio][-6:] if tf == 1 else []
+    patrones = []
+    if tf == 1:
+        for x in dibujos:
+            if x["tipo"] != "patron" or x["x"] < inicio:
+                continue
+            # mismo patrón seguido (p. ej. 3 cuervos en velas 1, 2 y 3): una sola etiqueta
+            if patrones and patrones[-1]["texto"] == x["texto"] and (x["x"] - patrones[-1]["x"]) <= pd.Timedelta(minutes=5):
+                patrones[-1] = x
+                continue
+            patrones.append(x)
+        patrones = patrones[-6:]
     for x in patrones:
         verde = x["dir"] > 0
         fig.add_annotation(x=x["x"].tz_convert(BOG), y=x["y"], text=f"<b>{'▲' if verde else '▼'} {x['texto']}</b>",
