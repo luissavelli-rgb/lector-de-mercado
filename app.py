@@ -31,7 +31,7 @@ ETIQUETA = {"senal": "🟢 Señal con ventaja", "cerca_piso": "🟡 Cerca del pi
             "rompio_techo": "🔺 Rompió el techo: esperar", "esperar": "⏸️ Esperar", "error": "⚠️ Sin datos"}
 
 st.markdown("""<style>
-.block-container{padding-top:1.2rem;max-width:860px}
+.block-container{padding-top:3.4rem;max-width:860px}
 .tarjeta{border-radius:14px;padding:14px 16px;margin:6px 0 10px;background:rgba(127,127,127,.08);line-height:1.5}
 .grande{font-size:1.15rem;font-weight:600}
 .ya{border-radius:14px;padding:10px 12px;text-align:center;border:2px solid transparent;animation:flash 1.4s ease-out}
@@ -50,7 +50,7 @@ st.markdown("""<style>
 .v-neu{background:rgba(127,127,127,.10);border:2px solid rgba(127,127,127,.45)}
 .barra{display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:8px;font-weight:700;font-size:.9rem;color:#fff}
 .barra div{display:flex;align-items:center;justify-content:center}
-.st-key-avisos{position:sticky;top:3.75rem;z-index:999;background:#0f172a;border:1px solid #334155;border-radius:12px;
+.st-key-avisos{position:sticky;top:64px;z-index:999;background:#0f172a;border:1px solid #334155;border-radius:12px;
  padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
 @media (max-width:640px){.st-key-avisos{position:relative;top:0}}
 .aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
