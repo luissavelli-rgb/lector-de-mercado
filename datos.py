@@ -1,4 +1,4 @@
-"""Precios en vivo gratuitos (Dukascopy) y calendario económico (Forex Factory)."""
+﻿"""Precios en vivo gratuitos (Dukascopy) y calendario económico (Forex Factory)."""
 from datetime import datetime, timedelta, timezone
 import pandas as pd
 import requests

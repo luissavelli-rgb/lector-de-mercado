@@ -1,11 +1,13 @@
-"""Lector de Mercado · opciones binarias en Exnova (educativo). streamlit run app.py"""
+﻿"""Lector de Mercado · opciones binarias en Exnova (educativo). streamlit run app.py"""
 from datetime import datetime, timezone
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
-                   cierre_semanal, SESIONES_POR_MERCADO)
+                   cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
+from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
 BOG = "America/Bogota"
@@ -19,6 +21,15 @@ st.markdown("""<style>
 .block-container{padding-top:1.2rem;max-width:860px}
 .tarjeta{border-radius:14px;padding:14px 16px;margin:6px 0 10px;background:rgba(127,127,127,.08);line-height:1.5}
 .grande{font-size:1.15rem;font-weight:600}
+.chip{display:inline-block;padding:4px 11px;border-radius:999px;margin:3px 4px 3px 0;font-size:.92rem}
+.on{background:rgba(34,197,94,.20);font-weight:700}
+.off{background:rgba(127,127,127,.10);color:#8b8b8b;opacity:.55;text-decoration:line-through}
+.veredicto{border-radius:14px;padding:14px 16px;margin:8px 0;line-height:1.45}
+.v-alc{background:rgba(34,197,94,.16);border:2px solid #22c55e}
+.v-baj{background:rgba(239,68,68,.14);border:2px solid #ef4444}
+.v-neu{background:rgba(127,127,127,.10);border:2px solid rgba(127,127,127,.45)}
+.barra{display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:8px;font-weight:700;font-size:.9rem;color:#fff}
+.barra div{display:flex;align-items:center;justify-content:center}
 </style>""", unsafe_allow_html=True)
 
 st.title("📈 Lector de Mercado")
@@ -64,10 +75,23 @@ def h(t):
 
 DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 sesiones = horario_sesiones()
-with st.expander("🕒 Horario de los mercados hoy (hora de Bogotá)", expanded=False):
-    st.dataframe(pd.DataFrame([{"Sesión": n, "Abre": f"{DIAS[a.day_of_week]} {h(a)}", "Cierra": f"{DIAS[c.day_of_week]} {h(c)}",
-                                "Ahora": "🟢 abierta" if ab else "cerrada"} for n, a, c, ab in sesiones]),
-                 hide_index=True, width='stretch')
+abiertas = {n for n, a, c, ab in sesiones if ab}
+PARES_SESION = {s: [m for m, ss in SESIONES_POR_MERCADO.items() if s in ss] for s in SESIONES}
+activos = [m for m in MERCADOS if set(SESIONES_POR_MERCADO[m]) & abiertas]
+inactivos = [m for m in MERCADOS if m not in activos]
+if not activos:          # por si acaso: nunca dejar la app vacía
+    activos, inactivos = list(MERCADOS), []
+
+with st.expander("🕒 Sesiones y pares que se mueven ahora (hora de Bogotá)", expanded=True):
+    tabla_s = pd.DataFrame([{"Sesión": n, "Abre": f"{DIAS[a.day_of_week]} {h(a)}", "Cierra": f"{DIAS[c.day_of_week]} {h(c)}",
+                             "Ahora": "🟢 abierta" if ab else "cerrada", "Pares que mueve": ", ".join(PARES_SESION[n])}
+                            for n, a, c, ab in sesiones])
+    gris = lambda fila: ["color:#7c7c7c" if fila["Ahora"] == "cerrada" else "font-weight:bold" for _ in fila]
+    st.dataframe(tabla_s.style.apply(gris, axis=1), hide_index=True, width='stretch')
+    st.markdown("**Pares para operar ahora:** " + "".join(f"<span class='chip on'>🟢 {m}</span>" for m in activos) +
+                ("<br><span style='font-size:.85rem;opacity:.7'>Fuera de su sesión (poco movimiento, mejor no):</span> " +
+                 "".join(f"<span class='chip off'>{m}</span>" for m in inactivos) if inactivos else ""),
+                unsafe_allow_html=True)
     cs = cierre_semanal()
     st.caption(f"El mercado real cierra el {DIAS[cs.day_of_week]} {h(cs)} y reabre el domingo a la misma hora. "
                "El oro además pausa una hora cada día a esa misma hora. Fuera de ese horario Exnova solo muestra OTC: no operar.")
@@ -86,10 +110,84 @@ def minuto(inst):
     return velas_1m(inst, 4)
 
 
+@st.cache_data(ttl=900, show_spinner=False)
+def minuto_hist(inst):
+    return velas_1m(inst, 72)
+
+
+def velas1(inst):
+    df = pd.concat([minuto_hist(inst), minuto(inst)])
+    df = df[~df.index.duplicated(keep="last")].sort_index()
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    return df[df.index + pd.Timedelta(minutes=1) <= ahora]   # solo velas cerradas
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def prob_cache(inst, ultima, mins):
+    return probabilidades(velas(inst), mins)
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def patrones_cache(inst, mins):
+    return stats_patrones(minuto_hist(inst), mins)
+
+
+def reloj():
+    """Hora de Bogotá con segundos y cuenta regresiva del cierre de cada vela (corre en el navegador)."""
+    components.html("""
+<div id="r" style="font-family:'Source Sans Pro',sans-serif;display:flex;flex-wrap:wrap;gap:6px"></div>
+<script>
+const f2=x=>String(x).padStart(2,'0'), mmss=s=>Math.floor(s/60)+':'+f2(s%60);
+const pill=(t,v,c)=>`<div style="background:${c};color:#fff;border-radius:10px;padding:4px 11px">
+ <div style="font-size:11px;opacity:.85">${t}</div><b style="font-size:19px;font-variant-numeric:tabular-nums">${v}</b></div>`;
+const opt={timeZone:'America/Bogota',hour:'numeric',minute:'2-digit',hour12:true};
+function tick(){const n=new Date(),s=n.getUTCSeconds(),m=n.getUTCMinutes();
+ const hora=n.toLocaleTimeString('es-CO',{...opt,second:'2-digit'});
+ const ini=new Date(Math.floor(n.getTime()/60000)*60000).toLocaleTimeString('es-CO',opt);
+ const r1=60-s,r5=(4-m%5)*60+60-s,r15=(14-m%15)*60+60-s;
+ document.getElementById('r').innerHTML=pill('Hora Bogotá',hora,'#111827')+
+  pill('Vela 1 min ('+ini+') cierra en',mmss(r1),r1<=10?'#b91c1c':'#1d4ed8')+
+  pill('Vela 5 min cierra en',mmss(r5),'#334155')+pill('Vela 15 min cierra en',mmss(r15),'#334155');}
+tick();setInterval(tick,250);
+</script>""", height=62)
+
+
 st.subheader("📺 En vivo (velas de 1 minuto)")
 c4, c5 = st.columns([2, 1])
-vivo = c4.selectbox("Mercado", list(MERCADOS), key="vivo")
-mins_proy = c5.selectbox("Proyección", [30, 60], format_func=lambda m: f"próximos {m} min")
+vivo = c4.selectbox("Mercado (solo los de las sesiones abiertas)", activos, key="vivo")
+mins_proy = c5.selectbox("Mirar hacia adelante", [15, 30, 60], index=1, format_func=lambda m: f"próximas {m} velas ({m} min)")
+reloj()
+
+VEREDICTO = {"alcista": ("v-alc", "🟢⬆️", "INCLINACIÓN AL ALZA"), "bajista": ("v-baj", "🔴⬇️", "INCLINACIÓN A LA BAJA"),
+             "neutral": ("v-neu", "⚖️", "SIN INCLINACIÓN CONFIABLE")}
+
+
+def caja_veredicto(pr, mins, eq):
+    if pr["n"] == 0:
+        return "<div class='veredicto v-neu'>Sin casos parecidos suficientes para medir.</div>"
+    clase, icono, titulo = VEREDICTO[pr["veredicto"]]
+    lo, hi = pr["ic"]
+    sube, baja = pr["sube"], pr["baja"]
+    if pr["veredicto"] == "alcista":
+        detalle = f"En casos parecidos, el precio terminó <b>más arriba {sube:.0f}%</b> de las veces (margen {lo:.0f}–{hi:.0f}%)."
+        pago = lo > eq
+    elif pr["veredicto"] == "bajista":
+        detalle = f"En casos parecidos, el precio terminó <b>más abajo {baja:.0f}%</b> de las veces (margen {100 - hi:.0f}–{100 - lo:.0f}%)."
+        pago = (100 - hi) > eq
+    else:
+        detalle = (f"Subió {sube:.0f}% y bajó {baja:.0f}% de las veces: el margen de error ({lo:.0f}–{hi:.0f}%) incluye el 50%, "
+                   "así que <b>es casi una moneda al aire</b>. Lo más sensato: esperar a que el precio llegue a un piso o techo.")
+        pago = False
+    nota_pago = ("<br>✅ Incluso en el peor caso del margen supera el <b>%.1f%%</b> que necesitas con el pago de Exnova." % eq if pago else
+                 ("<br>⚠️ Pero no alcanza con seguridad el <b>%.1f%%</b> que necesitas para ganar con el pago de Exnova." % eq
+                  if pr["veredicto"] != "neutral" else ""))
+    return (f"<div class='veredicto {clase}'><div style='font-size:1.25rem;font-weight:800'>{icono} {titulo} · próximos {mins} min</div>"
+            f"<div style='margin-top:4px'>{detalle}{nota_pago}</div>"
+            f"<div class='barra'><div style='width:{sube:.0f}%;background:#16a34a'>⬆ {sube:.0f}%</div>"
+            f"<div style='width:{max(0, 100 - sube - baja):.0f}%;background:#6b7280'></div>"
+            f"<div style='width:{baja:.0f}%;background:#dc2626'>⬇ {baja:.0f}%</div></div>"
+            f"<div style='font-size:.85rem;opacity:.8;margin-top:6px'>{pr['n']} casos de los últimos 20 días con: {pr['descripcion']}. "
+            f"Para comparar: en cualquier momento de esos 20 días subió {pr['base_sube']:.0f}% de las veces.</div></div>")
 
 
 @st.fragment(run_every="20s")
@@ -97,45 +195,113 @@ def panel_vivo():
     if not mercado_abierto():
         st.warning("Mercado real cerrado: no hay velas en vivo (Exnova solo ofrece OTC ahora).")
         return
+    inst = MERCADOS[vivo]
     try:
-        m1 = minuto(MERCADOS[vivo])
+        m1 = velas1(inst)
+        m5 = velas(inst)
     except Exception as ex:
         st.warning(f"No llegaron precios en vivo: {ex}")
         return
-    if m1.empty:
+    if m1.empty or len(m5) < 300:
         st.warning("Sin velas recientes.")
         return
-    d = m1.iloc[-90:]
-    lectura = st.session_state.get("lecturas", {}).get(vivo)
-    sesgo = None
-    if lectura and lectura.get("senal") and lectura["senal"]["ventaja"]:
-        sesgo = (lectura["senal"]["dir"], lectura["stats"][lectura["senal"]["tipo"]]["acierto"])
-    pr = proyeccion(m1, mins_proy)
-    x = [t.tz_convert(BOG) for t in pr["tiempos"]]
-    fig = go.Figure(go.Candlestick(x=d.index.tz_convert(BOG), open=d.open, high=d.high, low=d.low, close=d.close,
-                                   name="Precio", increasing_line_color="#1a9e5a", decreasing_line_color="#d1495b"))
-    fig.add_scatter(x=x + x[::-1], y=list(pr["b80"][1]) + list(pr["b80"][0])[::-1], fill="toself",
-                    fillcolor="rgba(59,130,246,.12)", line=dict(width=0), name="80% de los casos")
-    fig.add_scatter(x=x + x[::-1], y=list(pr["b50"][1]) + list(pr["b50"][0])[::-1], fill="toself",
-                    fillcolor="rgba(59,130,246,.25)", line=dict(width=0), name="50% de los casos")
-    fig.add_scatter(x=x, y=pr["centro"], line=dict(color="#3b82f6", dash="dot", width=1), name="Precio actual")
-    if lectura:
-        fig.add_hline(y=lectura["piso"], line=dict(color="#1a9e5a", dash="dash"), annotation_text="piso 5h")
-        fig.add_hline(y=lectura["techo"], line=dict(color="#d1495b", dash="dash"), annotation_text="techo 5h")
-    fig.update_layout(height=380, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
-                      legend=dict(orientation="h", y=1.1))
-    st.plotly_chart(fig, width='stretch', key="grafico_vivo")
-    lo, hi = pr["rango80"]
+    ultima5 = str(m5.index[-1])
+    probs = {mm: prob_cache(inst, ultima5, mm) for mm in (15, 30, 60)}
+    pr = probs[mins_proy]
+    est_pat = patrones_cache(inst, mins_proy)
+    a_favor, en_contra, dibujos, rsi1 = razones(m1, pr, est_pat, mins_proy)
     p = lambda v: fmt(v, vivo)
-    texto = (f"Precio {p(m1.close.iloc[-1])} (vela de las {h(m1.index[-1].tz_convert(BOG))}). "
-             f"En los próximos {mins_proy} minutos, 8 de cada 10 veces el precio termina entre **{p(lo)}** y **{p(hi)}**. ")
-    if sesgo:
-        texto += f"Hay una señal con ventaja comprobada hacia **{sesgo[0]}** (acertó {sesgo[1]}% en los últimos días)."
+
+    st.markdown(caja_veredicto(pr, mins_proy, equilibrio), unsafe_allow_html=True)
+
+    # ---------- gráfico ----------
+    d = m1.iloc[-90:]
+    X = lambda idx: [t.tz_convert(BOG) for t in idx]
+    fig = go.Figure(go.Candlestick(x=X(d.index), open=d.open, high=d.high, low=d.low, close=d.close, name="Precio",
+                                   increasing_line_color="#16a34a", decreasing_line_color="#dc2626"))
+    p0, t0 = float(m1.close.iloc[-1]), m1.index[-1] + pd.Timedelta(minutes=1)
+    if pr["n"] >= 20:
+        nb = nube(p0, t0, mins_proy, pr)
     else:
-        texto += "Ninguna dirección tiene ventaja comprobada ahora: la nube está centrada (50/50)."
-    st.markdown(texto)
-    st.caption(f"{texto_sesiones(vivo)}. Se actualiza solo cada 20 segundos; los precios gratuitos pueden llegar "
-               "con hasta 1–2 minutos de retraso. Compara con el precio de Exnova.")
+        nb = proyeccion(m1, mins_proy)
+    color = {"alcista": "34,197,94", "bajista": "239,68,68"}.get(pr.get("veredicto"), "59,130,246")
+    xs = X(nb["tiempos"])
+    fig.add_scatter(x=xs + xs[::-1], y=list(nb["b80"][1]) + list(nb["b80"][0])[::-1], fill="toself",
+                    fillcolor=f"rgba({color},.13)", line=dict(width=0), name="8 de cada 10 casos", hoverinfo="skip")
+    fig.add_scatter(x=xs + xs[::-1], y=list(nb["b50"][1]) + list(nb["b50"][0])[::-1], fill="toself",
+                    fillcolor=f"rgba({color},.28)", line=dict(width=0), name="5 de cada 10 casos", hoverinfo="skip")
+    fig.add_scatter(x=xs, y=list(nb["centro"]), line=dict(color=f"rgb({color})", width=3, dash="dot"), name="camino típico")
+    fig.add_annotation(x=xs[-1], y=float(list(nb["centro"])[-1]), text=f"<b>{p(float(list(nb['centro'])[-1]))}</b>",
+                       showarrow=False, xanchor="left", font=dict(color=f"rgb({color})"))
+    # piso / techo de 5 h y soportes / resistencias
+    df5 = pr.get("df5")
+    if df5 is not None:
+        f5 = df5.iloc[-1]
+        fig.add_hline(y=float(f5.piso), line=dict(color="#16a34a", dash="dash", width=2),
+                      annotation_text=f"<b>PISO 5h {p(float(f5.piso))}</b>", annotation_position="bottom left")
+        fig.add_hline(y=float(f5.techo), line=dict(color="#dc2626", dash="dash", width=2),
+                      annotation_text=f"<b>TECHO 5h {p(float(f5.techo))}</b>", annotation_position="top left")
+        debajo, encima = niveles_5m(df5)
+        for nivel, toques in debajo:
+            fig.add_hline(y=nivel, line=dict(color="rgba(34,197,94,.55)", width=1),
+                          annotation_text=f"soporte ({toques} toques)", annotation_position="bottom right",
+                          annotation_font=dict(size=10, color="#22c55e"))
+        for nivel, toques in encima:
+            fig.add_hline(y=nivel, line=dict(color="rgba(239,68,68,.55)", width=1),
+                          annotation_text=f"resistencia ({toques} toques)", annotation_position="top right",
+                          annotation_font=dict(size=10, color="#ef4444"))
+    # patrones y estructura
+    inicio = d.index[0]
+    patrones = [x for x in dibujos if x["tipo"] == "patron" and x["x"] >= inicio][-6:]
+    for x in patrones:
+        verde = x["dir"] > 0
+        fig.add_annotation(x=x["x"].tz_convert(BOG), y=x["y"], text=f"<b>{'▲' if verde else '▼'} {x['texto']}</b>",
+                           showarrow=True, arrowhead=2, arrowwidth=2, ax=0, ay=38 if verde else -38,
+                           arrowcolor="#16a34a" if verde else "#dc2626", font=dict(color="#fff", size=11),
+                           bgcolor="#16a34a" if verde else "#dc2626", borderpad=3)
+    for x in dibujos:
+        if x["tipo"] in ("linea", "marca") and min(x["x"]) >= inicio:
+            fig.add_scatter(x=X(x["x"]), y=x["y"], mode="lines+markers" if x["tipo"] == "linea" else "markers+text",
+                            line=dict(color=x["color"], width=3), marker=dict(size=11, color=x["color"], symbol="circle-open", line=dict(width=3)),
+                            text=["", f"<b>{x['texto']}</b>"] if x["tipo"] == "marca" else None, textposition="top center",
+                            name=x["texto"])
+    fig.add_hline(y=p0, line=dict(color="#facc15", width=1), annotation_text=f"<b>ahora {p(p0)}</b>",
+                  annotation_position="right", annotation_font=dict(color="#facc15"))
+    fig.add_vline(x=t0.tz_convert(BOG), line=dict(color="rgba(250,204,21,.6)", width=1, dash="dot"))
+    fig.update_layout(height=470, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
+                      legend=dict(orientation="h", y=1.08, font=dict(size=11)), hovermode="x unified")
+    fig.update_xaxes(hoverformat="%I:%M:%S %p", tickformat="%I:%M %p")
+    st.plotly_chart(fig, width='stretch', key="grafico_vivo")
+    st.caption(f"Última vela cerrada: {m1.index[-1].tz_convert(BOG):%I:%M:%S %p} · precio {p(p0)}. "
+               "La nube es lo que pasó en casos parecidos, escalado a la volatilidad de hoy; no es una predicción exacta.")
+
+    # ---------- razones ----------
+    cA, cB = st.columns(2)
+    with cA:
+        st.markdown("### 🟢 Razones para SUBIR")
+        for t in a_favor or ["_Nada claro a favor de subir ahora._"]:
+            st.markdown("- " + t)
+    with cB:
+        st.markdown("### 🔴 Razones para BAJAR")
+        for t in en_contra or ["_Nada claro a favor de bajar ahora._"]:
+            st.markdown("- " + t)
+
+    # ---------- tabla de probabilidades ----------
+    filas = []
+    for mm, q in probs.items():
+        if q["n"] == 0:
+            continue
+        filas.append({"Próximas velas": f"{mm} velas ({mm} min)", "⬆ Sube": f"{q['sube']:.0f}%", "⬇ Baja": f"{q['baja']:.0f}%",
+                      "Casos": q["n"], "Margen sube (90%)": f"{q['ic'][0]:.0f}–{q['ic'][1]:.0f}%",
+                      "Toca el techo": f"{q['toca_techo']:.0f}%", "Toca el piso": f"{q['toca_piso']:.0f}%",
+                      "Lectura": VEREDICTO[q["veredicto"]][1] + " " + q["veredicto"]})
+    if filas:
+        st.markdown("**📊 Estadística de las próximas velas (casos parecidos de los últimos 20 días)**")
+        st.dataframe(pd.DataFrame(filas), hide_index=True, width='stretch')
+    st.caption(f"Movimiento típico: 8 de cada 10 veces, en {mins_proy} min el precio terminó entre "
+               f"**{p(float(nb['b80'][0][-1]))}** y **{p(float(nb['b80'][1][-1]))}**. RSI 1 min: {rsi1:.0f}. "
+               f"{texto_sesiones(vivo)}. Se actualiza solo cada 20 segundos; los precios gratuitos pueden llegar con "
+               "1–2 minutos de retraso. Compara con el precio de Exnova. Es mi análisis, no un consejo financiero.")
 
 
 panel_vivo()
@@ -157,8 +323,9 @@ if not mercado_abierto(ahora):
 cal = calendario()
 resultados = []
 barra = st.progress(0.0, text="Leyendo precios en vivo...")
-for k, (nombre, inst) in enumerate(MERCADOS.items()):
-    barra.progress((k + 1) / len(MERCADOS), text=f"Analizando {nombre}...")
+for k, nombre in enumerate(activos):
+    inst = MERCADOS[nombre]
+    barra.progress((k + 1) / len(activos), text=f"Analizando {nombre}...")
     try:
         df = velas(inst)
         if len(df) < 300:
@@ -183,6 +350,9 @@ hora_b = ahora.tz_convert(BOG)
 st.subheader(f"Lectura de las {hora_b:%I:%M %p} (Bogotá) · vencimiento {minutos} min")
 if cal is None:
     st.warning("No pude leer el calendario de noticias. Revísalo a mano antes de operar.")
+if inactivos:
+    st.markdown("<span style='opacity:.7'>No analizados (fuera de su sesión):</span> " +
+                "".join(f"<span class='chip off'>{m}</span>" for m in inactivos), unsafe_allow_html=True)
 
 resumen = []
 for r in resultados:
