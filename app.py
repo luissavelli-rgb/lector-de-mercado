@@ -17,7 +17,7 @@ for _mod in (_datos, _analisis, _lectura):
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado
+from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
 BOG = "America/Bogota"
@@ -241,7 +241,11 @@ radar()
 st.subheader("📺 En vivo (velas de 1 minuto)")
 c4, c5 = st.columns([2, 1])
 vivo = c4.selectbox("Mercado (solo los de las sesiones abiertas)", activos, key="vivo")
-mins_proy = c5.selectbox("Mirar hacia adelante", [5, 10, 15, 30, 60], index=3, format_func=lambda m: f"próximas {m} velas ({m} min)")
+mins_proy = c5.selectbox("Mirar hacia adelante", [5, 10, 15, 30, 60], index=3, format_func=lambda m: f"próximos {m} min")
+c6, c7 = st.columns([3, 1])
+TF = {"1 min": 1, "5 min": 5, "10 min": 10, "15 min": 15, "30 min": 30, "1 hora": 60}
+tf_txt = c6.radio("Velas de", list(TF), index=0, horizontal=True, key="tf")
+grande = c7.toggle("Gráfico grande", key="grande")
 reloj()
 
 VEREDICTO = {"alcista": ("v-alc", "🟢⬆️", "INCLINACIÓN AL ALZA"), "bajista": ("v-baj", "🔴⬇️", "INCLINACIÓN A LA BAJA"),
@@ -351,7 +355,16 @@ def panel_vivo():
     st.markdown(caja_veredicto(pr, mins_proy, equilibrio), unsafe_allow_html=True)
 
     # ---------- gráfico ----------
-    d = m1.iloc[-90:]
+    tf = TF[tf_txt]
+    if tf == 1:
+        base = m1
+    elif tf <= 15:
+        base = m1.resample(f"{tf}min", label="left", closed="left").agg(
+            {"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+    else:
+        base = m5.resample(f"{tf}min", label="left", closed="left").agg(
+            {"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+    d = base.iloc[-120:]
     X = lambda idx: [t.tz_convert(BOG) for t in idx]
     fig = go.Figure(go.Candlestick(x=X(d.index), open=d.open, high=d.high, low=d.low, close=d.close, name="Precio",
                                    increasing_line_color="#16a34a", decreasing_line_color="#dc2626"))
@@ -388,7 +401,7 @@ def panel_vivo():
                           annotation_font=dict(size=10, color="#ef4444"))
     # patrones y estructura
     inicio = d.index[0]
-    patrones = [x for x in dibujos if x["tipo"] == "patron" and x["x"] >= inicio][-6:]
+    patrones = [x for x in dibujos if x["tipo"] == "patron" and x["x"] >= inicio][-6:] if tf == 1 else []
     for x in patrones:
         verde = x["dir"] > 0
         fig.add_annotation(x=x["x"].tz_convert(BOG), y=x["y"], text=f"<b>{'▲' if verde else '▼'} {x['texto']}</b>",
@@ -396,7 +409,7 @@ def panel_vivo():
                            arrowcolor="#16a34a" if verde else "#dc2626", font=dict(color="#fff", size=11),
                            bgcolor="#16a34a" if verde else "#dc2626", borderpad=3)
     for x in dibujos:
-        if x["tipo"] in ("linea", "marca") and min(x["x"]) >= inicio:
+        if tf == 1 and x["tipo"] in ("linea", "marca") and min(x["x"]) >= inicio:
             fig.add_scatter(x=X(x["x"]), y=x["y"], mode="lines+markers" if x["tipo"] == "linea" else "markers+text",
                             line=dict(color=x["color"], width=3), marker=dict(size=11, color=x["color"], symbol="circle-open", line=dict(width=3)),
                             text=["", f"<b>{x['texto']}</b>"] if x["tipo"] == "marca" else None, textposition="top center",
@@ -427,13 +440,32 @@ def panel_vivo():
     etiqueta(nv["techo"] - nv["margen"], "toque_techo", "#b91c1c", "top")
     etiqueta(nv["piso"] - nv["margen"], "rompe_piso", "#c2410c", "top")
     etiqueta(nv["techo"] + nv["margen"], "rompe_techo", "#0e7490", "bottom")
+    # próximo techo / piso con % de tocarlo
+    if df5 is not None:
+        prox = proximos_niveles(df5, p0, mins_proy)
+        for lado, col, pos in (("arriba", "#f43f5e", "top"), ("abajo", "#22c55e", "bottom")):
+            for j, (nivel, nombre_n, pc) in enumerate(prox[lado]):
+                txt = f"{'⬆' if lado == 'arriba' else '⬇'} {nombre_n} {p(nivel)} · " + (
+                    f"<b>{pc:.0f}%</b> de tocarlo en {mins_proy} min" if pc is not None else "sin datos")
+                fig.add_shape(type="line", x0=x0, x1=x1, y0=nivel, y1=nivel,
+                              line=dict(color=col, width=4 if j == 0 else 2, dash="solid" if j == 0 else "dash"))
+                fig.add_annotation(x=x1, y=nivel, xanchor="right", yanchor=pos, showarrow=False,
+                                   text=txt, font=dict(size=12 if j == 0 else 10, color="#fff"),
+                                   bgcolor=col if j == 0 else "rgba(71,85,105,.85)", borderpad=3)
     fig.add_hline(y=p0, line=dict(color="#facc15", width=1), annotation_text=f"<b>ahora {p(p0)}</b>",
                   annotation_position="right", annotation_font=dict(color="#facc15"))
     fig.add_vline(x=t0.tz_convert(BOG), line=dict(color="rgba(250,204,21,.6)", width=1, dash="dot"))
-    fig.update_layout(height=470, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
-                      legend=dict(orientation="h", y=1.08, font=dict(size=11)), hovermode="x unified")
-    fig.update_xaxes(hoverformat="%I:%M:%S %p", tickformat="%I:%M %p")
-    st.plotly_chart(fig, width='stretch', key="grafico_vivo")
+    fig.update_layout(height=820 if grande else 520, margin=dict(l=0, r=0, t=10, b=0), xaxis_rangeslider_visible=False,
+                      legend=dict(orientation="h", y=1.08, font=dict(size=11)), hovermode="x unified",
+                      dragmode="pan", uirevision=f"{vivo}-{tf}")
+    fig.update_xaxes(hoverformat="%d/%m %I:%M %p" if tf >= 30 else "%I:%M:%S %p",
+                     tickformat="%d/%m %I %p" if tf >= 30 else "%I:%M %p")
+    fig.update_yaxes(fixedrange=False, side="right")
+    st.plotly_chart(fig, width='stretch', key="grafico_vivo",
+                    config={"scrollZoom": True, "displaylogo": False, "doubleClick": "reset",
+                            "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
+    st.caption("🖱️ Rueda del mouse o dos dedos = zoom · arrastrar = moverte · doble clic = volver · "
+               "⛶ arriba a la derecha del gráfico = pantalla completa. El zoom se mantiene aunque se actualice.")
     st.caption(f"Última vela cerrada: {m1.index[-1].tz_convert(BOG):%I:%M:%S %p} · precio {p(p0)}. "
                "La nube es lo que pasó en casos parecidos, escalado a la volatilidad de hoy; no es una predicción exacta.")
 

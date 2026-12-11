@@ -376,3 +376,40 @@ def radar_mercado(m5: pd.DataFrame, zs: dict, precio: float) -> list:
                 avisos.append({"tipo": "pendiente", "clave": clave, "dir": z["dir"], "titulo": z["titulo"],
                                "regla": z["regla"], "mejor": z["mejor"], "nivel": float(f.techo), "dist": d_t, "vela": df.index[-1]})
     return avisos
+
+
+# ---------- probabilidad de tocar el próximo piso / techo ----------
+
+def prob_tocar(df5: pd.DataFrame, precio: float, nivel: float, minutos: int) -> float | None:
+    """% de veces, en los últimos ~20 días, que el precio llegó al menos a esa distancia (medida en ATR)
+    hacia arriba o hacia abajo dentro de `minutos`. Mide qué tan lejos suele llegar, no adivina la dirección."""
+    k = max(1, minutos // 5)
+    a = float(df5.atr.iloc[-1])
+    if not a or np.isnan(a):
+        return None
+    d = abs(nivel - precio) / a
+    atr = df5.atr.to_numpy()
+    c = df5.close.to_numpy()
+    if nivel > precio:
+        fut = df5.high[::-1].rolling(k, min_periods=k).max()[::-1].shift(-1).to_numpy()
+        lleg = (fut - c) / atr
+    else:
+        fut = df5.low[::-1].rolling(k, min_periods=k).min()[::-1].shift(-1).to_numpy()
+        lleg = (c - fut) / atr
+    ok = ~np.isnan(lleg)
+    if ok.sum() < 200:
+        return None
+    return float(100 * np.mean(lleg[ok] >= d))
+
+
+def proximos_niveles(df5: pd.DataFrame, precio: float, minutos: int, n: int = 2) -> dict:
+    """Los próximos techos (arriba) y pisos (abajo) más cercanos, con su % de ser tocados en `minutos`."""
+    f = df5.iloc[-1]
+    debajo, encima = niveles_5m(df5)
+    arriba = [(float(x), f"resistencia ({t} toques)") for x, t in encima] + [(float(f.techo), "TECHO 5h")]
+    abajo = [(float(x), f"soporte ({t} toques)") for x, t in debajo] + [(float(f.piso), "PISO 5h")]
+    a = float(f.atr) * 0.15
+    arriba = sorted({round(x, 6): (x, t) for x, t in arriba if x > precio + a}.values())[:n]
+    abajo = sorted({round(x, 6): (x, t) for x, t in abajo if x < precio - a}.values(), reverse=True)[:n]
+    return {"arriba": [(x, t, prob_tocar(df5, precio, x, minutos)) for x, t in arriba],
+            "abajo": [(x, t, prob_tocar(df5, precio, x, minutos)) for x, t in abajo]}
