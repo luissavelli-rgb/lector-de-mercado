@@ -265,3 +265,78 @@ def niveles_5m(df5: pd.DataFrame):
         return niveles(df5)
     except Exception:
         return [], []
+
+
+# ---------- zonas de entrada: dónde y con qué vencimiento funcionó mejor ----------
+
+VENC_ZONAS = (5, 10, 15, 30, 60)
+Z_ZONAS = 2.6   # se prueban 6 entradas x 5 vencimientos: hay que exigir mucho más para no premiar la suerte
+MARGEN_ATR = 0.25
+
+ZONAS = {
+    "toque_piso": ("CALL", "Toca el PISO y se sostiene", "la vela de 5 min baja hasta el piso (o muy cerca) pero cierra encima"),
+    "confirma_piso": ("CALL", "Rebote CONFIRMADO en el piso", "después de tocar el piso, la siguiente vela de 5 min cierra por encima del máximo de la que tocó"),
+    "rompe_piso": ("PUT", "RUPTURA del piso", "una vela de 5 min cierra claramente por debajo del piso"),
+    "toque_techo": ("PUT", "Toca el TECHO y se sostiene", "la vela de 5 min sube hasta el techo (o muy cerca) pero cierra debajo"),
+    "confirma_techo": ("PUT", "Rechazo CONFIRMADO en el techo", "después de tocar el techo, la siguiente vela de 5 min cierra por debajo del mínimo de la que tocó"),
+    "rompe_techo": ("CALL", "RUPTURA del techo", "una vela de 5 min cierra claramente por encima del techo"),
+}
+
+
+def _mascaras_zonas(df):
+    a = df.atr
+    toque_p = (df.low <= df.piso + MARGEN_ATR * a) & (df.close > df.piso)
+    toque_t = (df.high >= df.techo - MARGEN_ATR * a) & (df.close < df.techo)
+    bajo_p = df.close < df.piso - MARGEN_ATR * a
+    sobre_t = df.close > df.techo + MARGEN_ATR * a
+    return {
+        "toque_piso": toque_p,
+        "confirma_piso": toque_p.shift(1, fill_value=False) & (df.close > df.high.shift(1)),
+        "rompe_piso": bajo_p & ~bajo_p.shift(1, fill_value=False),
+        "toque_techo": toque_t,
+        "confirma_techo": toque_t.shift(1, fill_value=False) & (df.close < df.low.shift(1)),
+        "rompe_techo": sobre_t & ~sobre_t.shift(1, fill_value=False),
+    }
+
+
+def zonas_entrada(m5: pd.DataFrame, equilibrio: float) -> dict:
+    """Para cada tipo de entrada en piso/techo, el % de acierto real de los últimos ~20 días con cada vencimiento.
+    Entrada al cierre de la vela de 5 min que da la señal; empate = pérdida; casos sin solaparse."""
+    df = preparar(m5)
+    ok = df[["piso", "techo", "atr"]].notna().all(axis=1).to_numpy()
+    idx = pd.Series(df.index, index=df.index)
+    c = df.close.to_numpy()
+    mask = _mascaras_zonas(df)
+    out = {}
+    for clave, (dirc, titulo, regla) in ZONAS.items():
+        m0 = mask[clave].to_numpy() & ok
+        filas = []
+        for mins in VENC_ZONAS:
+            k = mins // 5
+            llega = ((idx.shift(-k) - idx) == pd.Timedelta(minutes=mins)).to_numpy()
+            pos = _episodios(m0 & llega, k)
+            n = len(pos)
+            if n:
+                fut = df.close.shift(-k).to_numpy()[pos]
+                gana = int(np.sum(fut > c[pos])) if dirc == "CALL" else int(np.sum(fut < c[pos]))
+                pct = 100 * gana / n
+                lb = wilson(gana, n, z=Z_ZONAS)[0]
+            else:
+                pct, lb = None, 0.0
+            filas.append({"min": mins, "n": n, "acierto": pct, "lim": lb,
+                          "ventaja": n >= 25 and lb > equilibrio})
+        validas = [f for f in filas if f["n"] >= 25]
+        mejor = max(validas, key=lambda f: f["lim"]) if validas else None
+        out[clave] = {"dir": dirc, "titulo": titulo, "regla": regla, "filas": filas, "mejor": mejor}
+    f = df.iloc[-1]
+    out["_niveles"] = {"piso": float(f.piso), "techo": float(f.techo), "atr": float(f.atr), "margen": MARGEN_ATR * float(f.atr)}
+    return out
+
+
+def texto_zona(z, equilibrio):
+    m = z["mejor"]
+    if m is None:
+        return "pocos casos en 20 días para medirla"
+    if m["ventaja"]:
+        return f"✅ {z['dir']} {m['min']} min: acertó {m['acierto']:.0f}% en {m['n']} casos (supera tu {equilibrio:.1f}%)"
+    return f"❌ sin ventaja (lo mejor fue {m['min']} min: {m['acierto']:.0f}% en {m['n']} casos)"

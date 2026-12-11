@@ -7,7 +7,7 @@ import streamlit.components.v1 as components
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m
+from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
 BOG = "America/Bogota"
@@ -125,6 +125,11 @@ def velas1(inst):
 @st.cache_data(ttl=60, show_spinner=False)
 def prob_cache(inst, ultima, mins):
     return probabilidades(velas(inst), mins)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def zonas_cache(inst, ultima, eq):
+    return zonas_entrada(velas(inst), eq)
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -265,6 +270,34 @@ def panel_vivo():
                             line=dict(color=x["color"], width=3), marker=dict(size=11, color=x["color"], symbol="circle-open", line=dict(width=3)),
                             text=["", f"<b>{x['texto']}</b>"] if x["tipo"] == "marca" else None, textposition="top center",
                             name=x["texto"])
+    # zonas de entrada (medidas en 20 días)
+    zs = zonas_cache(inst, ultima5, round(equilibrio, 1))
+    nv = zs["_niveles"]
+    x0, x1 = X([d.index[0]])[0], xs[-1]
+
+    def banda(y0, y1, clave, rgb):
+        z = zs[clave]
+        bueno = z["mejor"] is not None and z["mejor"]["ventaja"]
+        fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, line=dict(width=0),
+                      fillcolor=f"rgba({rgb},{.30 if bueno else .10})", layer="below")
+        return bueno
+
+    def etiqueta(y, clave, color, pos):
+        z = zs[clave]
+        bueno = z["mejor"] is not None and z["mejor"]["ventaja"]
+        fig.add_annotation(x=x0, y=y, xanchor="left", yanchor=pos, showarrow=False, align="left",
+                           text=f"<b>{z['titulo']}</b> → {texto_zona(z, equilibrio)}",
+                           font=dict(size=11, color="#fff" if bueno else "#cbd5e1"),
+                           bgcolor=color if bueno else "rgba(71,85,105,.85)", borderpad=3)
+
+    banda(nv["piso"], nv["piso"] + nv["margen"], "toque_piso", "34,197,94")
+    banda(nv["techo"] - nv["margen"], nv["techo"], "toque_techo", "239,68,68")
+    fig.add_hline(y=nv["piso"] - nv["margen"], line=dict(color="#f97316", width=1.5, dash="dot"))
+    fig.add_hline(y=nv["techo"] + nv["margen"], line=dict(color="#22d3ee", width=1.5, dash="dot"))
+    etiqueta(nv["piso"] + nv["margen"], "toque_piso", "#15803d", "bottom")
+    etiqueta(nv["techo"] - nv["margen"], "toque_techo", "#b91c1c", "top")
+    etiqueta(nv["piso"] - nv["margen"], "rompe_piso", "#c2410c", "top")
+    etiqueta(nv["techo"] + nv["margen"], "rompe_techo", "#0e7490", "bottom")
     fig.add_hline(y=p0, line=dict(color="#facc15", width=1), annotation_text=f"<b>ahora {p(p0)}</b>",
                   annotation_position="right", annotation_font=dict(color="#facc15"))
     fig.add_vline(x=t0.tz_convert(BOG), line=dict(color="rgba(250,204,21,.6)", width=1, dash="dot"))
@@ -274,6 +307,44 @@ def panel_vivo():
     st.plotly_chart(fig, width='stretch', key="grafico_vivo")
     st.caption(f"Última vela cerrada: {m1.index[-1].tz_convert(BOG):%I:%M:%S %p} · precio {p(p0)}. "
                "La nube es lo que pasó en casos parecidos, escalado a la volatilidad de hoy; no es una predicción exacta.")
+
+    # ---------- plan de entrada ----------
+    st.markdown("### 🎯 Dónde entrar (medido en los últimos 20 días)")
+    dist_p = (p0 - nv["piso"]) / nv["atr"]
+    dist_t = (nv["techo"] - p0) / nv["atr"]
+    donde = ("**debajo del piso**" if dist_p < 0 else "**encima del techo**" if dist_t < 0 else
+             f"a {dist_p:.1f} ATR del piso y {dist_t:.1f} ATR del techo")
+    st.markdown(f"Precio ahora **{p(p0)}** ({donde}) · piso **{p(nv['piso'])}** · techo **{p(nv['techo'])}**. "
+                "(1 ATR = lo que se mueve normalmente una vela de 5 min.) Las franjas del gráfico marcan la zona; **brillante = funcionó**, gris = no funcionó.")
+    filas_z = []
+    for clave in ("toque_piso", "confirma_piso", "rompe_piso", "toque_techo", "confirma_techo", "rompe_techo"):
+        z = zs[clave]
+        m = z["mejor"]
+        filas_z.append({"Entrada": f"{'⬆️' if z['dir'] == 'CALL' else '⬇️'} {z['dir']} · {z['titulo']}",
+                        "Cuándo": z["regla"],
+                        "Mejor vencimiento": f"{m['min']} min" if m else "—",
+                        "Acierto": f"{m['acierto']:.0f}% ({m['n']} casos)" if m else "pocos casos",
+                        "Peor caso probable": f"{m['lim']:.0f}%" if m else "—",
+                        "¿Vale la pena?": "✅ sí" if (m and m["ventaja"]) else "❌ no"})
+    st.dataframe(pd.DataFrame(filas_z), hide_index=True, width='stretch')
+    buenas = [zs[c] for c in ZONAS if zs[c]["mejor"] and zs[c]["mejor"]["ventaja"]]
+    if buenas:
+        st.success("Lo que mejor funcionó: " + " · ".join(f"**{z['dir']} {z['mejor']['min']} min** cuando {z['regla']}" for z in buenas) +
+                   ". Espera a que pase exactamente eso; si no pasa, no entres.")
+    else:
+        st.info("**Ninguna entrada en piso o techo superó tu equilibrio en los últimos 20 días en este par.** "
+                "Lo más sensato hoy: practicar en demo o esperar. Tocar un piso no basta por sí solo.")
+    with st.expander("Ver todos los vencimientos de cada entrada"):
+        todo = []
+        for clave in ZONAS:
+            z = zs[clave]
+            fila = {"Entrada": f"{z['dir']} · {z['titulo']}"}
+            for f in z["filas"]:
+                fila[f"{f['min']} min"] = (f"{f['acierto']:.0f}% ({f['n']})" + (" ✅" if f["ventaja"] else "")) if f["n"] else "—"
+            todo.append(fila)
+        st.dataframe(pd.DataFrame(todo), hide_index=True, width='stretch')
+        st.caption("Entrada al cierre de la vela de 5 min que da la señal; empate = pérdida; casos sin solaparse. "
+                   "'Peor caso probable' exige mucho porque se comparan 30 combinaciones: así un % alto por suerte no se marca como bueno.")
 
     # ---------- razones ----------
     cA, cB = st.columns(2)
@@ -305,6 +376,53 @@ def panel_vivo():
 
 
 panel_vivo()
+
+def registro_ops():
+    st.divider()
+    st.subheader("📒 Mi registro de operaciones")
+    st.caption("Anota cada operación real o de demo. Con ~30 sabremos si tu acierto supera el equilibrio. "
+               "Esta página no guarda nada al cerrarla: descarga el archivo al terminar y súbelo la próxima vez.")
+    ops = st.session_state.setdefault("ops", [])
+    subido = st.file_uploader("Cargar mi registro anterior (CSV)", type="csv", key="subir_ops")
+    if subido is not None and not st.session_state.get("ops_cargado") == subido.name:
+        try:
+            ops[:] = pd.read_csv(subido).to_dict("records")
+            st.session_state["ops_cargado"] = subido.name
+        except Exception as ex:
+            st.warning(f"No pude leer el archivo: {ex}")
+    with st.form("nueva_op", clear_on_submit=True):
+        a1, a2, a3, a4, a5 = st.columns(5)
+        o_mer = a1.selectbox("Mercado", list(MERCADOS))
+        o_dir = a2.selectbox("Dirección", ["CALL ⬆", "PUT ⬇"])
+        o_ven = a3.selectbox("Vencimiento", [1, 5, 10, 15, 30, 60], index=1, format_func=lambda m: f"{m} min")
+        o_mon = a4.number_input("Monto (USD)", min_value=1.0, value=1.0, step=1.0)
+        o_res = a5.selectbox("Resultado", ["Ganó", "Perdió", "Empate"])
+        o_mot = st.text_input("¿Por qué entraste? (ej.: rebote confirmado en piso)")
+        o_tipo = st.radio("Cuenta", ["Demo", "Real"], horizontal=True)
+        if st.form_submit_button("Guardar operación"):
+            ops.append({"fecha_bogota": f"{pd.Timestamp.now(tz=BOG):%Y-%m-%d %H:%M}", "mercado": o_mer, "direccion": o_dir.split()[0],
+                        "vencimiento_min": o_ven, "monto_usd": o_mon, "resultado": o_res, "motivo": o_mot, "cuenta": o_tipo,
+                        "pago_pct": pago})
+    if ops:
+        t = pd.DataFrame(ops)
+        st.dataframe(t, hide_index=True, width='stretch')
+        n = len(t)
+        g = int((t.resultado == "Ganó").sum())
+        ganancia = float((t.monto_usd * t.pago_pct / 100).where(t.resultado == "Ganó", 0).sum() -
+                         t.monto_usd.where(t.resultado == "Perdió", 0).sum())
+        lb = limite_bajo(100 * g / n, n)
+        msg = (f"**{g} de {n} ganadas ({100 * g / n:.0f}%)** · resultado {ganancia:+.2f} USD · necesitas {equilibrio:.1f}%. ")
+        if n < 30:
+            msg += f"Aún son pocas: faltan {30 - n} para que el % signifique algo."
+        elif lb > equilibrio:
+            msg += f"Incluso en el peor caso probable ({lb:.0f}%) superas el equilibrio. ¡Buen método! Sigue anotando."
+        else:
+            msg += f"El peor caso probable ({lb:.0f}%) no supera el equilibrio todavía: no subas montos."
+        st.markdown(msg)
+        st.download_button("Descargar mi registro (CSV)", t.to_csv(index=False).encode("utf-8"), "mis_operaciones.csv", "text/csv")
+
+
+registro_ops()
 st.divider()
 
 if st.button("🔍 Analizar ahora", type="primary", width='stretch'):
