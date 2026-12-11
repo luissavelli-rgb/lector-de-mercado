@@ -9,6 +9,7 @@ from analisis import preparar
 
 VENC_ZONA = 15
 GIGANTE_ATR = 2.5
+NOTICIAS_NY = [830, 1000, 1400]   # velas de datos de EE. UU.: ahí el pico suele seguir, no rebotar
 
 
 def _resultado(c, idx, i, k, d):
@@ -46,8 +47,10 @@ def senales(m5: pd.DataFrame, mercado: str) -> pd.DataFrame:
     tr = np.maximum(h - l, np.maximum(abs(h - pc), abs(l - pc)))
     atr = pd.Series(tr).rolling(14, min_periods=14).mean().shift(1).to_numpy()
     hora = idx.hour
+    ny = idx.tz_convert("America/New_York")
+    noticia = np.isin(ny.hour * 100 + ny.minute, NOTICIAS_NY)
     ultimo = -10 ** 9
-    for i in np.where((hora >= 6) & (hora < 20) & (abs(c - o) > GIGANTE_ATR * atr))[0]:
+    for i in np.where((hora >= 6) & (hora < 20) & (abs(c - o) > GIGANTE_ATR * atr) & ~noticia)[0]:
         if i - ultimo < 6:
             continue
         ultimo = i

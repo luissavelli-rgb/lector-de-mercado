@@ -343,7 +343,9 @@ def ranking():
             cuerpo = c_[-1] - o_[-1]
             t_ult = m5.index[-1]
             fresca = (ahora - (t_ult + pd.Timedelta(minutes=5))).total_seconds() < 5 * 60
-            if fresca and 6 <= t_ult.hour < 20 and abs(cuerpo) > 2.5 * atr:
+            t_ny = t_ult.tz_convert("America/New_York")
+            de_noticia = (t_ny.hour * 100 + t_ny.minute) in (830, 1000, 1400)
+            if fresca and 6 <= t_ult.hour < 20 and abs(cuerpo) > 2.5 * atr and not de_noticia:
                 gigantes.append((m, cuerpo, abs(cuerpo) / atr, t_ult))
         except Exception:
             continue
@@ -358,7 +360,7 @@ def ranking():
             c1.markdown(f"<div class='radar {'r-put' if dirc == 'PUT' else 'r-call'}'><div class='r-top'>⚡ {m} · {flecha} 30 min</div>"
                         f"<div>La vela de 5 min de las {t_ult.tz_convert(BOG):%I:%M %p} {'subió' if cuerpo > 0 else 'bajó'} "
                         f"{veces:.1f} veces lo normal. Después de velas así el precio volvió hacia atrás en 30 min el "
-                        f"<b>57%</b> de 1.263 casos (10 meses, 7 mercados). Vale hasta que cierre la próxima vela.</div>"
+                        f"<b>57%</b> de 1.263 casos (10 meses, 7 mercados; 58% sin contar velas de noticias). Vale hasta que cierre la próxima vela.</div>"
                         f"<div style='font-size:.88rem;margin-top:3px'>⚠️ Ventaja pequeña: con 85% de pago ganas ~5 de cada 100 "
                         f"apostados a la larga. Si hay noticia fuerte en curso, mejor no.</div></div>", unsafe_allow_html=True)
             if c2.button("Ver ▶", key=f"gig_{j}_{m}", width='stretch'):
