@@ -284,7 +284,9 @@ def horarios_panel():
             cuando = f"entra a las {h['entrada'].tz_convert(BOG):%I:%M %p}"
         clase = ("r-call" if h["dir"] == "CALL" else "r-put") + ("" if f <= 15 * 60 else " r-gris")
         c1, c2 = st.columns([5, 1])
-        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{h['entrada'].tz_convert(BOG):%I:%M %p} · {merc} · "
+        dia_txt = "" if h["entrada"].tz_convert(BOG).date() == ahora.tz_convert(BOG).date() else \
+            ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"][h["entrada"].tz_convert(BOG).dayofweek] + " "
+        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{dia_txt}{h['entrada'].tz_convert(BOG):%I:%M %p} · {merc} · "
                     f"{flecha} {h['min']} min</div><div>{cuando} (al cierre de la vela de 5 min de las "
                     f"{h['vela'].tz_convert(BOG):%I:%M %p}) · vence {h['vence'].tz_convert(BOG):%I:%M %p}</div>"
                     f"<div style='font-size:.88rem;margin-top:3px'>ganó <b>{h['win']:.0f}%</b> de {h['n']} días · "
