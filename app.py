@@ -321,12 +321,21 @@ def panel_vivo():
         z = zs[clave]
         m = z["mejor"]
         filas_z.append({"Entrada": f"{'⬆️' if z['dir'] == 'CALL' else '⬇️'} {z['dir']} · {z['titulo']}",
-                        "Cuándo": z["regla"],
+                        "Solo cuando": z["regla"],
                         "Mejor vencimiento": f"{m['min']} min" if m else "—",
                         "Acierto": f"{m['acierto']:.0f}% ({m['n']} casos)" if m else "pocos casos",
                         "Peor caso probable": f"{m['lim']:.0f}%" if m else "—",
                         "¿Vale la pena?": "✅ sí" if (m and m["ventaja"]) else "❌ no"})
-    st.dataframe(pd.DataFrame(filas_z), hide_index=True, width='stretch')
+    tz = pd.DataFrame(filas_z)
+
+    def color_fila(fila):
+        call = "CALL" in fila["Entrada"]
+        fondo = "rgba(22,163,74,.28)" if call else "rgba(220,38,38,.28)"
+        texto = "#4ade80" if call else "#f87171"
+        return [f"background-color:{fondo};color:{texto};font-weight:700" if col == "Entrada" else
+                f"background-color:{fondo}" for col in fila.index]
+
+    st.dataframe(tz.style.apply(color_fila, axis=1), hide_index=True, width='stretch')
     buenas = [zs[c] for c in ZONAS if zs[c]["mejor"] and zs[c]["mejor"]["ventaja"]]
     if buenas:
         st.success("Lo que mejor funcionó: " + " · ".join(f"**{z['dir']} {z['mejor']['min']} min** cuando {z['regla']}" for z in buenas) +
