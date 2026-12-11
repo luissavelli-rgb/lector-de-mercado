@@ -340,3 +340,39 @@ def texto_zona(z, equilibrio):
     if m["ventaja"]:
         return f"✅ {z['dir']} {m['min']} min: acertó {m['acierto']:.0f}% en {m['n']} casos (supera tu {equilibrio:.1f}%)"
     return f"❌ sin ventaja (lo mejor fue {m['min']} min: {m['acierto']:.0f}% en {m['n']} casos)"
+
+
+# ---------- radar: qué está pasando en cada mercado ahora ----------
+
+CERCA_ATR = 0.6   # "a punto de tocar" si el precio está a menos de esto del piso o techo
+
+
+def radar_mercado(m5: pd.DataFrame, zs: dict, precio: float) -> list:
+    """Avisos para un mercado: señales que acaban de darse en la última vela de 5 min cerrada,
+    o zonas a las que el precio está a punto de llegar."""
+    df = preparar(m5)
+    if len(df) < 70 or df[["piso", "techo", "atr"]].iloc[-1].isna().any():
+        return []
+    f = df.iloc[-1]
+    mask = _mascaras_zonas(df)
+    avisos = []
+    for clave in ("confirma_piso", "confirma_techo", "rompe_piso", "rompe_techo", "toque_piso", "toque_techo"):
+        if bool(mask[clave].iloc[-1]):
+            z = zs[clave]
+            avisos.append({"tipo": "senal", "clave": clave, "dir": z["dir"], "titulo": z["titulo"], "regla": z["regla"],
+                           "mejor": z["mejor"], "vela": df.index[-1]})
+    if not avisos:
+        a = float(f.atr)
+        d_p = (precio - float(f.piso)) / a
+        d_t = (float(f.techo) - precio) / a
+        if 0 <= d_p <= CERCA_ATR:
+            for clave in ("toque_piso", "rompe_piso"):
+                z = zs[clave]
+                avisos.append({"tipo": "pendiente", "clave": clave, "dir": z["dir"], "titulo": z["titulo"],
+                               "regla": z["regla"], "mejor": z["mejor"], "nivel": float(f.piso), "dist": d_p, "vela": df.index[-1]})
+        if 0 <= d_t <= CERCA_ATR:
+            for clave in ("toque_techo", "rompe_techo"):
+                z = zs[clave]
+                avisos.append({"tipo": "pendiente", "clave": clave, "dir": z["dir"], "titulo": z["titulo"],
+                               "regla": z["regla"], "mejor": z["mejor"], "nivel": float(f.techo), "dist": d_t, "vela": df.index[-1]})
+    return avisos

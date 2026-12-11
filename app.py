@@ -4,10 +4,20 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
+import importlib, os
+import datos as _datos, analisis as _analisis, lectura as _lectura
+
+# En Streamlit Cloud, al subir código nuevo los módulos ya importados no se recargan solos.
+for _mod in (_datos, _analisis, _lectura):
+    _mt = os.path.getmtime(_mod.__file__)
+    _antes = getattr(_mod, "_mtime", None)
+    if (_antes is None and _mod is not _datos) or (_antes is not None and _mt > _antes):
+        importlib.reload(_mod)
+    _mod._mtime = _mt
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS
+from lectura import probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
 BOG = "America/Bogota"
@@ -21,6 +31,9 @@ st.markdown("""<style>
 .block-container{padding-top:1.2rem;max-width:860px}
 .tarjeta{border-radius:14px;padding:14px 16px;margin:6px 0 10px;background:rgba(127,127,127,.08);line-height:1.5}
 .grande{font-size:1.15rem;font-weight:600}
+.radar{border-radius:12px;padding:10px 14px;margin:4px 0;border-left:8px solid}
+.r-call{background:rgba(22,163,74,.18);border-color:#16a34a}.r-put{background:rgba(220,38,38,.18);border-color:#dc2626}
+.r-gris{opacity:.62}.r-top{font-size:1.08rem;font-weight:800}
 .chip{display:inline-block;padding:4px 11px;border-radius:999px;margin:3px 4px 3px 0;font-size:.92rem}
 .on{background:rgba(34,197,94,.20);font-weight:700}
 .off{background:rgba(127,127,127,.10);color:#8b8b8b;opacity:.55;text-decoration:line-through}
@@ -110,6 +123,11 @@ def minuto(inst):
     return velas_1m(inst, 4)
 
 
+@st.cache_data(ttl=25, show_spinner=False)
+def precio_rapido(inst):
+    return velas_1m(inst, 1)
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def minuto_hist(inst):
     return velas_1m(inst, 72)
@@ -156,6 +174,69 @@ function tick(){const n=new Date(),s=n.getUTCSeconds(),m=n.getUTCMinutes();
 tick();setInterval(tick,250);
 </script>""", height=62)
 
+
+@st.fragment(run_every="30s")
+def radar():
+    """Mira todos los mercados abiertos a la vez y avisa dónde hay una entrada o una a punto de darse."""
+    if not mercado_abierto():
+        return
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    seg = int((ahora.ceil("5min") - ahora).total_seconds())
+    todos = []
+    for m in activos:
+        inst = MERCADOS[m]
+        try:
+            m5 = velas(inst)
+            if len(m5) < 300:
+                continue
+            zs = zonas_cache(inst, str(m5.index[-1]), round(equilibrio, 1))
+            pr_now = precio_rapido(inst)
+            precio = float(pr_now.close.iloc[-1]) if len(pr_now) else float(m5.close.iloc[-1])
+            for a in radar_mercado(m5, zs, precio):
+                a["mercado"] = m
+                todos.append(a)
+        except Exception:
+            continue
+    bueno = lambda a: a["mejor"] is not None and a["mejor"]["ventaja"]
+    todos.sort(key=lambda a: (not bueno(a), a["tipo"] != "senal", a.get("dist", 0)))
+    st.markdown(f"### 📡 Radar de todos los mercados abiertos · próxima vela de 5 min cierra en **{seg // 60}:{seg % 60:02d}**")
+    if not todos:
+        st.caption("Ningún mercado abierto está tocando ni a punto de tocar su piso o techo. Se revisa solo cada 30 s.")
+        return
+    avisados = st.session_state.setdefault("avisados", set())
+    for i, a in enumerate(todos[:8]):
+        m = a["mejor"]
+        stats = (f"mejor vencimiento <b>{m['min']} min</b> · acertó {m['acierto']:.0f}% en {m['n']} casos · "
+                 + ("✅ vale la pena" if bueno(a) else "❌ sin ventaja comprobada")) if m else "pocos casos para medir"
+        flecha = "⬆️ CALL" if a["dir"] == "CALL" else "⬇️ PUT"
+        clase = ("r-call" if a["dir"] == "CALL" else "r-put") + ("" if bueno(a) else " r-gris")
+        if a["tipo"] == "senal":
+            cab = f"🔔 {a['mercado']} · {flecha} · {a['titulo']} AHORA"
+            cuerpo = f"Pasó en la vela de 5 min que acaba de cerrar. Vale hasta que cierre la próxima ({seg // 60}:{seg % 60:02d})."
+        else:
+            nivel = fmt(a["nivel"], a["mercado"])
+            cab = f"⏳ {a['mercado']} · posible {flecha} · {a['titulo']}"
+            cuerpo = f"El precio está a {a['dist']:.1f} ATR de {nivel}. Solo cuando {a['regla']}."
+        c1, c2 = st.columns([5, 1])
+        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{cab}</div><div>{cuerpo}</div>"
+                    f"<div style='font-size:.88rem;margin-top:3px'>{stats}</div></div>", unsafe_allow_html=True)
+        if c2.button("Ver ▶", key=f"radar_{i}_{a['mercado']}_{a['clave']}", width='stretch'):
+            st.session_state["ir_a"] = a["mercado"]
+            st.rerun()
+        clave = (a["mercado"], a["clave"], a["tipo"], str(a["vela"]))
+        if clave not in avisados:
+            avisados.add(clave)
+            st.toast(("🔔 " if a["tipo"] == "senal" else "⏳ ") + f"{a['mercado']}: {flecha} · {a['titulo']}" +
+                     (" ✅" if bueno(a) else " (sin ventaja)"), icon="📡")
+    st.caption("✅ = esa entrada superó tu equilibrio en los últimos 20 días; gris = no lo superó (solo demo). "
+               "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
+
+
+if "ir_a" in st.session_state:
+    destino = st.session_state.pop("ir_a")
+    if destino in activos:
+        st.session_state["vivo"] = destino
+radar()
 
 st.subheader("📺 En vivo (velas de 1 minuto)")
 c4, c5 = st.columns([2, 1])
