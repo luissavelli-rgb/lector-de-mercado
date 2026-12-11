@@ -966,6 +966,86 @@ def caja_veredicto(pr, mins, eq):
             f"Para comparar: en cualquier momento de esos 20 días subió {pr['base_sube']:.0f}% de las veces.</div></div>")
 
 
+def mejor_ex(z):
+    """El mejor vencimiento de una entrada de piso/techo entre los que Exnova ofrece (o None)."""
+    if not z:
+        return None
+    val = [f for f in z.get("filas", []) if f["n"] >= 25 and f["min"] in EX_MIN and f["acierto"] is not None]
+    return max(val, key=lambda f: f["lim"]) if val else None
+
+
+def proxima_entrada(inst, nombre, m1, eq, zs):
+    """Temporizador: qué hacer cuando cierre la próxima vela de 5 min, y cuenta atrás de la señal ya dada hasta su vencimiento."""
+    if zs is None:
+        return
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    cierre = ahora.ceil("5min")
+    if cierre == ahora:
+        cierre += pd.Timedelta(minutes=5)
+    f_ = lambda v: fmt(v, nombre)
+    nv = zs["_niveles"]
+    piso, techo, mg = nv["piso"], nv["techo"], nv["margen"]
+    precio = float(m1.close.iloc[-1])
+    ms = lambda t: int(t.timestamp() * 1000)
+    hb = lambda t: t.tz_convert(BOG).strftime("%I:%M:%S %p").lstrip("0").lower()
+    filas_html = []
+    # 1) señal que ya se dio al cierre de la última vela de 5 min: cuenta atrás hasta el vencimiento
+    try:
+        m5 = velas(inst)
+        for a in radar_mercado(m5, zs, precio):
+            mj = mejor_ex(zs.get(a.get("clave")))
+            if a["tipo"] != "senal" or mj is None:
+                continue
+            entrada = a["vela"] + pd.Timedelta(minutes=5)
+            vence = entrada + pd.Timedelta(minutes=mj["min"])
+            if vence <= ahora:
+                continue
+            vale = "✅ con ventaja" if mj["ventaja"] else "❌ sin ventaja comprobada: solo demo"
+            tarde = (ahora - entrada).total_seconds() > 60
+            filas_html.append(
+                f"<div class='pe {'pe-c' if a['dir'] == 'CALL' else 'pe-p'}'><b>{'🟢 ENTRÓ' if not tarde else '⏳ En curso'}: "
+                f"{'⬆️' if a['dir'] == 'CALL' else '⬇️'} {a['dir']} {mj['min']} min</b> · {a['titulo']} al cierre de las {hb(entrada)}"
+                f"<br>Vence a las <b>{hb(vence)}</b> · faltan <b class='cd' data-t='{ms(vence)}'>--:--</b> · acertó {mj['acierto']:.0f}% "
+                f"en {mj['n']} casos · {vale}"
+                + ("<br><small>Si no entraste en el primer minuto, ya no es la misma señal: no la persigas.</small>" if tarde else "")
+                + "</div>")
+    except Exception:
+        pass
+    # 2) qué esperar en el próximo cierre: las 4 condiciones, la más cercana al precio primero
+    cond = [
+        ("toque_techo", "PUT", f"sube a {f_(techo - mg)} o más y la vela <b>cierra debajo de {f_(techo)}</b> (rechazo en el techo)", abs(techo - precio)),
+        ("rompe_techo", "CALL", f"la vela <b>cierra encima de {f_(techo + mg)}</b> (rompe el techo)", abs(techo - precio)),
+        ("toque_piso", "CALL", f"baja a {f_(piso + mg)} o menos y la vela <b>cierra encima de {f_(piso)}</b> (rebote en el piso)", abs(precio - piso)),
+        ("rompe_piso", "PUT", f"la vela <b>cierra debajo de {f_(piso - mg)}</b> (rompe el piso)", abs(precio - piso)),
+    ]
+    cond.sort(key=lambda c: c[3])
+    lineas = []
+    for clave_z, d, texto, _ in cond:
+        mj = mejor_ex(zs.get(clave_z))
+        if mj is None:
+            continue
+        vence = cierre + pd.Timedelta(minutes=mj["min"])
+        marca = ("✅" if mj["ventaja"] else "⚠️ sin confirmar" if mj["acierto"] > eq else "❌ no alcanza tu " + format(eq, ".0f") + "%")
+        lineas.append(f"<div class='pe-l'>{'⬆️' if d == 'CALL' else '⬇️'} Si {texto} → <b>{d} {mj['min']} min</b> "
+                      f"(vence {hb(vence)}) · acertó <b>{mj['acierto']:.0f}%</b> de {mj['n']} · {marca}</div>")
+    if lineas:
+        filas_html.append(f"<div class='pe pe-n'><b>⏱ Próxima vela de 5 min cierra a las {hb(cierre)}</b> · faltan "
+                          f"<b class='cd' data-t='{ms(cierre)}'>--:--</b> · precio ahora {f_(precio)}"
+                          + "".join(lineas) + "</div>")
+    if not filas_html:
+        return
+    alto = 70 + 95 * (len(filas_html) - 1) + 30 * len(lineas)
+    components.html("""<style>body{margin:0;font-family:'Source Sans Pro',sans-serif;color:#e5e7eb;font-size:14px}
+.pe{border-radius:12px;padding:9px 12px;margin:0 0 8px;line-height:1.45}.pe-c{background:rgba(22,163,74,.22);border-left:7px solid #16a34a}
+.pe-p{background:rgba(220,38,38,.22);border-left:7px solid #dc2626}.pe-n{background:rgba(96,165,250,.12);border-left:7px solid #60a5fa}
+.pe-l{margin-top:4px;font-size:13px}.cd{font-size:16px;color:#facc15}</style>""" + "".join(filas_html) + """
+<script>function t(){document.querySelectorAll('.cd').forEach(e=>{let s=Math.round((+e.dataset.t-Date.now())/1000);
+if(s<=0){e.textContent='¡ya!';return}e.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')})}t();setInterval(t,250);</script>""",
+                    height=alto)
+    st.caption("El momento exacto del techo o del piso no se puede saber antes: por eso la app espera a que la vela cierre y "
+               "te dice qué hacer en cada caso. Los precios gratis llegan 1–2 min tarde: confirma el cierre en Exnova.")
+
+
 def panel_ya(inst, nombre, probs, m1, eq, zs=None):
     """¿Si entro AHORA, qué ha funcionado mejor: CALL o PUT, a 5 o 10 minutos?"""
     # noticias fuertes cerca: manda sobre todo lo demás
@@ -1014,6 +1094,7 @@ def panel_ya(inst, nombre, probs, m1, eq, zs=None):
     else:
         st.info(f"El más alto es **{mejor['dir']} {mejor['min']} min con {mejor['pct']:.0f}%**, pero ninguno supera con "
                 f"seguridad el {eq:.1f}% que necesitas: entrar ahora es casi lanzar una moneda. Mejor esperar una zona del radar.")
+    proxima_entrada(inst, nombre, m1, eq, zs)
     # precios gatillo: dónde esperar para entrar
     with st.expander("📍 Precios para esperar en Exnova (si llega a X → CALL/PUT)"):
         if zs is not None:
