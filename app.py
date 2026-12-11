@@ -854,8 +854,14 @@ def historial_panel():
         return
     todo = pd.concat(todas, ignore_index=True)
     c1, c2 = st.columns([2, 3])
-    por = c1.radio("Agrupar", ["Tipo de señal", "Cada patrón"], horizontal=True, key="hist_por")
-    m = marcador(todo, ahora, "grupo" if por == "Tipo de señal" else "patron")
+    por = c1.radio("Ver", ["Cada señal", "Por tipo"], horizontal=True, key="hist_por")
+    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🎯 Piso/techo"],
+                             default=["⏰ Horarios", "⚡ Vela gigante"], key="hist_tipos")
+    todo = todo[todo.grupo.isin(incluye)]
+    if todo.empty:
+        st.caption("Elige al menos un tipo de señal.")
+        return
+    m = marcador(todo, ahora, "patron" if por == "Cada señal" else "grupo")
 
     def color_pct(v):
         try:
@@ -864,14 +870,12 @@ def historial_panel():
             return ""
         return "color:#22c55e;font-weight:600" if x >= 58 else ("color:#ef4444" if x < 50 else "")
     vis = m[["Patrón", "24 h", "7 días", "30 días"]]
-    st.markdown("**¿Qué está funcionando?** (ordenado por los últimos 7 días)")
+    st.markdown("**¿Qué señales están funcionando?** (las de la app, ordenadas por los últimos 7 días; hora de entrada en Bogotá)")
     st.dataframe(vis.style.map(color_pct, subset=["24 h", "7 días", "30 días"]), hide_index=True, width='stretch')
     st.caption(f"Verde = 58% o más · rojo = menos de 50%. Tu equilibrio es {equilibrio:.1f}%. Con pocos casos (menos de 20) el % todavía salta mucho.")
 
-    incluye = c2.multiselect("Mostrar en la lista", ["⏰ Horarios", "⚡ Vela gigante", "🎯 Piso/techo"],
-                             default=["⏰ Horarios", "⚡ Vela gigante"], key="hist_tipos")
     horas = st.select_slider("Últimas", options=[24, 48, 72, 168], value=48, format_func=lambda h: f"{h} h", key="hist_horas")
-    lista = todo[todo.grupo.isin(incluye) & (todo.vela >= ahora - pd.Timedelta(hours=horas))].sort_values("vela", ascending=False)
+    lista = todo[(todo.vela >= ahora - pd.Timedelta(hours=horas))].sort_values("vela", ascending=False)
     if lista.empty:
         st.caption("No hubo señales de esos tipos en ese periodo.")
         return

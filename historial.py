@@ -39,7 +39,8 @@ def senales(m5: pd.DataFrame, mercado: str) -> pd.DataFrame:
         if merc != mercado:
             continue
         for i in np.where(hhmm == slot)[0]:
-            agrega(i, f"⏰ {slot} Londres {dirc} {mins}m", "⏰ Horarios", dirc, mins)
+            ent = (idx[i] + pd.Timedelta(minutes=5)).tz_convert("America/Bogota")
+            agrega(i, f"⏰ {ent:%I:%M %p} · {mercado} · {dirc} {mins} min", "⏰ Horarios", dirc, mins)
     # ⚡ vela gigante: ir en contra, 30 min
     pc = np.r_[c[0], c[:-1]]
     tr = np.maximum(h - l, np.maximum(abs(h - pc), abs(l - pc)))
@@ -50,7 +51,7 @@ def senales(m5: pd.DataFrame, mercado: str) -> pd.DataFrame:
         if i - ultimo < 6:
             continue
         ultimo = i
-        agrega(i, "⚡ Vela gigante → rebote 30m", "⚡ Vela gigante", "PUT" if c[i] > o[i] else "CALL", 30)
+        agrega(i, f"⚡ {mercado} · vela gigante → rebote 30 min", "⚡ Vela gigante", "PUT" if c[i] > o[i] else "CALL", 30)
     # piso / techo (las 6 entradas), 15 min
     try:
         df = preparar(m5)
