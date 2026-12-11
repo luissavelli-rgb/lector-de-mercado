@@ -54,6 +54,7 @@ st.markdown("""<style>
 .st-key-avisos{background:#0f172a;border:1px solid #334155;border-radius:12px;
  padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.35);color:#e2e8f0}
 @media (max-width:640px){[data-testid=stLayoutWrapper]:has(> .st-key-avisos){position:relative;top:0}}
+.st-key-op_foco{scroll-margin-top:140px}
 .aviso-tit{color:#fff;font-weight:800;font-size:.95rem;line-height:1.25}
 .aviso-tit span,.aviso-vacio span{font-weight:400;font-size:.75rem;color:#94a3b8}
 .aviso-vacio{color:#cbd5e1;font-size:.9rem;padding:4px 2px}
@@ -847,8 +848,12 @@ if "ir_a" in st.session_state:
                    " Ojo: está fuera de su sesión, se mueve poco."))
         op = st.session_state.pop("op_foco", None)
         if op and op.get("mercado") == destino:
-            st.info(op["largo"] + " Abajo: el gráfico en vivo y el **Si entro AHORA** de este mercado. "
-                    "Compara siempre con el precio de Exnova. Es análisis, no consejo financiero.")
+            st.container(key="op_foco").info(op["largo"] + " Abajo: el gráfico en vivo y el **Si entro AHORA** de este mercado. "
+                                             "Compara siempre con el precio de Exnova. Es análisis, no consejo financiero.")
+            # lleva la pantalla a esta explicación (si no, se queda donde estaba al tocar la barra)
+            components.html(f"<script>/*{datetime.now().timestamp()}*/setTimeout(()=>{{try{{const e=window.parent.document"
+                            ".querySelector('.st-key-op_foco');if(e)e.scrollIntoView({{behavior:'smooth',block:'start'}})}}catch(x){{}}}},400)</script>",
+                            height=0)
             if op.get("detalle"):
                 st.session_state["detalle"] = op["detalle"]
                 st.page_link(PAG_DET, label="Ver detalles y resultados de este horario", icon="🔎")
