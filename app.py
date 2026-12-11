@@ -18,7 +18,7 @@ for _mod in (_datos, _analisis, _lectura, _horarios, _historial):
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from horarios import proximos, en_vivo, HORARIOS
+from horarios import proximos, en_vivo, HORARIOS, del_dia, dia_habil, MENSUAL, NOTAS, LONDRES
 from historial import senales as senales_hist, marcador
 from lectura import wilson, probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
 
@@ -51,9 +51,22 @@ st.markdown("""<style>
 .barra div{display:flex;align-items:center;justify-content:center}
 </style>""", unsafe_allow_html=True)
 
+def _p_vivo(): pass
+def _p_hor(): pass
+def _p_hist(): pass
+def _p_det(): pass
+
+
+PAG_VIVO = st.Page(_p_vivo, title="En vivo", icon="📺", default=True)
+PAG_HOR = st.Page(_p_hor, title="Horarios de hoy", icon="⏰", url_path="horarios")
+PAG_HIST = st.Page(_p_hist, title="Historial", icon="📒", url_path="historial")
+PAG_DET = st.Page(_p_det, title="Detalle de señal", icon="🔎", url_path="detalle")
+_pg = st.navigation([PAG_VIVO, PAG_HOR, PAG_HIST, PAG_DET], position="top")
+_pg.run()
+PAGINA = _pg.title
+
 st.title("📈 Lector de Mercado")
-st.caption("Explica cómo se está moviendo el mercado y qué sería lo más sensato ahora. "
-           "Es educativo: no es una recomendación de inversión ni una garantía.")
+st.caption("Educativo: no es una recomendación de inversión ni una garantía.")
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -79,14 +92,15 @@ def velas(inst):
     return df[df.index + pd.Timedelta(minutes=5) <= ahora]   # solo velas cerradas
 
 
-c1, c2, c3 = st.columns(3)
-minutos = c1.selectbox("Vencimiento", [5, 10, 15, 30, 60], index=2, format_func=lambda m: f"{m} minutos")
-pago = c2.number_input("Pago de Exnova (%)", 50, 100, 85, step=1, help="Lo que paga Exnova si aciertas, en este activo y vencimiento.")
-saldo = c3.number_input("Saldo (USD)", 5.0, 100000.0, 50.0, step=5.0)
+with st.expander("⚙️ Ajustes: vencimiento, pago y saldo"):
+    c1, c2, c3 = st.columns(3)
+    minutos = c1.selectbox("Vencimiento", [5, 10, 15, 30, 60], index=2, format_func=lambda m: f"{m} minutos")
+    pago = c2.number_input("Pago de Exnova (%)", 50, 100, 85, step=1, help="Lo que paga Exnova si aciertas, en este activo y vencimiento.")
+    saldo = c3.number_input("Saldo (USD)", 5.0, 100000.0, 50.0, step=5.0)
 equilibrio = 100 / (1 + pago / 100)
 monto = max(1.0, round(saldo * 0.01, 2))
-st.info(f"Con un pago de {pago}% necesitas acertar **más de {equilibrio:.1f}%** de tus operaciones solo para no perder. "
-        f"Monto sugerido por operación: **{monto:.2f} USD** (1% del saldo; el mínimo de Exnova es 1 USD).")
+st.caption(f"Necesitas acertar más de **{equilibrio:.1f}%** para no perder (pago {pago}%). "
+           f"Monto sugerido: **{monto:.2f} USD** por operación (1% del saldo).")
 
 def h(t):
     return t.strftime("%I:%M %p").lstrip("0").lower().replace("am", "a.m.").replace("pm", "p.m.")
@@ -101,7 +115,7 @@ inactivos = [m for m in MERCADOS if m not in activos]
 if not activos:          # por si acaso: nunca dejar la app vacía
     activos, inactivos = list(MERCADOS), []
 
-with st.expander("🕒 Sesiones y pares que se mueven ahora (hora de Bogotá)", expanded=True):
+with st.expander("🕒 Sesiones y pares que se mueven ahora (hora de Bogotá)", expanded=False):
     tabla_s = pd.DataFrame([{"Sesión": n, "Abre": f"{DIAS[a.day_of_week]} {h(a)}", "Cierra": f"{DIAS[c.day_of_week]} {h(c)}",
                              "Ahora": "🟢 abierta" if ab else "cerrada", "Pares que mueve": ", ".join(PARES_SESION[n])}
                             for n, a, c, ab in sesiones])
@@ -205,51 +219,52 @@ def radar():
             continue
     bueno = lambda a: a["mejor"] is not None and a["mejor"]["ventaja"]
     todos.sort(key=lambda a: (not bueno(a), a["tipo"] != "senal", a.get("dist", 0)))
-    st.markdown(f"### 📡 Radar de todos los mercados abiertos · próxima vela de 5 min cierra en **{seg // 60}:{seg % 60:02d}**")
-    if not todos:
-        st.caption("Ningún mercado abierto está tocando ni a punto de tocar su piso o techo. Se revisa solo cada 30 s.")
-        return
-    avisados = st.session_state.setdefault("avisados", set())
-    for i, a in enumerate(todos[:8]):
-        m = a["mejor"]
-        stats = (f"mejor vencimiento <b>{m['min']} min</b> · acertó {m['acierto']:.0f}% en {m['n']} casos · "
-                 + ("✅ vale la pena" if bueno(a) else "❌ sin ventaja comprobada")) if m else "pocos casos para medir"
-        flecha = "⬆️ CALL" if a["dir"] == "CALL" else "⬇️ PUT"
-        clase = ("r-call" if a["dir"] == "CALL" else "r-put") + ("" if bueno(a) else " r-gris")
-        if a["tipo"] == "senal":
-            cab = f"🔔 {a['mercado']} · {flecha} · {a['titulo']} AHORA"
-            cuerpo = f"Pasó en la vela de 5 min que acaba de cerrar. Vale hasta que cierre la próxima ({seg // 60}:{seg % 60:02d})."
-        else:
-            nivel = fmt(a["nivel"], a["mercado"])
-            cab = f"⏳ {a['mercado']} · posible {flecha} · {a['titulo']}"
-            cuerpo = f"El precio está a {a['dist']:.1f} ATR de {nivel}. Solo cuando {a['regla']}."
-        c1, c2 = st.columns([5, 1])
-        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{cab}</div><div>{cuerpo}</div>"
-                    f"<div style='font-size:.88rem;margin-top:3px'>{stats}</div></div>", unsafe_allow_html=True)
-        if c2.button("Ver ▶", key=f"radar_{i}_{a['mercado']}_{a['clave']}", width='stretch'):
-            st.session_state["ir_a"] = a["mercado"]
-            st.rerun()
-        clave = (a["mercado"], a["clave"], a["tipo"], str(a["vela"]))
-        if clave not in avisados:
-            avisados.add(clave)
-            st.toast(("🔔 " if a["tipo"] == "senal" else "⏳ ") + f"{a['mercado']}: {flecha} · {a['titulo']}" +
-                     (" ✅" if bueno(a) else " (sin ventaja)"), icon="📡")
-    st.caption("✅ = esa entrada superó tu equilibrio en los últimos 20 días; gris = no lo superó (solo demo). "
-               "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
+    with st.expander("📡 Radar: mercados tocando su piso o techo"):
+        st.caption(f"Próxima vela de 5 min cierra en {seg // 60}:{seg % 60:02d}")
+        if not todos:
+            st.caption("Ningún mercado abierto está tocando ni a punto de tocar su piso o techo. Se revisa solo cada 30 s.")
+            return
+        avisados = st.session_state.setdefault("avisados", set())
+        for i, a in enumerate(todos[:8]):
+            m = a["mejor"]
+            stats = (f"mejor vencimiento <b>{m['min']} min</b> · acertó {m['acierto']:.0f}% en {m['n']} casos · "
+                     + ("✅ vale la pena" if bueno(a) else "❌ sin ventaja comprobada")) if m else "pocos casos para medir"
+            flecha = "⬆️ CALL" if a["dir"] == "CALL" else "⬇️ PUT"
+            clase = ("r-call" if a["dir"] == "CALL" else "r-put") + ("" if bueno(a) else " r-gris")
+            if a["tipo"] == "senal":
+                cab = f"🔔 {a['mercado']} · {flecha} · {a['titulo']} AHORA"
+                cuerpo = f"Pasó en la vela de 5 min que acaba de cerrar. Vale hasta que cierre la próxima ({seg // 60}:{seg % 60:02d})."
+            else:
+                nivel = fmt(a["nivel"], a["mercado"])
+                cab = f"⏳ {a['mercado']} · posible {flecha} · {a['titulo']}"
+                cuerpo = f"El precio está a {a['dist']:.1f} ATR de {nivel}. Solo cuando {a['regla']}."
+            c1, c2 = st.columns([5, 1])
+            c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{cab}</div><div>{cuerpo}</div>"
+                        f"<div style='font-size:.88rem;margin-top:3px'>{stats}</div></div>", unsafe_allow_html=True)
+            if c2.button("Ver ▶", key=f"radar_{i}_{a['mercado']}_{a['clave']}", width='stretch'):
+                st.session_state["ir_a"] = a["mercado"]
+                st.rerun()
+            clave = (a["mercado"], a["clave"], a["tipo"], str(a["vela"]))
+            if clave not in avisados:
+                avisados.add(clave)
+                st.toast(("🔔 " if a["tipo"] == "senal" else "⏳ ") + f"{a['mercado']}: {flecha} · {a['titulo']}" +
+                         (" ✅" if bueno(a) else " (sin ventaja)"), icon="📡")
+        st.caption("✅ = esa entrada superó tu equilibrio en los últimos 20 días; gris = no lo superó (solo demo). "
+                   "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
 
 
 @st.fragment(run_every="30s")
 def horarios_panel():
     """Horarios del día en que un mercado casi siempre fue hacia el mismo lado (10 meses de datos)."""
     ahora = pd.Timestamp(datetime.now(timezone.utc))
-    prox = proximos(ahora, horas=24)
-    st.markdown("### ⏰ Horarios con ventaja (10 meses de datos)")
+    prox = proximos(ahora, horas=96)
+    st.markdown("#### ⏰ Próximas señales por horario")
     if not prox:
         st.caption("No hay horarios en las próximas 24 h (fin de semana).")
         return
     avis = st.session_state.setdefault("avisos_hor", set())
     vivos = {}
-    for i, h in enumerate(prox[:5]):
+    for i, h in enumerate(prox[:2]):
         merc = h["mercado"]
         if merc not in vivos:
             try:
@@ -281,15 +296,7 @@ def horarios_panel():
         if 0 < f <= 5 * 60 and clave not in avis:
             avis.add(clave)
             st.toast(f"⏰ {merc}: {flecha} {h['min']} min en {f // 60}:{f % 60:02d} ({h['win']:.0f}% en 10 meses)", icon="⏰")
-    with st.expander("Ver todos los horarios (hora de Bogotá)"):
-        filas = [{"Entrada": h["entrada"].tz_convert(BOG).strftime("%a %I:%M %p"), "Mercado": h["mercado"],
-                  "Opción": f"{h['dir']} {h['min']} min", "Ganó (10 meses)": f"{h['win']:.0f}%", "Meses buenos": h["meses"]}
-                 for h in prox]
-        st.dataframe(pd.DataFrame(filas), hide_index=True, width='stretch')
-    st.caption("Cómo se encontró: 10 meses de velas (feb-dic 2026). Se revisaron ~5.400 horarios; sólo quedan los que "
-               "ganaron en los primeros meses Y en los últimos (que no se usaron para elegirlos) y en 9+ de 11 meses. "
-               "Aun así alguno puede ser suerte: por eso se cuenta 'en vivo' desde el 12 dic. Si un horario baja de 54% "
-               "en vivo después de 20 casos, se quita. Ojo con noticias fuertes a esa hora.")
+    st.page_link(PAG_HOR, label="Ver todos los horarios de hoy, con resultados y detalles →", icon="⏰")
 
 
 @st.fragment(run_every="60s")
@@ -370,58 +377,322 @@ def ranking():
             if clave not in avis_g:
                 avis_g.add(clave)
                 st.toast(f"⚡ {m}: vela gigante → {flecha} 30 min (57% en 10 meses)", icon="⚡")
-    st.markdown("### 🏆 Dónde está el % más alto ahora")
-    if not filas:
-        st.caption("Sin datos suficientes ahora.")
+    with st.expander("🏆 Dónde está el % más alto ahora (todos los mercados)"):
+        if not filas:
+            st.caption("Sin datos suficientes ahora.")
+            return
+        filas.sort(key=lambda x: (x["vale"] and not x["noticia"], x["pct"]), reverse=True)
+        fuertes = [o for o in filas if o["pct"] >= 60 and not o["noticia"]]
+        if fuertes:
+            o = fuertes[0]
+            avis = st.session_state.setdefault("avisos_rank", set())
+            clave = (o["mercado"], o["dir"], o["min"], ahora.floor("5min"))
+            if clave not in avis:
+                avis.add(clave)
+                st.toast(f"🔥 {o['mercado']}: {o['dir']} {o['min']} min · {o['pct']:.0f}%" + (" ✅" if o["vale"] else " (sin confirmar)"), icon="🏆")
+        muestra = filas[:8]
+        for i, o in enumerate(muestra):
+            flecha = "⬆️ CALL" if o["dir"] == "CALL" else "⬇️ PUT"
+            color = "#22c55e" if o["dir"] == "CALL" else "#ef4444"
+            clase = ("r-call" if o["dir"] == "CALL" else "r-put") + ("" if o["vale"] and not o["noticia"] else " r-gris")
+            if o["noticia"]:
+                nota = "📰 noticia fuerte cerca: NO operar"
+            elif o["vale"]:
+                nota = f"✅ supera tu {equilibrio:.0f}% aun en el peor caso probable ({o['peor']:.0f}%)"
+            else:
+                nota = f"❌ no alcanza con seguridad tu {equilibrio:.0f}% (peor caso probable {o['peor']:.0f}%)"
+            c1, c2 = st.columns([5, 1])
+            fuego = " 🔥" if o["pct"] >= 60 else ""
+            c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{i + 1}. {o['mercado']} · {flecha} {o['min']} min · "
+                        f"<span style='color:{color}'>{o['pct']:.0f}%{fuego}</span></div>"
+                        f"<div style='font-size:.88rem'>{nota} · {o['n']} casos parecidos en 20 días</div></div>",
+                        unsafe_allow_html=True)
+            if c2.button("Ver ▶", key=f"rank_{i}_{o['mercado']}", width='stretch'):
+                st.session_state["ir_a"] = o["mercado"]
+                st.rerun()
+        if len(filas) > len(muestra):
+            with st.expander(f"Ver las otras {len(filas) - len(muestra)} opciones por encima de 50%"):
+                st.dataframe(pd.DataFrame([{"Mercado": o["mercado"], "Opción": f"{o['dir']} {o['min']} min",
+                                            "%": round(o["pct"]), "Peor caso probable": round(o["peor"]),
+                                            "Casos": o["n"], "Vale": "✅" if o["vale"] else "❌"} for o in filas[len(muestra):]]),
+                             hide_index=True, width='stretch')
+        st.caption("🔥 = 60% o más en casos parecidos. ✅ solo si aun el peor caso probable supera tu equilibrio. "
+                   "Todas las opciones (CALL o PUT, 5 a 60 min) por encima de 50% en momentos parecidos "
+                   "de los últimos 20 días. Arriba van las que superan tu equilibrio. Cerca de 50% = lanzar una moneda. "
+                   "Se actualiza cada minuto. Pulsa 'Ver' para abrir el gráfico de ese mercado.")
+
+
+def grafico_senal(r, df_):
+    if df_ is None:
         return
-    filas.sort(key=lambda x: (x["vale"] and not x["noticia"], x["pct"]), reverse=True)
-    fuertes = [o for o in filas if o["pct"] >= 60 and not o["noticia"]]
-    if fuertes:
-        o = fuertes[0]
-        avis = st.session_state.setdefault("avisos_rank", set())
-        clave = (o["mercado"], o["dir"], o["min"], ahora.floor("5min"))
-        if clave not in avis:
-            avis.add(clave)
-            st.toast(f"🔥 {o['mercado']}: {o['dir']} {o['min']} min · {o['pct']:.0f}%" + (" ✅" if o["vale"] else " (sin confirmar)"), icon="🏆")
-    muestra = filas[:8]
-    for i, o in enumerate(muestra):
-        flecha = "⬆️ CALL" if o["dir"] == "CALL" else "⬇️ PUT"
-        color = "#22c55e" if o["dir"] == "CALL" else "#ef4444"
-        clase = ("r-call" if o["dir"] == "CALL" else "r-put") + ("" if o["vale"] and not o["noticia"] else " r-gris")
-        if o["noticia"]:
-            nota = "📰 noticia fuerte cerca: NO operar"
-        elif o["vale"]:
-            nota = f"✅ supera tu {equilibrio:.0f}% aun en el peor caso probable ({o['peor']:.0f}%)"
+    v = df_[(df_.index >= r.vela - pd.Timedelta(minutes=90)) & (df_.index <= r.vence + pd.Timedelta(minutes=30))]
+    X = v.index.tz_convert(BOG)
+    fig = go.Figure(go.Candlestick(x=X, open=v.open, high=v.high, low=v.low, close=v.close,
+                                   increasing_line_color="#22c55e", decreasing_line_color="#ef4444", name=r.mercado))
+    gano = r.gano
+    col = "34,197,94" if gano else ("239,68,68" if gano is not None and not (isinstance(gano, float) and np.isnan(gano)) else "250,204,21")
+    fig.add_vrect(x0=r.entrada.tz_convert(BOG), x1=r.vence.tz_convert(BOG), fillcolor=f"rgba({col},.15)", line_width=0)
+    fig.add_hline(y=r.precio_entrada, line=dict(color="#facc15", width=1, dash="dot"),
+                  annotation_text=f"entrada {fmt(r.precio_entrada, r.mercado)}", annotation_position="left")
+    texto = f"<b>{'⬆️' if r.dir == 'CALL' else '⬇️'} {r.dir} {r['min']} min · " + \
+            ("✅ GANÓ" if gano is True else "❌ PERDIÓ" if gano is False else "⏳ en curso") + "</b>"
+    fig.add_annotation(x=r.entrada.tz_convert(BOG), y=r.precio_entrada, text=texto, showarrow=True, arrowhead=2,
+                       ax=0, ay=-50 if r.dir == "CALL" else 50, bgcolor=f"rgba({col},.9)", font=dict(color="#fff"))
+    if pd.notna(r.precio_salida):
+        fig.add_trace(go.Scatter(x=[r.vence.tz_convert(BOG)], y=[r.precio_salida], mode="markers+text",
+                                 marker=dict(size=12, color=f"rgb({col})", symbol="diamond"),
+                                 text=[f"cierre {fmt(r.precio_salida, r.mercado)}"], textposition="top center", name="vencimiento"))
+    fig.update_layout(height=430, margin=dict(l=0, r=0, t=30, b=0), xaxis_rangeslider_visible=False, showlegend=False,
+                      title=f"{r.mercado} · {r.patron} · {r.entrada.tz_convert(BOG):%a %d %I:%M %p}")
+    fig.update_yaxes(side="right")
+    st.plotly_chart(fig, width='stretch', config={"scrollZoom": True})
+    st.caption("Franja = desde la entrada hasta el vencimiento. Línea punteada = precio de entrada. Rombo = precio al vencer.")
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def historia_mes(inst):
+    return velas_5m(inst, 32)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def senales_cache(nombre, inst, marca):
+    df = pd.concat([historia_mes(inst), reciente(inst)])
+    df = df[~df.index.duplicated(keep="last")].sort_index()
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    df = df[df.index + pd.Timedelta(minutes=5) <= ahora]
+    return senales_hist(df, nombre), df
+
+
+@st.fragment
+def historial_panel():
+    st.subheader("📒 Historial de señales: ¿acertaron?")
+    st.caption("Cada señal se recalcula con las velas reales: ✅ ganó, ❌ perdió (empate = pérdida), ⏳ aún no vence. "
+               "Las reglas son fijas; no se cambian para que salgan bien. Lo de antes del 12 dic es 'histórico'; desde el 12 dic es 'en vivo'.")
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    marca = ahora.floor("5min").isoformat()
+    todas, velas_m = [], {}
+    with st.spinner("Revisando señales de los últimos 30 días..."):
+        for nombre, inst in MERCADOS.items():
+            try:
+                s_, df_ = senales_cache(nombre, inst, marca)
+                velas_m[nombre] = df_
+                if len(s_):
+                    todas.append(s_)
+            except Exception:
+                continue
+    if not todas:
+        st.info("Sin datos para revisar ahora.")
+        return
+    todo = pd.concat(todas, ignore_index=True)
+    c1, c2 = st.columns([2, 3])
+    por = c1.radio("Ver", ["Cada señal", "Por tipo"], horizontal=True, key="hist_por")
+    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🎯 Piso/techo"],
+                             default=["⏰ Horarios", "⚡ Vela gigante"], key="hist_tipos")
+    todo = todo[todo.grupo.isin(incluye)]
+    if todo.empty:
+        st.caption("Elige al menos un tipo de señal.")
+        return
+    m = marcador(todo, ahora, "patron" if por == "Cada señal" else "grupo")
+
+    def color_pct(v):
+        try:
+            x = float(str(v).split("%")[0])
+        except ValueError:
+            return ""
+        return "color:#22c55e;font-weight:600" if x >= 58 else ("color:#ef4444" if x < 50 else "")
+    vis = m[["Patrón", "24 h", "7 días", "30 días"]]
+    st.markdown("**¿Qué señales están funcionando?** (las de la app, ordenadas por los últimos 7 días; hora de entrada en Bogotá)")
+    st.dataframe(vis.style.map(color_pct, subset=["24 h", "7 días", "30 días"]), hide_index=True, width='stretch')
+    st.caption(f"Verde = 58% o más · rojo = menos de 50%. Tu equilibrio es {equilibrio:.1f}%. Con pocos casos (menos de 20) el % todavía salta mucho.")
+
+    horas = st.select_slider("Últimas", options=[24, 48, 72, 168], value=48, format_func=lambda h: f"{h} h", key="hist_horas")
+    lista = todo[(todo.vela >= ahora - pd.Timedelta(hours=horas))].sort_values("vela", ascending=False)
+    if lista.empty:
+        st.caption("No hubo señales de esos tipos en ese periodo.")
+        return
+    tabla = pd.DataFrame({
+        "Hora": lista.entrada.dt.tz_convert(BOG).dt.strftime("%a %d %I:%M %p"),
+        "Mercado": lista.mercado,
+        "Señal": lista.patron,
+        "Opción": lista.dir + " " + lista["min"].astype(str) + " min",
+        "Entrada": [fmt(v, m_) for v, m_ in zip(lista.precio_entrada, lista.mercado)],
+        "Salida": [fmt(v, m_) if pd.notna(v) else "—" for v, m_ in zip(lista.precio_salida, lista.mercado)],
+        "Resultado": ["⏳" if g is None or (isinstance(g, float) and np.isnan(g)) else ("✅" if g else "❌") for g in lista.gano],
+    })
+    hechas = lista[lista.gano.notna()]
+    if len(hechas):
+        st.markdown(f"**En estas {horas} h:** {int(hechas.gano.sum())} de {len(hechas)} acertaron "
+                    f"(**{100 * hechas.gano.mean():.0f}%**). Toca una fila para ver su gráfico.")
+    sel = st.dataframe(tabla, hide_index=True, width='stretch', on_select="rerun", selection_mode="single-row", key="hist_tabla")
+    filas_sel = sel.selection.rows if sel and hasattr(sel, "selection") else []
+    if not filas_sel:
+        return
+    r = lista.iloc[filas_sel[0]]
+    grafico_senal(r, velas_m.get(r.mercado))
+
+
+
+def _resultados_hoy(fecha):
+    """Resultados reales (del historial) de los horarios de esa fecha: {(mercado, slot): fila}."""
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    marca = ahora.floor("5min").isoformat()
+    res, velas_m = {}, {}
+    for nombre, inst in MERCADOS.items():
+        if not any(h[0] == nombre for h in HORARIOS):
+            continue
+        try:
+            s_, df_ = senales_cache(nombre, inst, marca)
+        except Exception:
+            continue
+        velas_m[nombre] = df_
+        if len(s_) == 0:
+            continue
+        s_ = s_[s_.grupo == "⏰ Horarios"]
+        for _, r in s_.iterrows():
+            if r.vela.tz_convert(LONDRES).date() == fecha:
+                res[(nombre, r.vela.tz_convert(LONDRES).strftime("%H:%M"))] = r
+    return res, velas_m
+
+
+def pagina_horarios():
+    st.header("⏰ Horarios con ventaja")
+    st.caption("Horas del día en que ese mercado fue casi siempre hacia el mismo lado durante 10 meses "
+               "(feb–dic 2026). La hora es la de ENTRADA en Bogotá: entras al cierre de la vela de 5 minutos anterior.")
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    hoy = dia_habil(ahora)
+    sig = dia_habil(ahora, siguiente=True) if hoy == ahora.tz_convert(LONDRES).date() else hoy
+    opciones = {f"Hoy ({pd.Timestamp(hoy):%a %d %b})": hoy} if hoy == ahora.tz_convert(LONDRES).date() else {}
+    opciones[f"Próximo día ({pd.Timestamp(sig):%a %d %b})"] = sig
+    eleg = st.radio("Día", list(opciones), horizontal=True, key="hor_dia")
+    fecha = opciones[eleg]
+    lista = del_dia(fecha)
+    res, _ = _resultados_hoy(fecha) if fecha <= ahora.tz_convert(LONDRES).date() else ({}, {})
+    hechas = [r for r in res.values() if r.gano is not None and not (isinstance(r.gano, float) and np.isnan(r.gano))]
+    if hechas:
+        g = sum(bool(r.gano) for r in hechas)
+        st.markdown(f"**Hoy van {g} de {len(hechas)} acertadas ({100 * g / len(hechas):.0f}%).**")
+    proxima = next((h for h in lista if (h["entrada"] - ahora).total_seconds() > -60), None)
+    for i, h in enumerate(lista):
+        merc = h["mercado"]
+        flecha = "⬆️ CALL" if h["dir"] == "CALL" else "⬇️ PUT"
+        f = int((h["entrada"] - ahora).total_seconds())
+        r = res.get((merc, h["slot"]))
+        if r is not None and r.gano is not None and not (isinstance(r.gano, float) and np.isnan(r.gano)):
+            estado = "✅ <b>GANÓ</b>" if r.gano else "❌ <b>PERDIÓ</b>"
+            clase = "r-call" if r.gano else "r-put"
+        elif -60 < f <= 60:
+            estado, clase = "🟢 <b>ENTRA AHORA</b>", ("r-call" if h["dir"] == "CALL" else "r-put")
+        elif f <= 0:
+            estado, clase = "⏳ en curso", "r-gris"
         else:
-            nota = f"❌ no alcanza con seguridad tu {equilibrio:.0f}% (peor caso probable {o['peor']:.0f}%)"
-        c1, c2 = st.columns([5, 1])
-        fuego = " 🔥" if o["pct"] >= 60 else ""
-        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{i + 1}. {o['mercado']} · {flecha} {o['min']} min · "
-                    f"<span style='color:{color}'>{o['pct']:.0f}%{fuego}</span></div>"
-                    f"<div style='font-size:.88rem'>{nota} · {o['n']} casos parecidos en 20 días</div></div>",
-                    unsafe_allow_html=True)
-        if c2.button("Ver ▶", key=f"rank_{i}_{o['mercado']}", width='stretch'):
-            st.session_state["ir_a"] = o["mercado"]
-            st.rerun()
-    if len(filas) > len(muestra):
-        with st.expander(f"Ver las otras {len(filas) - len(muestra)} opciones por encima de 50%"):
-            st.dataframe(pd.DataFrame([{"Mercado": o["mercado"], "Opción": f"{o['dir']} {o['min']} min",
-                                        "%": round(o["pct"]), "Peor caso probable": round(o["peor"]),
-                                        "Casos": o["n"], "Vale": "✅" if o["vale"] else "❌"} for o in filas[len(muestra):]]),
-                         hide_index=True, width='stretch')
-    st.caption("🔥 = 60% o más en casos parecidos. ✅ solo si aun el peor caso probable supera tu equilibrio. "
-               "Todas las opciones (CALL o PUT, 5 a 60 min) por encima de 50% en momentos parecidos "
-               "de los últimos 20 días. Arriba van las que superan tu equilibrio. Cerca de 50% = lanzar una moneda. "
-               "Se actualiza cada minuto. Pulsa 'Ver' para abrir el gráfico de ese mercado.")
+            estado = f"⏳ entra en <b>{f // 3600} h {f % 3600 // 60:02d} min</b>" if f >= 3600 else f"⏳ entra en <b>{f // 60}:{f % 60:02d}</b>"
+            clase = ("r-call" if h["dir"] == "CALL" else "r-put") + ("" if h is proxima else " r-gris")
+        borde = " style='outline:2px solid #facc15'" if h is proxima else ""
+        c1, c2, c3 = st.columns([5, 1, 1])
+        c1.markdown(f"<div class='radar {clase}'{borde}><div class='r-top'>{h['entrada'].tz_convert(BOG):%I:%M %p} · {merc} · "
+                    f"{flecha} {h['min']} min</div><div>{estado} · vence {h['vence'].tz_convert(BOG):%I:%M %p}</div>"
+                    f"<div style='font-size:.88rem;margin-top:3px'>ganó <b>{h['win']:.0f}%</b> de {h['n']} días en 10 meses · "
+                    f"{h['meses']} meses buenos</div></div>", unsafe_allow_html=True)
+        if c2.button("📺 Gráfico", key=f"hg_{i}", width='stretch'):
+            st.session_state["ir_a"] = merc
+            st.switch_page(PAG_VIVO)
+        if c3.button("🔎 Detalles", key=f"hd_{i}", width='stretch'):
+            st.session_state["detalle"] = (merc, h["slot"])
+            st.switch_page(PAG_DET)
+    st.caption("Si un horario baja de 54% en vivo después de 20 casos, se quita. Ojo con noticias fuertes a esa hora. "
+               "Mira cómo le fue a cada uno en la pestaña 📒 Historial.")
 
 
+def pagina_detalle():
+    claves = [(m, s_) for m, s_, *_ in HORARIOS]
+    nombres = {k: f"{m} · {d} {mi} min · vela de las {s_} (Londres)" for (m, s_, mi, d, *_), k in zip(HORARIOS, claves)}
+    actual = st.session_state.get("detalle", claves[0])
+    if actual not in claves:
+        actual = claves[0]
+    k = st.selectbox("Señal", claves, index=claves.index(actual), format_func=lambda x: nombres[x], key="det_sel")
+    st.session_state["detalle"] = k
+    m, slot, mins, dirc, n, win, meses = next(h for h in HORARIOS if (h[0], h[1]) == k)
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    h = next(x for x in del_dia(dia_habil(ahora)) if (x["mercado"], x["slot"]) == k)
+    flecha = "⬆️ CALL" if dirc == "CALL" else "⬇️ PUT"
+    st.header(f"🔎 {m} · {flecha} {mins} min")
+    st.markdown(f"**Entrada:** {h['entrada'].tz_convert(BOG):%I:%M %p} hora de Bogotá (al cierre de la vela de 5 min de las "
+                f"{h['vela'].tz_convert(BOG):%I:%M %p}) · **vence** {h['vence'].tz_convert(BOG):%I:%M %p}.")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Ganó en 10 meses", f"{win:.0f}%", f"{n} días")
+    c2.metric("Meses por encima de 54%", meses)
+    c3.metric("Tu equilibrio", f"{equilibrio:.1f}%")
+    if m in NOTAS:
+        st.info("💡 " + NOTAS[m])
+    else:
+        st.caption("Patrón encontrado en los datos; no tiene una explicación conocida, por eso se vigila en vivo.")
+    mens = MENSUAL.get(k, {})
+    if mens:
+        dfm = pd.DataFrame([{"Mes": mm, "Acierto": 100 * g / c, "Casos": c} for mm, (g, c) in mens.items()])
+        fig = go.Figure(go.Bar(x=dfm.Mes, y=dfm.Acierto, text=[f"{a:.0f}%<br>({c})" for a, c in zip(dfm.Acierto, dfm.Casos)],
+                               textposition="outside",
+                               marker_color=["#22c55e" if a > equilibrio else "#ef4444" for a in dfm.Acierto]))
+        fig.add_hline(y=equilibrio, line=dict(color="#facc15", dash="dot"), annotation_text=f"equilibrio {equilibrio:.0f}%")
+        fig.update_layout(height=320, margin=dict(l=0, r=0, t=30, b=0), title="Acierto por mes (estudio de 10 meses)",
+                          yaxis=dict(range=[0, 105]))
+        st.plotly_chart(fig, width='stretch')
+    # últimos 30 días reales
+    marca = ahora.floor("5min").isoformat()
+    try:
+        s_, df_ = senales_cache(m, MERCADOS[m], marca)
+    except Exception:
+        s_, df_ = pd.DataFrame(), None
+    if len(s_):
+        s_ = s_[(s_.grupo == "⏰ Horarios") & (s_.vela.dt.tz_convert(LONDRES).dt.strftime("%H:%M") == slot)].sort_values("vela", ascending=False)
+    if len(s_):
+        hechas = s_[s_.gano.notna()]
+        if len(hechas):
+            vivo_ = hechas[hechas.en_vivo]
+            txt = f"**Últimos 30 días:** {int(hechas.gano.sum())} de {len(hechas)} ({100 * hechas.gano.mean():.0f}%)."
+            txt += (f" **En vivo (desde 12 dic):** {int(vivo_.gano.sum())} de {len(vivo_)}." if len(vivo_)
+                    else " En vivo (desde 12 dic): aún sin casos.")
+            st.markdown(txt)
+        tabla = pd.DataFrame({
+            "Día": s_.entrada.dt.tz_convert(BOG).dt.strftime("%a %d %b %I:%M %p"),
+            "Entrada": [fmt(v, m) for v in s_.precio_entrada],
+            "Salida": [fmt(v, m) if pd.notna(v) else "—" for v in s_.precio_salida],
+            "Resultado": ["⏳" if g is None or (isinstance(g, float) and np.isnan(g)) else ("✅" if g else "❌") for g in s_.gano],
+        })
+        st.caption("Toca un día para ver su gráfico.")
+        sel = st.dataframe(tabla, hide_index=True, width='stretch', on_select="rerun", selection_mode="single-row", key="det_tabla")
+        filas = sel.selection.rows if sel and hasattr(sel, "selection") else []
+        r = s_.iloc[filas[0]] if filas else s_.iloc[0]
+        grafico_senal(r, df_)
+    if st.button(f"📺 Ver {m} en vivo", type="primary", width='stretch'):
+        st.session_state["ir_a"] = m
+        st.switch_page(PAG_VIVO)
+
+
+if PAGINA == "Horarios de hoy":
+    pagina_horarios()
+    st.stop()
+if PAGINA == "Historial":
+    historial_panel()
+    st.stop()
+if PAGINA == "Detalle de señal":
+    pagina_detalle()
+    st.stop()
+
+
+foco = False
 if "ir_a" in st.session_state:
     destino = st.session_state.pop("ir_a")
+    if destino not in activos and destino in MERCADOS:
+        activos.append(destino)
     if destino in activos:
         st.session_state["vivo"] = destino
-horarios_panel()
-ranking()
-radar()
+        foco = True
+        st.success(f"📺 Mostrando **{destino}** en vivo." + ("" if destino not in inactivos else
+                   " Ojo: está fuera de su sesión, se mueve poco."))
+if not foco:
+    horarios_panel()
+    ranking()
+    radar()
 
 st.subheader("📺 En vivo (velas de 1 minuto)")
 c4, c5 = st.columns([2, 1])
@@ -507,32 +778,33 @@ def panel_ya(inst, nombre, probs, m1, eq, zs=None):
         st.info(f"El más alto es **{mejor['dir']} {mejor['min']} min con {mejor['pct']:.0f}%**, pero ninguno supera con "
                 f"seguridad el {eq:.1f}% que necesitas: entrar ahora es casi lanzar una moneda. Mejor esperar una zona del radar.")
     # precios gatillo: dónde esperar para entrar
-    if zs is not None:
-        nv = zs["_niveles"]
-        f_ = lambda v: fmt(v, nombre)
-        piso, techo, mg = nv["piso"], nv["techo"], nv["margen"]
-        gat = [
-            ("toque_piso", "⬆️ CALL", f"si el precio baja a **{f_(piso + mg)} o menos** y la vela de 5 min **cierra encima de {f_(piso)}**"),
-            ("rompe_piso", "⬇️ PUT", f"si una vela de 5 min **cierra debajo de {f_(piso - mg)}**"),
-            ("toque_techo", "⬇️ PUT", f"si el precio sube a **{f_(techo - mg)} o más** y la vela de 5 min **cierra debajo de {f_(techo)}**"),
-            ("rompe_techo", "⬆️ CALL", f"si una vela de 5 min **cierra encima de {f_(techo + mg)}**"),
-        ]
-        lineas = []
-        for clave_z, flecha, cuando in gat:
-            mz = zs.get(clave_z, {}).get("mejor")
-            if mz:
-                marca = ("✅ **vale la pena**" if mz["ventaja"] else
-                         "⚠️ prometedor, pero aún pocos casos para estar seguros" if mz["acierto"] > eq else
-                         "❌ no alcanza tu equilibrio")
-                lineas.append((mz["acierto"], f"- {flecha} {cuando} → mejor a **{mz['min']} min**: acertó "
-                                              f"**{mz['acierto']:.0f}%** en {mz['n']} casos · {marca}"))
-            else:
-                lineas.append((0, f"- {flecha} {cuando} → pocos casos para medir"))
-        lineas.sort(key=lambda x: -x[0])
-        st.markdown(f"**📍 Precios para esperar en Exnova** (precio ahora {f_(float(m1.close.iloc[-1]))} · "
-                    f"piso {f_(piso)} · techo {f_(techo)})\n\n" + "\n".join(t for _, t in lineas))
-        st.caption("Así lo mides en Exnova: espera a que el precio llegue a ese número y a que la vela de 5 min cierre "
-                   "como dice. El % es lo que pasó en los últimos 20 días en ese mismo caso; no es una garantía.")
+    with st.expander("📍 Precios para esperar en Exnova (si llega a X → CALL/PUT)"):
+        if zs is not None:
+            nv = zs["_niveles"]
+            f_ = lambda v: fmt(v, nombre)
+            piso, techo, mg = nv["piso"], nv["techo"], nv["margen"]
+            gat = [
+                ("toque_piso", "⬆️ CALL", f"si el precio baja a **{f_(piso + mg)} o menos** y la vela de 5 min **cierra encima de {f_(piso)}**"),
+                ("rompe_piso", "⬇️ PUT", f"si una vela de 5 min **cierra debajo de {f_(piso - mg)}**"),
+                ("toque_techo", "⬇️ PUT", f"si el precio sube a **{f_(techo - mg)} o más** y la vela de 5 min **cierra debajo de {f_(techo)}**"),
+                ("rompe_techo", "⬆️ CALL", f"si una vela de 5 min **cierra encima de {f_(techo + mg)}**"),
+            ]
+            lineas = []
+            for clave_z, flecha, cuando in gat:
+                mz = zs.get(clave_z, {}).get("mejor")
+                if mz:
+                    marca = ("✅ **vale la pena**" if mz["ventaja"] else
+                             "⚠️ prometedor, pero aún pocos casos para estar seguros" if mz["acierto"] > eq else
+                             "❌ no alcanza tu equilibrio")
+                    lineas.append((mz["acierto"], f"- {flecha} {cuando} → mejor a **{mz['min']} min**: acertó "
+                                                  f"**{mz['acierto']:.0f}%** en {mz['n']} casos · {marca}"))
+                else:
+                    lineas.append((0, f"- {flecha} {cuando} → pocos casos para medir"))
+            lineas.sort(key=lambda x: -x[0])
+            st.markdown(f"Precio ahora {f_(float(m1.close.iloc[-1]))} · "
+                        f"piso {f_(piso)} · techo {f_(techo)})\n\n" + "\n".join(t for _, t in lineas))
+            st.caption("Así lo mides en Exnova: espera a que el precio llegue a ese número y a que la vela de 5 min cierre "
+                       "como dice. El % es lo que pasó en los últimos 20 días en ese mismo caso; no es una garantía.")
     # patrones en las últimas velas de 1 min
     pat = marcar_patrones(m1).iloc[-3:]
     vistos = [(t, k) for t, k in pat.items() if k]
@@ -586,53 +858,55 @@ def panel_vivo():
     p0 = float(m1.close.iloc[-1])
     panel_ya(inst, vivo, probs, m1, equilibrio, zs)
     # ---------- plan de entrada ----------
-    st.markdown("### 🎯 Dónde entrar (medido en los últimos 20 días)")
-    dist_p = (p0 - nv["piso"]) / nv["atr"]
-    dist_t = (nv["techo"] - p0) / nv["atr"]
-    donde = ("**debajo del piso**" if dist_p < 0 else "**encima del techo**" if dist_t < 0 else
-             f"a {dist_p:.1f} ATR del piso y {dist_t:.1f} ATR del techo")
-    st.markdown(f"Precio ahora **{p(p0)}** ({donde}) · piso **{p(nv['piso'])}** · techo **{p(nv['techo'])}**. "
-                "(1 ATR = lo que se mueve normalmente una vela de 5 min.) Las franjas del gráfico marcan la zona; **brillante = funcionó**, gris = no funcionó.")
-    filas_z = []
-    for clave in ("toque_piso", "confirma_piso", "rompe_piso", "toque_techo", "confirma_techo", "rompe_techo"):
-        z = zs[clave]
-        m = z["mejor"]
-        filas_z.append({"Entrada": f"{'⬆️' if z['dir'] == 'CALL' else '⬇️'} {z['dir']} · {z['titulo']}",
-                        "Solo cuando": z["regla"],
-                        "Mejor vencimiento": f"{m['min']} min" if m else "—",
-                        "Acierto": f"{m['acierto']:.0f}% ({m['n']} casos)" if m else "pocos casos",
-                        "Peor caso probable": f"{m['lim']:.0f}%" if m else "—",
-                        "¿Vale la pena?": "✅ sí" if (m and m["ventaja"]) else "❌ no"})
-    tz = pd.DataFrame(filas_z)
-
-    def color_fila(fila):
-        call = "CALL" in fila["Entrada"]
-        fondo = "rgba(22,163,74,.28)" if call else "rgba(220,38,38,.28)"
-        texto = "#4ade80" if call else "#f87171"
-        return [f"background-color:{fondo};color:{texto};font-weight:700" if col == "Entrada" else
-                f"background-color:{fondo}" for col in fila.index]
-
-    st.dataframe(tz.style.apply(color_fila, axis=1), hide_index=True, width='stretch')
-    buenas = [zs[c] for c in ZONAS if zs[c]["mejor"] and zs[c]["mejor"]["ventaja"]]
-    if buenas:
-        st.success("Lo que mejor funcionó: " + " · ".join(f"**{z['dir']} {z['mejor']['min']} min** cuando {z['regla']}" for z in buenas) +
-                   ". Espera a que pase exactamente eso; si no pasa, no entres.")
-    else:
-        st.info("**Ninguna entrada en piso o techo superó tu equilibrio en los últimos 20 días en este par.** "
-                "Lo más sensato hoy: practicar en demo o esperar. Tocar un piso no basta por sí solo.")
-    with st.expander("Ver todos los vencimientos de cada entrada"):
-        todo = []
-        for clave in ZONAS:
+    zona_grafico = st.container()
+    with st.expander("🎯 Dónde entrar en piso y techo (tabla) y la inclinación de los próximos minutos"):
+        st.markdown("**🎯 Dónde entrar** (medido en los últimos 20 días)")
+        dist_p = (p0 - nv["piso"]) / nv["atr"]
+        dist_t = (nv["techo"] - p0) / nv["atr"]
+        donde = ("**debajo del piso**" if dist_p < 0 else "**encima del techo**" if dist_t < 0 else
+                 f"a {dist_p:.1f} ATR del piso y {dist_t:.1f} ATR del techo")
+        st.markdown(f"Precio ahora **{p(p0)}** ({donde}) · piso **{p(nv['piso'])}** · techo **{p(nv['techo'])}**. "
+                    "(1 ATR = lo que se mueve normalmente una vela de 5 min.) Las franjas del gráfico marcan la zona; **brillante = funcionó**, gris = no funcionó.")
+        filas_z = []
+        for clave in ("toque_piso", "confirma_piso", "rompe_piso", "toque_techo", "confirma_techo", "rompe_techo"):
             z = zs[clave]
-            fila = {"Entrada": f"{z['dir']} · {z['titulo']}"}
-            for f in z["filas"]:
-                fila[f"{f['min']} min"] = (f"{f['acierto']:.0f}% ({f['n']})" + (" ✅" if f["ventaja"] else "")) if f["n"] else "—"
-            todo.append(fila)
-        st.dataframe(pd.DataFrame(todo), hide_index=True, width='stretch')
-        st.caption("Entrada al cierre de la vela de 5 min que da la señal; empate = pérdida; casos sin solaparse. "
-                   "'Peor caso probable' exige mucho porque se comparan 30 combinaciones: así un % alto por suerte no se marca como bueno.")
+            m = z["mejor"]
+            filas_z.append({"Entrada": f"{'⬆️' if z['dir'] == 'CALL' else '⬇️'} {z['dir']} · {z['titulo']}",
+                            "Solo cuando": z["regla"],
+                            "Mejor vencimiento": f"{m['min']} min" if m else "—",
+                            "Acierto": f"{m['acierto']:.0f}% ({m['n']} casos)" if m else "pocos casos",
+                            "Peor caso probable": f"{m['lim']:.0f}%" if m else "—",
+                            "¿Vale la pena?": "✅ sí" if (m and m["ventaja"]) else "❌ no"})
+        tz = pd.DataFrame(filas_z)
 
-    st.markdown(caja_veredicto(pr, mins_proy, equilibrio), unsafe_allow_html=True)
+        def color_fila(fila):
+            call = "CALL" in fila["Entrada"]
+            fondo = "rgba(22,163,74,.28)" if call else "rgba(220,38,38,.28)"
+            texto = "#4ade80" if call else "#f87171"
+            return [f"background-color:{fondo};color:{texto};font-weight:700" if col == "Entrada" else
+                    f"background-color:{fondo}" for col in fila.index]
+
+        st.dataframe(tz.style.apply(color_fila, axis=1), hide_index=True, width='stretch')
+        buenas = [zs[c] for c in ZONAS if zs[c]["mejor"] and zs[c]["mejor"]["ventaja"]]
+        if buenas:
+            st.success("Lo que mejor funcionó: " + " · ".join(f"**{z['dir']} {z['mejor']['min']} min** cuando {z['regla']}" for z in buenas) +
+                       ". Espera a que pase exactamente eso; si no pasa, no entres.")
+        else:
+            st.info("**Ninguna entrada en piso o techo superó tu equilibrio en los últimos 20 días en este par.** "
+                    "Lo más sensato hoy: practicar en demo o esperar. Tocar un piso no basta por sí solo.")
+        with st.expander("Ver todos los vencimientos de cada entrada"):
+            todo = []
+            for clave in ZONAS:
+                z = zs[clave]
+                fila = {"Entrada": f"{z['dir']} · {z['titulo']}"}
+                for f in z["filas"]:
+                    fila[f"{f['min']} min"] = (f"{f['acierto']:.0f}% ({f['n']})" + (" ✅" if f["ventaja"] else "")) if f["n"] else "—"
+                todo.append(fila)
+            st.dataframe(pd.DataFrame(todo), hide_index=True, width='stretch')
+            st.caption("Entrada al cierre de la vela de 5 min que da la señal; empate = pérdida; casos sin solaparse. "
+                       "'Peor caso probable' exige mucho porque se comparan 30 combinaciones: así un % alto por suerte no se marca como bueno.")
+
+        st.markdown(caja_veredicto(pr, mins_proy, equilibrio), unsafe_allow_html=True)
 
     # ---------- gráfico ----------
     tf = TF[tf_txt]
@@ -781,152 +1055,50 @@ def panel_vivo():
     fig.update_yaxes(fixedrange=False, side="right")
     if df5 is not None:
         fig.update_yaxes(range=[y_lo, y_hi])
-    st.plotly_chart(fig, width='stretch', key="grafico_vivo",
+    zona_grafico.plotly_chart(fig, width='stretch', key="grafico_vivo",
                     config={"scrollZoom": True, "displaylogo": False, "doubleClick": "reset",
                             "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
-    st.caption("🖱️ Rueda del mouse o dos dedos = zoom · arrastrar = moverte · doble clic = volver · "
+    zona_grafico.caption("🖱️ Rueda del mouse o dos dedos = zoom · arrastrar = moverte · doble clic = volver · "
                "⛶ arriba a la derecha del gráfico = pantalla completa. El zoom se mantiene aunque se actualice.")
-    st.caption(f"Última vela cerrada: {m1.index[-1].tz_convert(BOG):%I:%M:%S %p} · precio {p(p0)}. "
+    zona_grafico.caption(f"Última vela cerrada: {m1.index[-1].tz_convert(BOG):%I:%M:%S %p} · precio {p(p0)}. "
                "La nube es lo que pasó en casos parecidos, escalado a la volatilidad de hoy; no es una predicción exacta.")
 
-    # ---------- razones ----------
-    cA, cB = st.columns(2)
-    with cA:
-        st.markdown("### 🟢 Razones para SUBIR")
-        for t in a_favor or ["_Nada claro a favor de subir ahora._"]:
-            st.markdown("- " + t)
-    with cB:
-        st.markdown("### 🔴 Razones para BAJAR")
-        for t in en_contra or ["_Nada claro a favor de bajar ahora._"]:
-            st.markdown("- " + t)
+    with st.expander("📊 Más detalles: razones y estadística de las próximas velas"):
+        # ---------- razones ----------
+        cA, cB = st.columns(2)
+        with cA:
+            st.markdown("### 🟢 Razones para SUBIR")
+            for t in a_favor or ["_Nada claro a favor de subir ahora._"]:
+                st.markdown("- " + t)
+        with cB:
+            st.markdown("### 🔴 Razones para BAJAR")
+            for t in en_contra or ["_Nada claro a favor de bajar ahora._"]:
+                st.markdown("- " + t)
 
-    # ---------- tabla de probabilidades ----------
-    filas = []
-    for mm, q in probs.items():
-        if q["n"] == 0:
-            continue
-        filas.append({"Próximas velas": f"{mm} velas ({mm} min)", "⬆ Sube": f"{q['sube']:.0f}%", "⬇ Baja": f"{q['baja']:.0f}%",
-                      "Casos": q["n"], "Margen sube (90%)": f"{q['ic'][0]:.0f}–{q['ic'][1]:.0f}%",
-                      "Toca el techo": f"{q['toca_techo']:.0f}%", "Toca el piso": f"{q['toca_piso']:.0f}%",
-                      "Lectura": VEREDICTO[q["veredicto"]][1] + " " + q["veredicto"]})
-    if filas:
-        st.markdown("**📊 Estadística de las próximas velas (casos parecidos de los últimos 20 días)**")
-        st.dataframe(pd.DataFrame(filas), hide_index=True, width='stretch')
-    st.caption(f"Movimiento típico: 8 de cada 10 veces, en {mins_proy} min el precio terminó entre "
-               f"**{p(float(nb['b80'][0][-1]))}** y **{p(float(nb['b80'][1][-1]))}**. RSI 1 min: {rsi1:.0f}. "
-               f"{texto_sesiones(vivo)}. Se actualiza solo cada 20 segundos; los precios gratuitos pueden llegar con "
-               "1–2 minutos de retraso. Compara con el precio de Exnova. Es mi análisis, no un consejo financiero.")
+        # ---------- tabla de probabilidades ----------
+        filas = []
+        for mm, q in probs.items():
+            if q["n"] == 0:
+                continue
+            filas.append({"Próximas velas": f"{mm} velas ({mm} min)", "⬆ Sube": f"{q['sube']:.0f}%", "⬇ Baja": f"{q['baja']:.0f}%",
+                          "Casos": q["n"], "Margen sube (90%)": f"{q['ic'][0]:.0f}–{q['ic'][1]:.0f}%",
+                          "Toca el techo": f"{q['toca_techo']:.0f}%", "Toca el piso": f"{q['toca_piso']:.0f}%",
+                          "Lectura": VEREDICTO[q["veredicto"]][1] + " " + q["veredicto"]})
+        if filas:
+            st.markdown("**📊 Estadística de las próximas velas (casos parecidos de los últimos 20 días)**")
+            st.dataframe(pd.DataFrame(filas), hide_index=True, width='stretch')
+        st.caption(f"Movimiento típico: 8 de cada 10 veces, en {mins_proy} min el precio terminó entre "
+                   f"**{p(float(nb['b80'][0][-1]))}** y **{p(float(nb['b80'][1][-1]))}**. RSI 1 min: {rsi1:.0f}. "
+                   f"{texto_sesiones(vivo)}. Se actualiza solo cada 20 segundos; los precios gratuitos pueden llegar con "
+                   "1–2 minutos de retraso. Compara con el precio de Exnova. Es mi análisis, no un consejo financiero.")
 
 
 panel_vivo()
+if foco:
+    horarios_panel()
+    ranking()
+    radar()
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def historia_mes(inst):
-    return velas_5m(inst, 32)
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def senales_cache(nombre, inst, marca):
-    df = pd.concat([historia_mes(inst), reciente(inst)])
-    df = df[~df.index.duplicated(keep="last")].sort_index()
-    ahora = pd.Timestamp(datetime.now(timezone.utc))
-    df = df[df.index + pd.Timedelta(minutes=5) <= ahora]
-    return senales_hist(df, nombre), df
-
-
-@st.fragment
-def historial_panel():
-    st.subheader("📒 Historial de señales: ¿acertaron?")
-    st.caption("Cada señal se recalcula con las velas reales: ✅ ganó, ❌ perdió (empate = pérdida), ⏳ aún no vence. "
-               "Las reglas son fijas; no se cambian para que salgan bien. Lo de antes del 12 dic es 'histórico'; desde el 12 dic es 'en vivo'.")
-    ahora = pd.Timestamp(datetime.now(timezone.utc))
-    marca = ahora.floor("5min").isoformat()
-    todas, velas_m = [], {}
-    with st.spinner("Revisando señales de los últimos 30 días..."):
-        for nombre, inst in MERCADOS.items():
-            try:
-                s_, df_ = senales_cache(nombre, inst, marca)
-                velas_m[nombre] = df_
-                if len(s_):
-                    todas.append(s_)
-            except Exception:
-                continue
-    if not todas:
-        st.info("Sin datos para revisar ahora.")
-        return
-    todo = pd.concat(todas, ignore_index=True)
-    c1, c2 = st.columns([2, 3])
-    por = c1.radio("Ver", ["Cada señal", "Por tipo"], horizontal=True, key="hist_por")
-    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🎯 Piso/techo"],
-                             default=["⏰ Horarios", "⚡ Vela gigante"], key="hist_tipos")
-    todo = todo[todo.grupo.isin(incluye)]
-    if todo.empty:
-        st.caption("Elige al menos un tipo de señal.")
-        return
-    m = marcador(todo, ahora, "patron" if por == "Cada señal" else "grupo")
-
-    def color_pct(v):
-        try:
-            x = float(str(v).split("%")[0])
-        except ValueError:
-            return ""
-        return "color:#22c55e;font-weight:600" if x >= 58 else ("color:#ef4444" if x < 50 else "")
-    vis = m[["Patrón", "24 h", "7 días", "30 días"]]
-    st.markdown("**¿Qué señales están funcionando?** (las de la app, ordenadas por los últimos 7 días; hora de entrada en Bogotá)")
-    st.dataframe(vis.style.map(color_pct, subset=["24 h", "7 días", "30 días"]), hide_index=True, width='stretch')
-    st.caption(f"Verde = 58% o más · rojo = menos de 50%. Tu equilibrio es {equilibrio:.1f}%. Con pocos casos (menos de 20) el % todavía salta mucho.")
-
-    horas = st.select_slider("Últimas", options=[24, 48, 72, 168], value=48, format_func=lambda h: f"{h} h", key="hist_horas")
-    lista = todo[(todo.vela >= ahora - pd.Timedelta(hours=horas))].sort_values("vela", ascending=False)
-    if lista.empty:
-        st.caption("No hubo señales de esos tipos en ese periodo.")
-        return
-    tabla = pd.DataFrame({
-        "Hora": lista.entrada.dt.tz_convert(BOG).dt.strftime("%a %d %I:%M %p"),
-        "Mercado": lista.mercado,
-        "Señal": lista.patron,
-        "Opción": lista.dir + " " + lista["min"].astype(str) + " min",
-        "Entrada": [fmt(v, m_) for v, m_ in zip(lista.precio_entrada, lista.mercado)],
-        "Salida": [fmt(v, m_) if pd.notna(v) else "—" for v, m_ in zip(lista.precio_salida, lista.mercado)],
-        "Resultado": ["⏳" if g is None or (isinstance(g, float) and np.isnan(g)) else ("✅" if g else "❌") for g in lista.gano],
-    })
-    hechas = lista[lista.gano.notna()]
-    if len(hechas):
-        st.markdown(f"**En estas {horas} h:** {int(hechas.gano.sum())} de {len(hechas)} acertaron "
-                    f"(**{100 * hechas.gano.mean():.0f}%**). Toca una fila para ver su gráfico.")
-    sel = st.dataframe(tabla, hide_index=True, width='stretch', on_select="rerun", selection_mode="single-row", key="hist_tabla")
-    filas_sel = sel.selection.rows if sel and hasattr(sel, "selection") else []
-    if not filas_sel:
-        return
-    r = lista.iloc[filas_sel[0]]
-    df_ = velas_m.get(r.mercado)
-    if df_ is None:
-        return
-    v = df_[(df_.index >= r.vela - pd.Timedelta(minutes=90)) & (df_.index <= r.vence + pd.Timedelta(minutes=30))]
-    X = v.index.tz_convert(BOG)
-    fig = go.Figure(go.Candlestick(x=X, open=v.open, high=v.high, low=v.low, close=v.close,
-                                   increasing_line_color="#22c55e", decreasing_line_color="#ef4444", name=r.mercado))
-    gano = r.gano
-    col = "34,197,94" if gano else ("239,68,68" if gano is not None and not (isinstance(gano, float) and np.isnan(gano)) else "250,204,21")
-    fig.add_vrect(x0=r.entrada.tz_convert(BOG), x1=r.vence.tz_convert(BOG), fillcolor=f"rgba({col},.15)", line_width=0)
-    fig.add_hline(y=r.precio_entrada, line=dict(color="#facc15", width=1, dash="dot"),
-                  annotation_text=f"entrada {fmt(r.precio_entrada, r.mercado)}", annotation_position="left")
-    texto = f"<b>{'⬆️' if r.dir == 'CALL' else '⬇️'} {r.dir} {r['min']} min · " + \
-            ("✅ GANÓ" if gano is True else "❌ PERDIÓ" if gano is False else "⏳ en curso") + "</b>"
-    fig.add_annotation(x=r.entrada.tz_convert(BOG), y=r.precio_entrada, text=texto, showarrow=True, arrowhead=2,
-                       ax=0, ay=-50 if r.dir == "CALL" else 50, bgcolor=f"rgba({col},.9)", font=dict(color="#fff"))
-    if pd.notna(r.precio_salida):
-        fig.add_trace(go.Scatter(x=[r.vence.tz_convert(BOG)], y=[r.precio_salida], mode="markers+text",
-                                 marker=dict(size=12, color=f"rgb({col})", symbol="diamond"),
-                                 text=[f"cierre {fmt(r.precio_salida, r.mercado)}"], textposition="top center", name="vencimiento"))
-    fig.update_layout(height=430, margin=dict(l=0, r=0, t=30, b=0), xaxis_rangeslider_visible=False, showlegend=False,
-                      title=f"{r.mercado} · {r.patron} · {r.entrada.tz_convert(BOG):%a %d %I:%M %p}")
-    fig.update_yaxes(side="right")
-    st.plotly_chart(fig, width='stretch', config={"scrollZoom": True})
-    st.caption("Franja = desde la entrada hasta el vencimiento. Línea punteada = precio de entrada. Rombo = precio al vencer.")
-
-
-historial_panel()
 
 
 def registro_ops():
