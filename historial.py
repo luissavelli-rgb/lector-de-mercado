@@ -1,0 +1,92 @@
+"""Historial de señales: recalcula con las velas reales lo que habría pasado con cada señal de reglas FIJAS
+(⏰ horarios, ⚡ vela gigante, entradas de piso/techo a 15 min) y si acertó o no. Empate = pérdida."""
+import numpy as np
+import pandas as pd
+
+from horarios import HORARIOS, INICIO_VIVO, LONDRES
+from lectura import _mascaras_zonas, ZONAS
+from analisis import preparar
+
+VENC_ZONA = 15
+GIGANTE_ATR = 2.5
+
+
+def _resultado(c, idx, i, k, d):
+    if i + k >= len(c) or (idx[i + k] - idx[i]) != pd.Timedelta(minutes=5 * k):
+        return np.nan, None
+    salida = c[i + k]
+    return salida, bool((salida - c[i]) * d > 0)
+
+
+def senales(m5: pd.DataFrame, mercado: str) -> pd.DataFrame:
+    if m5 is None or len(m5) < 50:
+        return pd.DataFrame()
+    idx = m5.index
+    o, h, l, c = (m5[x].to_numpy() for x in ("open", "high", "low", "close"))
+    filas = []
+
+    def agrega(i, patron, grupo, dirc, mins):
+        k = mins // 5
+        d = 1 if dirc == "CALL" else -1
+        salida, gano = _resultado(c, idx, i, k, d)
+        filas.append({"mercado": mercado, "vela": idx[i], "entrada": idx[i] + pd.Timedelta(minutes=5),
+                      "vence": idx[i] + pd.Timedelta(minutes=5 + mins), "patron": patron, "grupo": grupo,
+                      "dir": dirc, "min": mins, "precio_entrada": c[i], "precio_salida": salida, "gano": gano})
+
+    # ⏰ horarios
+    hhmm = idx.tz_convert(LONDRES).strftime("%H:%M")
+    for merc, slot, mins, dirc, *_ in HORARIOS:
+        if merc != mercado:
+            continue
+        for i in np.where(hhmm == slot)[0]:
+            agrega(i, f"⏰ {slot} Londres {dirc} {mins}m", "⏰ Horarios", dirc, mins)
+    # ⚡ vela gigante: ir en contra, 30 min
+    pc = np.r_[c[0], c[:-1]]
+    tr = np.maximum(h - l, np.maximum(abs(h - pc), abs(l - pc)))
+    atr = pd.Series(tr).rolling(14, min_periods=14).mean().shift(1).to_numpy()
+    hora = idx.hour
+    ultimo = -10 ** 9
+    for i in np.where((hora >= 6) & (hora < 20) & (abs(c - o) > GIGANTE_ATR * atr))[0]:
+        if i - ultimo < 6:
+            continue
+        ultimo = i
+        agrega(i, "⚡ Vela gigante → rebote 30m", "⚡ Vela gigante", "PUT" if c[i] > o[i] else "CALL", 30)
+    # piso / techo (las 6 entradas), 15 min
+    try:
+        df = preparar(m5)
+        ok = df[["piso", "techo", "atr"]].notna().all(axis=1).to_numpy()
+        pos = {t: j for j, t in enumerate(idx)}
+        for clave, mask in _mascaras_zonas(df).items():
+            dirc, titulo, _ = ZONAS[clave]
+            ultimo = -10 ** 9
+            for t in df.index[mask.to_numpy() & ok]:
+                i = pos.get(t)
+                if i is None or i - ultimo < VENC_ZONA // 5:
+                    continue
+                ultimo = i
+                agrega(i, f"🎯 {titulo}", "🎯 Piso/techo", dirc, VENC_ZONA)
+    except Exception:
+        pass
+    out = pd.DataFrame(filas)
+    if len(out):
+        out["en_vivo"] = out.vela >= INICIO_VIVO
+        out = out.sort_values("vela")
+    return out
+
+
+def marcador(todas: pd.DataFrame, ahora: pd.Timestamp, por="patron") -> pd.DataFrame:
+    """% de acierto por patrón en las últimas 24 h, 7 días y 30 días (solo señales ya vencidas)."""
+    hechas = todas[todas.gano.notna()]
+    filas = []
+    for nombre, g in hechas.groupby(por):
+        fila = {"Patrón": nombre}
+        for etiqueta, dias in (("24 h", 1), ("7 días", 7), ("30 días", 30)):
+            x = g[g.vela >= ahora - pd.Timedelta(days=dias)]
+            n = len(x)
+            fila[etiqueta] = f"{100 * x.gano.mean():.0f}% ({int(x.gano.sum())}/{n})" if n else "—"
+            fila[f"_{etiqueta}"] = 100 * x.gano.mean() if n else np.nan
+        filas.append(fila)
+    t = pd.DataFrame(filas)
+    if len(t):
+        t = t.sort_values("_7 días", ascending=False, na_position="last")
+    return t

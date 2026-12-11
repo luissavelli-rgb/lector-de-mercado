@@ -6,10 +6,10 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 import importlib, os
-import datos as _datos, analisis as _analisis, lectura as _lectura, horarios as _horarios
+import datos as _datos, analisis as _analisis, lectura as _lectura, horarios as _horarios, historial as _historial
 
 # En Streamlit Cloud, al subir código nuevo los módulos ya importados no se recargan solos.
-for _mod in (_datos, _analisis, _lectura, _horarios):
+for _mod in (_datos, _analisis, _lectura, _horarios, _historial):
     _mt = os.path.getmtime(_mod.__file__)
     _antes = getattr(_mod, "_mtime", None)
     if (_antes is None and _mod is not _datos) or (_antes is not None and _mt > _antes):
@@ -19,6 +19,7 @@ from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_C
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
 from horarios import proximos, en_vivo, HORARIOS
+from historial import senales as senales_hist, marcador
 from lectura import wilson, probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
@@ -816,6 +817,111 @@ def panel_vivo():
 
 
 panel_vivo()
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def historia_mes(inst):
+    return velas_5m(inst, 32)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def senales_cache(nombre, inst, marca):
+    df = pd.concat([historia_mes(inst), reciente(inst)])
+    df = df[~df.index.duplicated(keep="last")].sort_index()
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    df = df[df.index + pd.Timedelta(minutes=5) <= ahora]
+    return senales_hist(df, nombre), df
+
+
+@st.fragment
+def historial_panel():
+    st.subheader("📒 Historial de señales: ¿acertaron?")
+    st.caption("Cada señal se recalcula con las velas reales: ✅ ganó, ❌ perdió (empate = pérdida), ⏳ aún no vence. "
+               "Las reglas son fijas; no se cambian para que salgan bien. Lo de antes del 12 dic es 'histórico'; desde el 12 dic es 'en vivo'.")
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    marca = ahora.floor("5min").isoformat()
+    todas, velas_m = [], {}
+    with st.spinner("Revisando señales de los últimos 30 días..."):
+        for nombre, inst in MERCADOS.items():
+            try:
+                s_, df_ = senales_cache(nombre, inst, marca)
+                velas_m[nombre] = df_
+                if len(s_):
+                    todas.append(s_)
+            except Exception:
+                continue
+    if not todas:
+        st.info("Sin datos para revisar ahora.")
+        return
+    todo = pd.concat(todas, ignore_index=True)
+    c1, c2 = st.columns([2, 3])
+    por = c1.radio("Agrupar", ["Tipo de señal", "Cada patrón"], horizontal=True, key="hist_por")
+    m = marcador(todo, ahora, "grupo" if por == "Tipo de señal" else "patron")
+
+    def color_pct(v):
+        try:
+            x = float(str(v).split("%")[0])
+        except ValueError:
+            return ""
+        return "color:#22c55e;font-weight:600" if x >= 58 else ("color:#ef4444" if x < 50 else "")
+    vis = m[["Patrón", "24 h", "7 días", "30 días"]]
+    st.markdown("**¿Qué está funcionando?** (ordenado por los últimos 7 días)")
+    st.dataframe(vis.style.map(color_pct, subset=["24 h", "7 días", "30 días"]), hide_index=True, width='stretch')
+    st.caption(f"Verde = 58% o más · rojo = menos de 50%. Tu equilibrio es {equilibrio:.1f}%. Con pocos casos (menos de 20) el % todavía salta mucho.")
+
+    incluye = c2.multiselect("Mostrar en la lista", ["⏰ Horarios", "⚡ Vela gigante", "🎯 Piso/techo"],
+                             default=["⏰ Horarios", "⚡ Vela gigante"], key="hist_tipos")
+    horas = st.select_slider("Últimas", options=[24, 48, 72, 168], value=48, format_func=lambda h: f"{h} h", key="hist_horas")
+    lista = todo[todo.grupo.isin(incluye) & (todo.vela >= ahora - pd.Timedelta(hours=horas))].sort_values("vela", ascending=False)
+    if lista.empty:
+        st.caption("No hubo señales de esos tipos en ese periodo.")
+        return
+    tabla = pd.DataFrame({
+        "Hora": lista.entrada.dt.tz_convert(BOG).dt.strftime("%a %d %I:%M %p"),
+        "Mercado": lista.mercado,
+        "Señal": lista.patron,
+        "Opción": lista.dir + " " + lista["min"].astype(str) + " min",
+        "Entrada": [fmt(v, m_) for v, m_ in zip(lista.precio_entrada, lista.mercado)],
+        "Salida": [fmt(v, m_) if pd.notna(v) else "—" for v, m_ in zip(lista.precio_salida, lista.mercado)],
+        "Resultado": ["⏳" if g is None or (isinstance(g, float) and np.isnan(g)) else ("✅" if g else "❌") for g in lista.gano],
+    })
+    hechas = lista[lista.gano.notna()]
+    if len(hechas):
+        st.markdown(f"**En estas {horas} h:** {int(hechas.gano.sum())} de {len(hechas)} acertaron "
+                    f"(**{100 * hechas.gano.mean():.0f}%**). Toca una fila para ver su gráfico.")
+    sel = st.dataframe(tabla, hide_index=True, width='stretch', on_select="rerun", selection_mode="single-row", key="hist_tabla")
+    filas_sel = sel.selection.rows if sel and hasattr(sel, "selection") else []
+    if not filas_sel:
+        return
+    r = lista.iloc[filas_sel[0]]
+    df_ = velas_m.get(r.mercado)
+    if df_ is None:
+        return
+    v = df_[(df_.index >= r.vela - pd.Timedelta(minutes=90)) & (df_.index <= r.vence + pd.Timedelta(minutes=30))]
+    X = v.index.tz_convert(BOG)
+    fig = go.Figure(go.Candlestick(x=X, open=v.open, high=v.high, low=v.low, close=v.close,
+                                   increasing_line_color="#22c55e", decreasing_line_color="#ef4444", name=r.mercado))
+    gano = r.gano
+    col = "34,197,94" if gano else ("239,68,68" if gano is not None and not (isinstance(gano, float) and np.isnan(gano)) else "250,204,21")
+    fig.add_vrect(x0=r.entrada.tz_convert(BOG), x1=r.vence.tz_convert(BOG), fillcolor=f"rgba({col},.15)", line_width=0)
+    fig.add_hline(y=r.precio_entrada, line=dict(color="#facc15", width=1, dash="dot"),
+                  annotation_text=f"entrada {fmt(r.precio_entrada, r.mercado)}", annotation_position="left")
+    texto = f"<b>{'⬆️' if r.dir == 'CALL' else '⬇️'} {r.dir} {r['min']} min · " + \
+            ("✅ GANÓ" if gano is True else "❌ PERDIÓ" if gano is False else "⏳ en curso") + "</b>"
+    fig.add_annotation(x=r.entrada.tz_convert(BOG), y=r.precio_entrada, text=texto, showarrow=True, arrowhead=2,
+                       ax=0, ay=-50 if r.dir == "CALL" else 50, bgcolor=f"rgba({col},.9)", font=dict(color="#fff"))
+    if pd.notna(r.precio_salida):
+        fig.add_trace(go.Scatter(x=[r.vence.tz_convert(BOG)], y=[r.precio_salida], mode="markers+text",
+                                 marker=dict(size=12, color=f"rgb({col})", symbol="diamond"),
+                                 text=[f"cierre {fmt(r.precio_salida, r.mercado)}"], textposition="top center", name="vencimiento"))
+    fig.update_layout(height=430, margin=dict(l=0, r=0, t=30, b=0), xaxis_rangeslider_visible=False, showlegend=False,
+                      title=f"{r.mercado} · {r.patron} · {r.entrada.tz_convert(BOG):%a %d %I:%M %p}")
+    fig.update_yaxes(side="right")
+    st.plotly_chart(fig, width='stretch', config={"scrollZoom": True})
+    st.caption("Franja = desde la entrada hasta el vencimiento. Línea punteada = precio de entrada. Rombo = precio al vencer.")
+
+
+historial_panel()
+
 
 def registro_ops():
     st.divider()
