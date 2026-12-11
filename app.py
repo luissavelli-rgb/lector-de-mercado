@@ -851,9 +851,10 @@ if "ir_a" in st.session_state:
             st.container(key="op_foco").info(op["largo"] + " Abajo: el gráfico en vivo y el **Si entro AHORA** de este mercado. "
                                              "Compara siempre con el precio de Exnova. Es análisis, no consejo financiero.")
             # lleva la pantalla a esta explicación (si no, se queda donde estaba al tocar la barra)
-            components.html(f"<script>/*{datetime.now().timestamp()}*/setTimeout(()=>{{try{{const e=window.parent.document"
-                            ".querySelector('.st-key-op_foco');if(e)e.scrollIntoView({{behavior:'smooth',block:'start'}})}}catch(x){{}}}},400)</script>",
-                            height=0)
+            components.html(f"<script>/*{datetime.now().timestamp()}*/let n=0;const t=setInterval(()=>{{n++;try{{"
+                            "const e=window.parent.document.querySelector('.st-key-op_foco');"
+                            "if(e){{const y=e.getBoundingClientRect().top;if(y<100||y>400)e.scrollIntoView({{block:'start'}});}}"
+                            "}}catch(x){{}}if(n>=12)clearInterval(t);}},300)</script>", height=0)
             if op.get("detalle"):
                 st.session_state["detalle"] = op["detalle"]
                 st.page_link(PAG_DET, label="Ver detalles y resultados de este horario", icon="🔎")
