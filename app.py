@@ -217,6 +217,56 @@ def panel_vivo():
     a_favor, en_contra, dibujos, rsi1 = razones(m1, pr, est_pat, mins_proy)
     p = lambda v: fmt(v, vivo)
 
+    zs = zonas_cache(inst, ultima5, round(equilibrio, 1))
+    nv = zs["_niveles"]
+    p0 = float(m1.close.iloc[-1])
+    # ---------- plan de entrada ----------
+    st.markdown("### 🎯 Dónde entrar (medido en los últimos 20 días)")
+    dist_p = (p0 - nv["piso"]) / nv["atr"]
+    dist_t = (nv["techo"] - p0) / nv["atr"]
+    donde = ("**debajo del piso**" if dist_p < 0 else "**encima del techo**" if dist_t < 0 else
+             f"a {dist_p:.1f} ATR del piso y {dist_t:.1f} ATR del techo")
+    st.markdown(f"Precio ahora **{p(p0)}** ({donde}) · piso **{p(nv['piso'])}** · techo **{p(nv['techo'])}**. "
+                "(1 ATR = lo que se mueve normalmente una vela de 5 min.) Las franjas del gráfico marcan la zona; **brillante = funcionó**, gris = no funcionó.")
+    filas_z = []
+    for clave in ("toque_piso", "confirma_piso", "rompe_piso", "toque_techo", "confirma_techo", "rompe_techo"):
+        z = zs[clave]
+        m = z["mejor"]
+        filas_z.append({"Entrada": f"{'⬆️' if z['dir'] == 'CALL' else '⬇️'} {z['dir']} · {z['titulo']}",
+                        "Solo cuando": z["regla"],
+                        "Mejor vencimiento": f"{m['min']} min" if m else "—",
+                        "Acierto": f"{m['acierto']:.0f}% ({m['n']} casos)" if m else "pocos casos",
+                        "Peor caso probable": f"{m['lim']:.0f}%" if m else "—",
+                        "¿Vale la pena?": "✅ sí" if (m and m["ventaja"]) else "❌ no"})
+    tz = pd.DataFrame(filas_z)
+
+    def color_fila(fila):
+        call = "CALL" in fila["Entrada"]
+        fondo = "rgba(22,163,74,.28)" if call else "rgba(220,38,38,.28)"
+        texto = "#4ade80" if call else "#f87171"
+        return [f"background-color:{fondo};color:{texto};font-weight:700" if col == "Entrada" else
+                f"background-color:{fondo}" for col in fila.index]
+
+    st.dataframe(tz.style.apply(color_fila, axis=1), hide_index=True, width='stretch')
+    buenas = [zs[c] for c in ZONAS if zs[c]["mejor"] and zs[c]["mejor"]["ventaja"]]
+    if buenas:
+        st.success("Lo que mejor funcionó: " + " · ".join(f"**{z['dir']} {z['mejor']['min']} min** cuando {z['regla']}" for z in buenas) +
+                   ". Espera a que pase exactamente eso; si no pasa, no entres.")
+    else:
+        st.info("**Ninguna entrada en piso o techo superó tu equilibrio en los últimos 20 días en este par.** "
+                "Lo más sensato hoy: practicar en demo o esperar. Tocar un piso no basta por sí solo.")
+    with st.expander("Ver todos los vencimientos de cada entrada"):
+        todo = []
+        for clave in ZONAS:
+            z = zs[clave]
+            fila = {"Entrada": f"{z['dir']} · {z['titulo']}"}
+            for f in z["filas"]:
+                fila[f"{f['min']} min"] = (f"{f['acierto']:.0f}% ({f['n']})" + (" ✅" if f["ventaja"] else "")) if f["n"] else "—"
+            todo.append(fila)
+        st.dataframe(pd.DataFrame(todo), hide_index=True, width='stretch')
+        st.caption("Entrada al cierre de la vela de 5 min que da la señal; empate = pérdida; casos sin solaparse. "
+                   "'Peor caso probable' exige mucho porque se comparan 30 combinaciones: así un % alto por suerte no se marca como bueno.")
+
     st.markdown(caja_veredicto(pr, mins_proy, equilibrio), unsafe_allow_html=True)
 
     # ---------- gráfico ----------
@@ -271,8 +321,6 @@ def panel_vivo():
                             text=["", f"<b>{x['texto']}</b>"] if x["tipo"] == "marca" else None, textposition="top center",
                             name=x["texto"])
     # zonas de entrada (medidas en 20 días)
-    zs = zonas_cache(inst, ultima5, round(equilibrio, 1))
-    nv = zs["_niveles"]
     x0, x1 = X([d.index[0]])[0], xs[-1]
 
     def banda(y0, y1, clave, rgb):
@@ -307,53 +355,6 @@ def panel_vivo():
     st.plotly_chart(fig, width='stretch', key="grafico_vivo")
     st.caption(f"Última vela cerrada: {m1.index[-1].tz_convert(BOG):%I:%M:%S %p} · precio {p(p0)}. "
                "La nube es lo que pasó en casos parecidos, escalado a la volatilidad de hoy; no es una predicción exacta.")
-
-    # ---------- plan de entrada ----------
-    st.markdown("### 🎯 Dónde entrar (medido en los últimos 20 días)")
-    dist_p = (p0 - nv["piso"]) / nv["atr"]
-    dist_t = (nv["techo"] - p0) / nv["atr"]
-    donde = ("**debajo del piso**" if dist_p < 0 else "**encima del techo**" if dist_t < 0 else
-             f"a {dist_p:.1f} ATR del piso y {dist_t:.1f} ATR del techo")
-    st.markdown(f"Precio ahora **{p(p0)}** ({donde}) · piso **{p(nv['piso'])}** · techo **{p(nv['techo'])}**. "
-                "(1 ATR = lo que se mueve normalmente una vela de 5 min.) Las franjas del gráfico marcan la zona; **brillante = funcionó**, gris = no funcionó.")
-    filas_z = []
-    for clave in ("toque_piso", "confirma_piso", "rompe_piso", "toque_techo", "confirma_techo", "rompe_techo"):
-        z = zs[clave]
-        m = z["mejor"]
-        filas_z.append({"Entrada": f"{'⬆️' if z['dir'] == 'CALL' else '⬇️'} {z['dir']} · {z['titulo']}",
-                        "Solo cuando": z["regla"],
-                        "Mejor vencimiento": f"{m['min']} min" if m else "—",
-                        "Acierto": f"{m['acierto']:.0f}% ({m['n']} casos)" if m else "pocos casos",
-                        "Peor caso probable": f"{m['lim']:.0f}%" if m else "—",
-                        "¿Vale la pena?": "✅ sí" if (m and m["ventaja"]) else "❌ no"})
-    tz = pd.DataFrame(filas_z)
-
-    def color_fila(fila):
-        call = "CALL" in fila["Entrada"]
-        fondo = "rgba(22,163,74,.28)" if call else "rgba(220,38,38,.28)"
-        texto = "#4ade80" if call else "#f87171"
-        return [f"background-color:{fondo};color:{texto};font-weight:700" if col == "Entrada" else
-                f"background-color:{fondo}" for col in fila.index]
-
-    st.dataframe(tz.style.apply(color_fila, axis=1), hide_index=True, width='stretch')
-    buenas = [zs[c] for c in ZONAS if zs[c]["mejor"] and zs[c]["mejor"]["ventaja"]]
-    if buenas:
-        st.success("Lo que mejor funcionó: " + " · ".join(f"**{z['dir']} {z['mejor']['min']} min** cuando {z['regla']}" for z in buenas) +
-                   ". Espera a que pase exactamente eso; si no pasa, no entres.")
-    else:
-        st.info("**Ninguna entrada en piso o techo superó tu equilibrio en los últimos 20 días en este par.** "
-                "Lo más sensato hoy: practicar en demo o esperar. Tocar un piso no basta por sí solo.")
-    with st.expander("Ver todos los vencimientos de cada entrada"):
-        todo = []
-        for clave in ZONAS:
-            z = zs[clave]
-            fila = {"Entrada": f"{z['dir']} · {z['titulo']}"}
-            for f in z["filas"]:
-                fila[f"{f['min']} min"] = (f"{f['acierto']:.0f}% ({f['n']})" + (" ✅" if f["ventaja"] else "")) if f["n"] else "—"
-            todo.append(fila)
-        st.dataframe(pd.DataFrame(todo), hide_index=True, width='stretch')
-        st.caption("Entrada al cierre de la vela de 5 min que da la señal; empate = pérdida; casos sin solaparse. "
-                   "'Peor caso probable' exige mucho porque se comparan 30 combinaciones: así un % alto por suerte no se marca como bueno.")
 
     # ---------- razones ----------
     cA, cB = st.columns(2)
