@@ -443,10 +443,21 @@ def panel_vivo():
     # próximo techo / piso con % de tocarlo
     if df5 is not None:
         prox = proximos_niveles(df5, p0, mins_proy)
+        y_lo = min(float(d.low.min()), float(min(nb["b80"][0])))
+        y_hi = max(float(d.high.max()), float(max(nb["b80"][1])))
+        pad = (y_hi - y_lo) * 0.12
+        y_lo, y_hi = y_lo - pad, y_hi + pad
         for lado, col, pos in (("arriba", "#f43f5e", "top"), ("abajo", "#22c55e", "bottom")):
             for j, (nivel, nombre_n, pc) in enumerate(prox[lado]):
                 txt = f"{'⬆' if lado == 'arriba' else '⬇'} {nombre_n} {p(nivel)} · " + (
                     f"<b>{pc:.0f}%</b> de tocarlo en {mins_proy} min" if pc is not None else "sin datos")
+                if not (y_lo <= nivel <= y_hi):
+                    if j == 0:   # el más cercano siempre se avisa, aunque esté fuera de la vista
+                        fig.add_annotation(x=x1, y=y_hi if lado == "arriba" else y_lo, xanchor="right",
+                                           yanchor="top" if lado == "arriba" else "bottom", showarrow=False,
+                                           text=txt + " (fuera de vista: aleja el zoom)", font=dict(size=11, color="#fff"),
+                                           bgcolor=col, borderpad=3)
+                    continue
                 fig.add_shape(type="line", x0=x0, x1=x1, y0=nivel, y1=nivel,
                               line=dict(color=col, width=4 if j == 0 else 2, dash="solid" if j == 0 else "dash"))
                 fig.add_annotation(x=x1, y=nivel, xanchor="right", yanchor=pos, showarrow=False,
@@ -461,6 +472,8 @@ def panel_vivo():
     fig.update_xaxes(hoverformat="%d/%m %I:%M %p" if tf >= 30 else "%I:%M:%S %p",
                      tickformat="%d/%m %I %p" if tf >= 30 else "%I:%M %p")
     fig.update_yaxes(fixedrange=False, side="right")
+    if df5 is not None:
+        fig.update_yaxes(range=[y_lo, y_hi])
     st.plotly_chart(fig, width='stretch', key="grafico_vivo",
                     config={"scrollZoom": True, "displaylogo": False, "doubleClick": "reset",
                             "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
