@@ -235,10 +235,73 @@ def radar():
                "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
 
 
+@st.fragment(run_every="60s")
+def ranking():
+    """Tabla: en cada mercado abierto, la opción con más % ahora (CALL/PUT, 5 a 60 min)."""
+    if not mercado_abierto():
+        return
+    cal = calendario()
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
+    filas = []
+    for m in activos:
+        inst = MERCADOS[m]
+        try:
+            m5 = velas(inst)
+            if len(m5) < 300:
+                continue
+            ultima = str(m5.index[-1])
+            ops = []
+            for mm in (5, 10, 15, 30, 60):
+                q = prob_cache(inst, ultima, mm)
+                if not q or q["n"] == 0:
+                    continue
+                lo, hi = q["ic"]
+                ops.append({"dir": "CALL", "min": mm, "pct": q["sube"], "peor": lo, "n": q["n"]})
+                ops.append({"dir": "PUT", "min": mm, "pct": q["baja"], "peor": 100 - hi, "n": q["n"]})
+            if not ops:
+                continue
+            o = max(ops, key=lambda x: (x["pct"], x["peor"]))
+            o["mercado"] = m
+            o["vale"] = o["peor"] > equilibrio
+            o["noticia"] = bool(cal is not None and len(cal) and len(cal[
+                cal.country.isin(MONEDAS[m]) & (cal.hora >= ahora - pd.Timedelta(minutes=15)) &
+                (cal.hora <= ahora + pd.Timedelta(minutes=30))]))
+            filas.append(o)
+        except Exception:
+            continue
+    st.markdown("### 🏆 Dónde está el % más alto ahora")
+    if not filas:
+        st.caption("Sin datos suficientes ahora.")
+        return
+    filas.sort(key=lambda x: (x["vale"] and not x["noticia"], x["pct"]), reverse=True)
+    for i, o in enumerate(filas):
+        flecha = "⬆️ CALL" if o["dir"] == "CALL" else "⬇️ PUT"
+        color = "#22c55e" if o["dir"] == "CALL" else "#ef4444"
+        clase = ("r-call" if o["dir"] == "CALL" else "r-put") + ("" if o["vale"] and not o["noticia"] else " r-gris")
+        if o["noticia"]:
+            nota = "📰 noticia fuerte cerca: NO operar"
+        elif o["vale"]:
+            nota = f"✅ supera tu {equilibrio:.0f}% aun en el peor caso probable ({o['peor']:.0f}%)"
+        else:
+            nota = f"❌ no alcanza con seguridad tu {equilibrio:.0f}% (peor caso probable {o['peor']:.0f}%)"
+        c1, c2 = st.columns([5, 1])
+        c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{i + 1}. {o['mercado']} · {flecha} {o['min']} min · "
+                    f"<span style='color:{color}'>{o['pct']:.0f}%</span></div>"
+                    f"<div style='font-size:.88rem'>{nota} · {o['n']} casos parecidos en 20 días</div></div>",
+                    unsafe_allow_html=True)
+        if c2.button("Ver ▶", key=f"rank_{i}_{o['mercado']}", width='stretch'):
+            st.session_state["ir_a"] = o["mercado"]
+            st.rerun()
+    st.caption("Para cada mercado abierto: la opción (CALL o PUT, 5 a 60 min) con el % más alto en momentos parecidos "
+               "de los últimos 20 días. Arriba van las que superan tu equilibrio. Cerca de 50% = lanzar una moneda. "
+               "Se actualiza cada minuto. Pulsa 'Ver' para abrir el gráfico de ese mercado.")
+
+
 if "ir_a" in st.session_state:
     destino = st.session_state.pop("ir_a")
     if destino in activos:
         st.session_state["vivo"] = destino
+ranking()
 radar()
 
 st.subheader("📺 En vivo (velas de 1 minuto)")
