@@ -1,7 +1,7 @@
 """Operador de papel (paper trading) del Lector de Mercado.
 
 Cada 5 minutos (GitHub Actions) toma TODAS las señales que la app recomienda con reglas fijas
-(⏰ horarios con ventaja, ⚡ vela gigante y 🌊 tendencia 15 min, esta última en prueba), las "opera" en papel y anota el resultado en
+(⏰ horarios con ventaja, ⚡ vela gigante y 🔄 rebote 15 min, esta última en prueba), las "opera" en papel y anota el resultado en
 registro/operaciones.csv. NO se conecta a Exnova ni a ningún bróker: solo lee precios de Dukascopy.
 
 Reglas del registro (para que sea honesto):
@@ -42,7 +42,7 @@ DIAS_DATOS = 6          # velas que se bajan en cada vuelta (alcanza para ATR, p
 SIN_DATOS_TRAS = pd.Timedelta(hours=12)   # si a las 12 h de vencer aún no hay vela de salida, se marca "sin datos"
 # Las que la app recomienda. 🎯 piso/techo no entra: la app las muestra en gris ("sin ventaja, solo demo")
 # y son ~300 al día; su acierto ya se ve en la pestaña Historial de la app.
-GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🌊 Tendencia 15m"]   # 🌊 en prueba desde el 17 dic
+GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m"]   # 🔄 en prueba desde el 17 dic; 🌊 tendencia se dejó (ganó 48% en 10 meses)
 COLUMNAS = ["id", "mercado", "grupo", "patron", "dir", "min", "vela", "entrada", "vence",
             "precio_entrada", "precio_salida", "resultado", "registrado", "atraso_min", "reglas"]
 
