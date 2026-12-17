@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0a1630">
 <meta name="robots" content="noindex">
-<title>Registro del Lector de Mercado</title>
+<title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -43,22 +44,15 @@ th{color:var(--suave);font-weight:600}
 .call{color:var(--verde);font-weight:700}.put{color:var(--rojo);font-weight:700}
 input{font-size:1.1rem;padding:11px 12px;border-radius:10px;border:1px solid var(--borde);background:#0b1222;color:var(--txt);width:100%}
 button.prim{font-size:1.05rem;padding:11px 16px;border-radius:10px;border:0;background:var(--azul);color:#0f172a;font-weight:800;width:100%;margin-top:10px}
-.banner{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#1d4ed8,#2563eb);
+.banner{position:relative;z-index:10;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#10224a,#18306a);border-bottom:1px solid #d4af37;
  color:#fff;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .banner[hidden],.pasos[hidden]{display:none!important}
 .banner img{border-radius:9px;flex:0 0 auto}
 .banner .t{flex:1;font-size:.9rem;line-height:1.3}.banner .t b{font-size:1rem}
-.banner .bt{flex:0 0 auto;background:#facc15;color:#0f172a;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:.95rem}
+.banner .bt{flex:0 0 auto;background:linear-gradient(135deg,#f5d77a,#d4af37);color:#1a1300;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:.95rem}
 .banner .x{flex:0 0 auto;background:transparent;border:0;color:#cbd5e1;font-size:1.2rem;padding:4px 6px}
-.pasos{display:none;background:#1e3a8a;color:#e0e7ff;padding:10px 14px;font-size:.92rem;line-height:1.5}
+.pasos{display:none;background:#10224a;color:#e0e7ff;padding:10px 14px;font-size:.92rem;line-height:1.5}
 .pasos.on{display:block}
-.tabs{position:sticky;top:0;z-index:9;display:flex;background:#0b1222;border-bottom:1px solid var(--borde)}
-.tabs button{flex:1;background:transparent;border:0;color:var(--suave);font-size:1rem;font-weight:700;padding:12px 6px;border-bottom:3px solid transparent}
-.tabs button.on{color:#fff;border-bottom-color:var(--azul)}
-#vivo{display:none}
-#vivo.on{display:block}
-#vivo iframe{display:block;width:100%;height:calc(100dvh - 50px);border:0;background:#fff}
-#vivo .barra-vivo{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;font-size:.82rem;color:var(--suave)}
 .error{color:var(--rojo);margin-top:8px}
 svg{width:100%;height:160px;display:block}
 .pend{border-left:6px solid var(--amarillo)}
@@ -73,19 +67,67 @@ a{color:var(--azul)}
   <button class="x" id="cerrarBanner" type="button" aria-label="Cerrar">✕</button>
 </div>
 <div class="pasos" id="pasos"></div>
-<nav class="tabs" id="tabs">
-  <button type="button" data-t="vivo">📺 En vivo</button>
-  <button type="button" data-t="reg">📒 Registro</button>
-</nav>
-<section id="vivo">
-  <div class="barra-vivo"><span>Avisos, gráfico y señales en vivo. Si dice que está dormida, toca el botón para despertarla (tarda ~30 s).</span>
-    <a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Abrir grande ↗</a></div>
-  <iframe id="marco" title="Lector de Mercado en vivo" loading="lazy" allow="clipboard-write; fullscreen"></iframe>
+<header class="app-top">
+  <button class="atras" id="atras" type="button" aria-label="Volver" hidden>‹</button>
+  <div class="marca"><img src="icono-192.png" alt=""><div><b>Lector <span>de Mercado</span></b>
+    <small id="estadoTop"><span class="punto"></span>cargando…</small></div></div>
+  <button class="icono-btn" id="btnSonido" type="button" aria-label="Sonido">🔔</button>
+</header>
+
+<section class="pantalla" id="p-inicio">
+  <div class="noti" id="notiCaja" hidden>
+    <div class="t"><b>Activa las notificaciones</b><br><span class="sub" style="margin:0">Te aviso 15 min y 1 min antes de cada horario y cuando un mercado se acerque a un piso o techo.</span></div>
+    <button class="btn-oro" id="btnNoti" type="button">Activar</button>
+  </div>
+  <div class="hero" id="hero"><div class="etq">Próxima oportunidad</div><div class="que">Cargando…</div></div>
+  <div class="menu">
+    <button class="op" data-ir="mercados"><span class="num verde" id="nMerc">—</span><div class="ico">🟢</div><b>Mercados abiertos</b><small>Cuáles abrir en Exnova ahora</small></button>
+    <button class="op" data-ir="proximas"><span class="num amarillo" id="nProx">—</span><div class="ico">⏰</div><b>Próximas oportunidades</b><small>Con cuenta regresiva</small></button>
+    <button class="op" data-ir="estrategias"><span class="num" id="nEst">4</span><div class="ico">🧠</div><b>Estrategias</b><small>Cómo funciona cada una y su %</small></button>
+    <button class="op" data-ir="eficiencia"><span class="num" id="nEf">🔒</span><div class="ico">📊</div><b>Eficiencia</b><small>Todo lo que el bot ha marcado</small></button>
+    <button class="op ancho" data-ir="descubrimientos"><span class="num">🧪</span><div class="ico">🔬</div><b>Nuevos descubrimientos</b><small>Patrones de los últimos 7 días, en prueba</small></button>
+  </div>
+  <div class="pie-app">Educativo: no es una recomendación de inversión. Los precios pueden ir 1–2 min atrás de Exnova.<br>
+    <a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Herramienta avanzada (análisis completo)</a></div>
 </section>
-<main id="reg">
+
+<section class="pantalla" id="p-mercados" hidden>
+  <div class="tit">🟢 Mercados abiertos</div>
+  <p class="sub">Ábrelos en Exnova (no OTC) para tenerlos listos. En verde, los que se mueven ahora por su sesión.</p>
+  <div class="lista" id="listaMerc"></div>
+  <div class="seccion">Sesiones de hoy (hora de tu teléfono)</div>
+  <div class="lista" id="listaSes"></div>
+</section>
+
+<section class="pantalla" id="p-proximas" hidden>
+  <div class="tit">⏰ Próximas oportunidades</div>
+  <p class="sub">Toca una para ver el gráfico, dónde entrar y por qué.</p>
+  <div class="seccion">Ahora mismo</div>
+  <div class="lista" id="listaAhora"></div>
+  <div class="seccion">Por horario</div>
+  <div class="lista" id="listaHor"></div>
+</section>
+
+<section class="pantalla" id="p-estrategias" hidden>
+  <div class="tit">🧠 Estrategias</div>
+  <p class="sub">La línea blanca es el 54%: lo mínimo para no perder con 85% de pago.</p>
+  <div class="lista" id="listaEst"></div>
+</section>
+
+<section class="pantalla" id="p-estrategia" hidden></section>
+<section class="pantalla" id="p-senal" hidden></section>
+
+<section class="pantalla" id="p-descubrimientos" hidden>
+  <div class="tit">🔬 Nuevos descubrimientos</div>
+  <p class="sub">Cada semana el bot revisa sus aciertos y busca patrones nuevos. Todo lo de aquí está <b>en prueba</b>:
+    no cambia las señales reales hasta que lo aprobemos.</p>
+  <div class="lista" id="listaDesc"></div>
+</section>
+
+<main id="reg" class="pantalla" hidden>
   <div style="display:flex;align-items:center;gap:10px">
     <img src="icono-192.png" alt="" width="40" height="40" style="border-radius:10px">
-    <div><h1>Registro del Lector</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
+    <div><h1>📊 Eficiencia</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
   </div>
 
   <section id="bloqueo" class="tarjeta" style="margin-top:16px">
@@ -295,18 +337,6 @@ const guardado = localStorage.getItem("codigo") || sessionStorage.getItem("codig
 if (guardado) entrar(guardado, true);
 setInterval(() => { const c = sessionStorage.getItem("codigo"); if (c && !document.hidden) entrar(c, !!localStorage.getItem("codigo")); }, 120000);
 
-// ---------- pestañas: En vivo (la app del Lector) y Registro ----------
-const URL_VIVO = "https://lector-de-mercado.streamlit.app/?embed=true&embed_options=dark_theme";
-function pestana(t) {
-  localStorage.setItem("pestana", t);
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  $("vivo").classList.toggle("on", t === "vivo");
-  $("reg").hidden = t !== "reg";
-  if (t === "vivo" && !$("marco").src) $("marco").src = URL_VIVO;   // se carga solo la primera vez
-}
-document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => pestana(b.dataset.t));
-pestana(localStorage.getItem("pestana") || "vivo");
-
 // ---------- banner para instalar ----------
 // Se muestra solo si hace falta: nunca dentro de la app instalada, y en Android con un solo toque.
 let aviso = null;
@@ -372,5 +402,7 @@ $("instalar").onclick = async () => {
 $("cerrarBanner").onclick = () => { ocultar(); localStorage.setItem("sinBannerHasta", String(Date.now() + 7 * 864e5)); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
 </body>
 </html>

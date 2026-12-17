@@ -1,14 +1,14 @@
 {
   "name": "Lector de Mercado",
   "short_name": "Lector",
-  "description": "Lector de Mercado en vivo y registro automático de todas sus señales: acierto de las últimas 100.",
+  "description": "Lector de Mercado: oportunidades con cuenta regresiva, estrategias, eficiencia y avisos.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#0a1630",
+  "theme_color": "#0a1630",
   "icons": [
     {
       "src": "icono-192.png",
