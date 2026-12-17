@@ -6,8 +6,6 @@ on:
   schedule:
     - cron: "*/5 * * * 0-5"
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-q750dm]   # solo para probar antes de unir a main
 
 permissions:
   contents: write
