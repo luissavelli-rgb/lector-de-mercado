@@ -438,7 +438,8 @@ if (ONESIGNAL_APP_ID) {
   OneSignalDeferred.push(async OS => {
     try {
       await OS.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: "lector-de-mercado/sw.js",
-        serviceWorkerParam: {scope: "/lector-de-mercado/"}, notifyButton: {enable: false}, autoResubscribe: true});
+        serviceWorkerParam: {scope: "/lector-de-mercado/"}, notifyButton: {enable: false}, autoResubscribe: true,
+        welcomeNotification: {title: "Lector de Mercado", message: "¡Listo! Te avisaremos antes de cada oportunidad."}});
       window.OneSignal = OS; pintarNoti();
     } catch (x) { console.warn("OneSignal", x); }
   });
