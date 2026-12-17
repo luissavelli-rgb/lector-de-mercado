@@ -1,12 +1,12 @@
 """Historial de señales: recalcula con las velas reales lo que habría pasado con cada señal de reglas FIJAS
-(⏰ horarios, ⚡ vela gigante, 🌊 tendencia 15 min, entradas de piso/techo a 15 min) y si acertó o no. Empate = pérdida."""
+(⏰ horarios, ⚡ vela gigante, 🔄 rebote 15 min, entradas de piso/techo a 15 min) y si acertó o no. Empate = pérdida."""
 import numpy as np
 import pandas as pd
 
 from horarios import HORARIOS, INICIO_VIVO, LONDRES
 from lectura import _mascaras_zonas, ZONAS
 from analisis import preparar
-import tendencia
+import rebote15
 
 VENC_ZONA = 15
 GIGANTE_ATR = 2.5
@@ -56,13 +56,13 @@ def senales(m5: pd.DataFrame, mercado: str) -> pd.DataFrame:
             continue
         ultimo = i
         agrega(i, f"⚡ {mercado} · vela gigante → rebote 30 min", "⚡ Vela gigante", "PUT" if c[i] > o[i] else "CALL", 30)
-    # 🌊 tendencia 15 min (en prueba desde el 17 dic)
+    # 🔄 rebote 15 min (7-11 a.m. Bogotá), en prueba en vivo desde el 17 dic
     try:
-        dft = preparar(m5)
-        mt = tendencia.mascara(dft)
-        for i in tendencia._casos(dft, mt):
-            dirc = "CALL" if mt.iloc[i] > 0 else "PUT"
-            agrega(i, f"🌊 {mercado} · retroceso a favor de la tendencia · {dirc} 15 min", tendencia.GRUPO, dirc, tendencia.VENC)
+        dfr = preparar(m5)
+        mr = rebote15.mascara(dfr)
+        for i in rebote15.casos(dfr, mr):
+            dirc = "CALL" if mr.iloc[i] > 0 else "PUT"
+            agrega(i, f"🔄 {mercado} · salto de 15 min → regreso · {dirc} 15 min", rebote15.GRUPO, dirc, rebote15.VENC)
     except Exception:
         pass
     # piso / techo (las 6 entradas), 15 min

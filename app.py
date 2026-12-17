@@ -6,10 +6,10 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 import importlib, os
-import datos as _datos, analisis as _analisis, lectura as _lectura, horarios as _horarios, tendencia as _tendencia, historial as _historial
+import datos as _datos, analisis as _analisis, lectura as _lectura, horarios as _horarios, rebote15 as _rebote15, historial as _historial
 
 # En Streamlit Cloud, al subir código nuevo los módulos ya importados no se recargan solos.
-for _mod in (_datos, _analisis, _lectura, _horarios, _tendencia, _historial):
+for _mod in (_datos, _analisis, _lectura, _horarios, _rebote15, _historial):
     _mt = os.path.getmtime(_mod.__file__)
     _antes = getattr(_mod, "_mtime", None)
     if (_antes is None and _mod is not _datos) or (_antes is not None and _mt > _antes):
@@ -20,7 +20,7 @@ from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abie
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
 from horarios import proximos, en_vivo, HORARIOS, del_dia, dia_habil, MENSUAL, NOTAS, LONDRES
 from historial import senales as senales_hist, marcador
-from tendencia import estado as estado_tendencia, VENC as VENC_TEND
+from rebote15 import estado as estado_rebote, VENC as VENC_REB, PRUEBA as PRUEBA_REB, en_ventana
 from lectura import wilson, probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
 
 st.set_page_config(page_title="Lector de Mercado", page_icon="📈", layout="centered")
@@ -337,96 +337,79 @@ def radar():
                    "Pulsa 'Ver' para abrir ese mercado en el gráfico. Se revisa solo cada 30 s.")
 
 
-def calc_tendencia():
-    """🌊 Tendencia 15 min (en prueba): estado de cada mercado abierto que se pueda operar a 15 min."""
+def calc_rebote():
+    """🔄 Rebote 15 min: mercados que acaban de dar un salto grande (o se están estirando) de 7 a 11 a.m."""
     filas = []
-    if VENC_TEND not in EX_MIN:
+    if VENC_REB not in EX_MIN:
         return filas
+    ahora = pd.Timestamp(datetime.now(timezone.utc))
     for m in activos:
         if not puedo(m):
             continue
-        inst = MERCADOS[m]
         try:
-            m5 = velas(inst)
-            pr_now = precio_rapido(inst)
-            precio = float(pr_now.close.iloc[-1]) if len(pr_now) else None
-            e = estado_tendencia(m5, precio)
-            if e and e["tipo"] != "sin_tendencia":
+            e = estado_rebote(velas(MERCADOS[m]), ahora)
+            if e and e["tipo"] in ("senal", "cerca"):
                 e["mercado"] = m
                 e["vale"] = e["n"] >= 30 and e["lim"] is not None and e["lim"] > equilibrio
                 filas.append(e)
         except Exception:
             continue
-    orden = {"senal": 0, "cerca": 1, "tendencia": 2, "debil": 3}
-    filas.sort(key=lambda e: (orden[e["tipo"]], abs(e["dist"]) if e["dist"] is not None else 0))
+    filas.sort(key=lambda e: (e["tipo"] != "senal", -abs(e["mov"])))
     return filas
 
 
-def texto_tendencia(e, seg=None):
+def texto_rebote(e, seg=None):
     """(cabecera, cuerpo, estadística) en palabras sencillas."""
     m = e["mercado"]
-    sube = e["dir"] == "CALL"
+    subio = e["mov"] > 0
     flecha = _flecha(e["dir"])
-    ema = fmt(e["ema20"], m)
     if e["tipo"] == "senal":
         cab = f"🔔 {m} · {flecha} 15 min AHORA"
-        cuerpo = (f"Tendencia {'al alza' if sube else 'a la baja'}: el precio volvió a la línea media (EMA20, {ema}) y la vela de 5 min "
-                  f"cerró otra vez {'hacia arriba' if sube else 'hacia abajo'}. Entrar al precio actual, vence en 15 min."
+        cuerpo = (f"En los últimos 15 min {'subió' if subio else 'bajó'} {abs(e['mov']):.1f} veces lo normal. "
+                  f"Después de saltos así, a esta hora, el precio suele {'bajar' if subio else 'subir'} un poco. Vence en 15 min."
                   + (f" Vale hasta que cierre la próxima vela ({seg // 60}:{seg % 60:02d})." if seg is not None else ""))
-    elif e["tipo"] == "cerca":
-        cab = f"⏳ {m} · se acerca un {flecha} 15 min"
-        donde = (f"a {e['dist']:.1f} ATR de la línea media ({ema})" if e["dist"] > 0.05 else
-                 f"ya en la línea media ({ema})")
-        cuerpo = (f"Tendencia {'al alza' if sube else 'a la baja'} y el precio está {donde}. "
-                  f"Punto de entrada: cuando una vela de 5 min toque cerca de {ema} y cierre {'verde por encima' if sube else 'roja por debajo'}.")
-    elif e["tipo"] == "debil":
-        cab = f"⚠️ {m} · tendencia {'al alza' if sube else 'a la baja'} perdiendo fuerza"
-        cuerpo = (f"El precio ya pasó {'por debajo' if sube else 'por encima'} de la línea media ({ema}) por {abs(e['dist']):.1f} ATR. "
-                  "No entrar a favor de la tendencia hasta que se recupere.")
     else:
-        cab = f"{'📈' if sube else '📉'} {m} · tendencia {'al alza' if sube else 'a la baja'}"
-        cuerpo = f"Todavía lejos del punto de entrada: esperar a que el precio retroceda hasta cerca de {ema} (a {e['dist']:.1f} ATR)."
-    if e["rango"]:
-        lo, hi = e["rango"]
-        cuerpo += (f" En 15 min, 8 de cada 10 veces terminó entre <b>{fmt(lo, m)}</b> y <b>{fmt(hi, m)}</b>"
-                   + (f"; siguió a favor de la tendencia el {e['a_favor_pct']:.0f}% de las veces." if e["a_favor_pct"] is not None else "."))
+        cab = f"⏳ {m} · se está estirando: posible {flecha} 15 min"
+        cuerpo = (f"Ya {'subió' if subio else 'bajó'} {abs(e['mov']):.1f} veces lo normal en 15 min (la señal es a partir de 2). "
+                  f"Si la próxima vela de 5 min cierra {'por encima' if subio else 'por debajo'} de <b>{fmt(e['disparo'], m)}</b>, "
+                  f"entonces {flecha} 15 min.")
+    if e["regreso_tipico"] is not None and e["regreso_tipico"] > 0:
+        cuerpo += f" Regreso típico en estos 20 días: unos {fmt(e['regreso_tipico'], m)} en 15 min."
+    est = (f"10 meses, 7 mercados: {PRUEBA_REB['prueba']:.0f}% en {PRUEBA_REB['n_prueba']:,} casos de prueba".replace(",", ".")
+           + f" (necesitas {equilibrio:.0f}%) · 🧪 ventaja muy pequeña, en prueba en vivo")
     if e["n"]:
-        est = (f"Esta señal en los últimos 20 días: {e['acierto']:.0f}% en {e['n']} casos · "
-               + ("✅ supera tu equilibrio aun en el peor caso probable" if e["vale"] else
-                  f"🧪 en prueba: sin ventaja comprobada (peor caso probable {e['lim']:.0f}%, necesitas {equilibrio:.0f}%)"))
-    else:
-        est = "🧪 en prueba: todavía sin casos para medir"
+        est += f" · últimos 20 días: {e['acierto']:.0f}% en {e['n']}"
     return cab, cuerpo, est
 
 
 @st.fragment(run_every="30s")
-def tendencia_panel():
-    """🌊 Mercados con tendencia: señal de 15 min, aviso cuando se acerca el punto de entrada y el rango probable."""
+def rebote_panel():
+    """🔄 Rebote 15 min: aviso cuando un mercado se estira y señal cuando el salto pasa de 2 veces lo normal."""
     if not mercado_abierto():
         return
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     seg = int((ahora.ceil("5min") - ahora).total_seconds())
-    filas = calc_tendencia()
-    n_activas = sum(e["tipo"] in ("senal", "cerca") for e in filas)
-    with st.expander(f"🌊 Tendencia 15 min (en prueba)" + (f" · {n_activas} para mirar" if n_activas else ""), expanded=n_activas > 0):
-        if VENC_TEND not in EX_MIN:
-            st.caption("Marcaste que Exnova no ofrece 15 min ahora (en Ajustes), así que no se muestran.")
+    filas = calc_rebote()
+    with st.expander("🔄 Rebote 15 min (7-11 a.m., en prueba)" + (f" · {len(filas)} para mirar" if filas else ""), expanded=bool(filas)):
+        if VENC_REB not in EX_MIN:
+            st.caption("Marcaste que Exnova no ofrece 15 min ahora (en Ajustes), así que no se muestra.")
             return
-        if not filas:
-            st.caption("Ningún mercado abierto tiene una tendencia clara ahora. Se revisa solo cada 30 s.")
-            return
+        if not en_ventana(ahora):
+            st.caption("Solo funciona cuando Londres y Nueva York están abiertas a la vez: de 7 a 11 a.m. (hora de Bogotá), lunes a viernes.")
+        elif not filas:
+            st.caption("Ningún mercado ha dado un salto grande en los últimos 15 min. Se revisa solo cada 30 s.")
         for i, e in enumerate(filas[:7]):
-            cab, cuerpo, est = texto_tendencia(e, seg)
-            clase = ("r-call" if e["dir"] == "CALL" else "r-put") + ("" if e["tipo"] in ("senal", "cerca") else " r-gris")
+            cab, cuerpo, est = texto_rebote(e, seg)
+            clase = ("r-call" if e["dir"] == "CALL" else "r-put") + ("" if e["tipo"] == "senal" else " r-gris")
             c1, c2 = st.columns([5, 1])
             c1.markdown(f"<div class='radar {clase}'><div class='r-top'>{cab}</div><div>{cuerpo}</div>"
                         f"<div style='font-size:.88rem;margin-top:3px'>{est}</div></div>", unsafe_allow_html=True)
-            if c2.button("Ver ▶", key=f"tend_{i}_{e['mercado']}", width='stretch'):
+            if c2.button("Ver ▶", key=f"reb_{i}_{e['mercado']}", width='stretch'):
                 st.session_state["ir_a"] = e["mercado"]
                 st.rerun()
-        st.caption("Regla fija: tendencia en velas de 5 min (EMA20 sobre EMA50 e inclinada), retroceso hasta la EMA20 y vela que "
-                   "cierra otra vez a favor. Vence en 15 min. Está EN PRUEBA: en las pruebas de 5-60 min seguir la tendencia dio ~50%. "
-                   "Cada señal se anota sola en el registro de papel para saber si a 15 min sí funciona.")
+        st.caption("Por qué esta y no 'seguir la tendencia': en 10 meses de datos, seguir la tendencia a 15 min ganó 48% (pierde). "
+                   "Ir en contra de un salto grande, de 7 a 11 a.m., ganó 54-55% en todos los mercados. Es muy poco: solo paga si "
+                   "Exnova da 87% o más. Cada señal se anota sola en el registro.")
 
 
 @st.fragment(run_every="30s")
@@ -666,8 +649,8 @@ def historial_panel():
     todo = pd.concat(todas, ignore_index=True)
     c1, c2 = st.columns([2, 3])
     por = c1.radio("Ver", ["Cada señal", "Por tipo"], horizontal=True, key="hist_por")
-    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🌊 Tendencia 15m", "🎯 Piso/techo"],
-                             default=["⏰ Horarios", "⚡ Vela gigante", "🌊 Tendencia 15m"], key="hist_tipos")
+    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🎯 Piso/techo"],
+                             default=["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m"], key="hist_tipos")
     todo = todo[todo.grupo.isin(incluye)]
     if todo.empty:
         st.caption("Elige al menos un tipo de señal.")
@@ -901,15 +884,15 @@ def oportunidades():
         except Exception:
             pass
         try:
-            for e in calc_tendencia():
-                if e["tipo"] == "senal" or (e["tipo"] == "cerca" and abs(e["dist"]) <= 0.3):
-                    cab, cuerpo, est = texto_tendencia(e)
-                    pct = f"{e['acierto']:.0f}%" if e["n"] else "—"
-                    ya = e["tipo"] == "senal"
-                    ops.append({"prio": (2 if e["vale"] else 4) if ya else 5, "mercado": e["mercado"], "dir": e["dir"],
-                                "corto": f"🌊 {e['mercado']} {_flecha(e['dir'])} 15m · {pct}" + (" ✅" if e["vale"] else " 🧪") + ("" if ya else " · cerca"),
-                                "largo": f"🌊 **{cab.split(' ', 1)[1]}.** " + cuerpo.replace("<b>", "**").replace("</b>", "**") + " " + est + ".",
-                                "id": ("tend", e["mercado"], e["tipo"], str(e["vela"]))})
+            for e in calc_rebote():
+                cab, cuerpo, est = texto_rebote(e)
+                ya = e["tipo"] == "senal"
+                if not ya and abs(e["mov"]) < 1.7:
+                    continue
+                ops.append({"prio": 2 if ya else 5, "mercado": e["mercado"], "dir": e["dir"],
+                            "corto": f"🔄 {e['mercado']} {_flecha(e['dir'])} 15m · {PRUEBA_REB['prueba']:.0f}% 🧪" + ("" if ya else " · cerca"),
+                            "largo": f"🔄 **{cab.split(' ', 1)[1]}.** " + cuerpo.replace("<b>", "**").replace("</b>", "**") + " " + est + ".",
+                            "id": ("reb", e["mercado"], e["tipo"], str(e["vela"]))})
         except Exception:
             pass
         try:
@@ -1028,7 +1011,7 @@ if "ir_a" in st.session_state:
 if not foco:
     horarios_panel()
     ranking()
-    tendencia_panel()
+    rebote_panel()
     radar()
 
 st.subheader("📺 En vivo (velas de 1 minuto)")
@@ -1518,7 +1501,7 @@ panel_vivo()
 if foco:
     horarios_panel()
     ranking()
-    tendencia_panel()
+    rebote_panel()
     radar()
 
 
