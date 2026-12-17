@@ -54,19 +54,32 @@ jobs:
           else
             git worktree add --orphan -b registro reg
           fi
+          # estado de la app: rama aparte con un solo commit que se reemplaza (no crece)
+          mkdir -p est
+          if git fetch --depth=1 origin estado; then git archive FETCH_HEAD | tar -x -C est; fi
       - name: Bucle de ~5 h 45 min (una vuelta cada 5 min)
         env:
           CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
+          ONESIGNAL_KEY: ${{ secrets.ONESIGNAL_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           fin=$((SECONDS + 20700))
           while [ $SECONDS -lt $fin ]; do
             echo "::group::$(date -u +%H:%M) vuelta"
             python paper_trader.py reg/operaciones.enc || echo "vuelta con error, sigo"
-            python feed.py reg/estado.json "$RUNNER_TEMP/lector" || echo "estado.json con error, sigo"
+            python feed.py est/estado.json "$RUNNER_TEMP/lector" || echo "estado.json con error, sigo"
+            python notify.py est/estado.json est/enviadas.json || echo "avisos con error, sigo"
+            python descubrimientos.py est/descubrimientos.json "$RUNNER_TEMP/lector" || echo "descubrimientos con error, sigo"
+            if [ -f est/estado.json ]; then
+              (
+                cd est && rm -rf .git && git init -q -b estado && git add -A &&
+                git -c user.name=registro-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Estado $(date -u +%H:%MZ)" &&
+                for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado && break; sleep $((i*5)); done
+              ) || echo "no se pudo subir el estado"
+            fi
             (
               cd reg
               git add operaciones.enc
-              [ -f estado.json ] && git add estado.json
               if ! git diff --cached --quiet; then
                 git commit -q -m "Registro $(date -u +%Y-%m-%dT%H:%MZ)"
                 for i in 1 2 3; do git push -q origin registro && break; sleep $((i*5)); done
