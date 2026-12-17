@@ -136,3 +136,12 @@ body{color:var(--blanco);font-family:system-ui,-apple-system,"Segoe UI",Roboto,s
 #reg{--fondo:var(--marino);--tarjeta:var(--marino2);--borde:var(--linea);--azul:var(--oro)}
 #reg .chip.on{color:#1a1300}
 #reg button.prim{background:linear-gradient(135deg,var(--oro2),var(--oro));color:#1a1300}
+
+/* 🎲 modo "tengo ganas": se ve distinto a las estrategias (sin dorado) */
+.impulso-btn{margin-top:12px;width:100%;border:1px dashed var(--amarillo);background:rgba(245,197,24,.06)}
+.op .num.rojo{background:rgba(234,57,67,.18);color:var(--rojo)}
+.aviso-imp{border-radius:16px;padding:12px 14px;margin:8px 0 4px;border:2px solid var(--amarillo);background:rgba(245,197,24,.08);font-size:.92rem;line-height:1.4}
+.aviso-imp.malo{border-color:var(--rojo);background:rgba(234,57,67,.09)}
+.aviso-imp .grande{font-size:1.9rem;font-weight:900;font-variant-numeric:tabular-nums}
+.aviso-imp .grande.r{color:var(--rojo)}.aviso-imp .grande.a{color:var(--amarillo)}.aviso-imp .grande.v{color:var(--verde)}
+.item .res{font-size:1.2rem}
