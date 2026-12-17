@@ -1,23 +1,41 @@
 name: Registro de papel
 
-# Cada 5 minutos (de domingo a viernes, cuando el mercado real está abierto) anota todas las señales
-# del Lector en la rama "registro", cifradas con el código de miembros. No opera en ningún bróker.
+# Anota todas las señales del Lector en la rama "registro", cifradas con el código de miembros.
+# No opera en ningún bróker.
+#
+# Cómo se mantiene vivo: al lanzarlo a mano (o por el reloj de respaldo) corre en bucle ~5 h 45 min,
+# revisando cada 5 minutos, y al terminar se relanza solo. El reloj de GitHub (schedule) es poco fiable,
+# así que solo sirve de respaldo: si no hay un bucle corriendo, arranca uno.
 on:
-  schedule:
-    - cron: "*/5 * * * 0-5"
   workflow_dispatch:
+  schedule:
+    - cron: "17 */2 * * *"
 
 permissions:
   contents: write
-
-concurrency:
-  group: registro
-  cancel-in-progress: false
+  actions: write
 
 jobs:
-  anotar:
+  vigilante:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    steps:
+      - name: Arrancar el bucle si no hay uno vivo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vivos=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/registro.yml/runs?event=workflow_dispatch&per_page=10" \
+            --jq '[.workflow_runs[] | select(.status=="in_progress" or .status=="queued" or .status=="pending")] | length')
+          echo "Bucles vivos: $vivos"
+          if [ "$vivos" = "0" ]; then gh workflow run registro.yml --repo "$GITHUB_REPOSITORY" --ref main; fi
+
+  anotar:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    concurrency:
+      group: registro
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,15 +54,29 @@ jobs:
           else
             git worktree add --orphan -b registro reg
           fi
-      - name: Anotar señales y resultados
+      - name: Bucle de ~5 h 45 min (una vuelta cada 5 min)
         env:
           CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
-        run: python paper_trader.py reg/operaciones.enc
-      - name: Guardar
-        working-directory: reg
         run: |
-          git add operaciones.enc
-          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
-          git commit -q -m "Registro $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git push origin registro && exit 0; sleep $((i*5)); done
-          exit 1
+          fin=$((SECONDS + 20700))
+          while [ $SECONDS -lt $fin ]; do
+            echo "::group::$(date -u +%H:%M) vuelta"
+            python paper_trader.py reg/operaciones.enc || echo "vuelta con error, sigo"
+            (
+              cd reg
+              git add operaciones.enc
+              if ! git diff --cached --quiet; then
+                git commit -q -m "Registro $(date -u +%Y-%m-%dT%H:%MZ)"
+                for i in 1 2 3; do git push -q origin registro && break; sleep $((i*5)); done
+              fi
+            )
+            echo "::endgroup::"
+            # dormir hasta 40 s después del próximo múltiplo de 5 minutos (la vela de 5 min ya cerró)
+            ahora=$(date +%s); prox=$(( (ahora / 300 + 1) * 300 + 40 ))
+            sleep $(( prox - ahora ))
+          done
+      - name: Relanzarse
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run registro.yml --repo "$GITHUB_REPOSITORY" --ref main
