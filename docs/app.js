@@ -131,6 +131,11 @@ function textoReportes() {
   return "Mercados que NO estaban en Exnova (sin OTC):\n" + reportes.map(r => `• ${r.m} · ${f(r.t)} (${r.t.slice(11, 16)} UTC)`).join("\n");
 }
 document.addEventListener("click", ev => {
+  if (ev.target.closest("#sonImp")) {
+    ev.preventDefault(); sonidoImp = !sonidoImp; localStorage.setItem("sonidoImp", sonidoImp ? "1" : "0");
+    if (sonidoImp) { sonar("aviso"); toast("🔔 Te aviso con sonido cuando salga un gatillo (con la app abierta)."); cargarImp(); }
+    pintarImpulso(); return;
+  }
   const b = ev.target.closest("[data-noesta],[data-mostrar],#copiarRep");
   if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
@@ -172,6 +177,7 @@ async function cargarImp() {
     const r = await fetch(URL_IMP + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"});
     if (r.ok) I = await r.json();
   } catch (x) {}
+  avisarImp();
   pintarImpulso();
   const rr = ruta();
   if (rr[0] === "senal" && (rr[1] || "").startsWith("imp")) pintarSenal(decodeURIComponent(rr[1]));
@@ -180,9 +186,21 @@ function impLecturas() {
   if (!I) return [];
   const ahora = Date.now();
   return I.ahora.filter(x => T(x.vence) > ahora && !oculto(x.mercado)).map(x => ({...x, id: "imp|" + x.id, estrategia: "imp", min: I.vencimiento || 15,
-    por_que: [`Ahora el mercado tiene ${x.por_que}. En los últimos 20 días, cuando estuvo así, 15 min después ${x.dir === "CALL" ? "subió" : "bajó"} el **${Math.round(x.pct)}%** de las veces (${x.n} casos).`,
-      "Esto es un recuento de casos parecidos, no una ventaja probada: en el estudio este modo queda cerca del 50%, como una moneda.",
-      "Entras al cierre de la siguiente vela de 5 min para que te dé tiempo de abrir Exnova."]}));
+    por_que: [`**${esc(x.titulo || "Gatillo")}**: ${x.por_que}.`,
+      `En los últimos 20 días, en ${x.mercado}, este gatillo acertó **${Math.round(x.pct)}%** a 15 min (${x.n} casos). Es un recuento con mucho ruido, no una ventaja probada.`,
+      "Tienes hasta el cierre de la siguiente vela de 5 min para entrar, y solo si el precio sigue dentro del rango. Si se salió, ya no la recomiendo."]}));
+}
+const fmtR = o => o.rango ? `${fmtP(o.rango[0], o.mercado)} y ${fmtP(o.rango[1], o.mercado)}` : "";
+const avisoRango = o => !o.rango ? "" : `Entra solo si en Exnova el precio está entre <b>${fmtR(o)}</b>. Si ya ${o.dir === "CALL" ? "subió por encima" : "bajó por debajo"}, déjala pasar.`;
+let sonidoImp = localStorage.getItem("sonidoImp") === "1";
+const vistosImp = new Set(JSON.parse(localStorage.getItem("vistosImp") || "[]"));
+function avisarImp() {
+  for (const o of impLecturas()) {
+    if (vistosImp.has(o.id) || T(o.entrada) <= Date.now()) continue;
+    vistosImp.add(o.id);
+    if (sonidoImp) { sonar("aviso"); toast(`🎲 ${o.mercado} ${flecha(o.dir)} 15 min · ${o.titulo} · tienes hasta ${hora(T(o.entrada))}`, "senal/" + encodeURIComponent(o.id)); }
+  }
+  localStorage.setItem("vistosImp", JSON.stringify([...vistosImp].slice(-300)));
 }
 function textoAviso() {
   const eq = (I && I.equilibrio) || 54.1, R = I.real || {}, S = I.estudio || {};
@@ -198,7 +216,7 @@ function textoAviso() {
     cab = `<div class="grande ${col}">${pct == null ? "≈50%" : pct.toFixed(1) + "%"}</div><b>Acierto estimado</b>${S.casos ? ` en el estudio de los últimos 7 días (${S.casos} casos)` : ""}.
       El acierto real se está midiendo: van <b>${R.casos || 0}</b> lecturas cerradas; se muestra desde las 30.`;
   }
-  return {col, html: `⚠️ <b>NO son señales probadas.</b> Es mi mejor lectura, pero no confirmo más de lo que dice este número:${cab}
+  return {col, html: `⚠️ <b>NO son señales probadas.</b> Son gatillos de práctica y no confirmo más de lo que dice este número:${cab}
     <div style="margin-top:8px">Para no perder necesitas <b>${eq}%</b> (pago 85%). Con 50% pierdes unos <b>8 USD de cada 100</b> apostados.
     Mejor en <b>cuenta demo</b>, y nunca más del 1% de tu saldo. No es consejo financiero.</div>`};
 }
@@ -212,27 +230,36 @@ function pintarImpulso() {
   q("avisoImp").innerHTML = a.html;
   const ahora = Date.now(), L = impLecturas();
   const prox = L.filter(o => T(o.entrada) > ahora).sort((x, y) => T(x.entrada) - T(y.entrada))[0];
-  if (prox) q("relojImp").innerHTML = `⏳ MEJOR MOMENTO PARA ENTRAR EN<div class="grande" data-t="${T(prox.entrada)}" data-ya="ya pasó: espera la próxima">—</div>
-      a las <b>${hora(T(prox.entrada))}</b>, al cierre de la vela de 5 min · vence <b>${hora(T(prox.vence))}</b>`;
-  else {
-    const sig = Math.ceil((ahora + 1000) / 300000) * 300000 + 150000;   // el bot publica ~2-3 min después del cierre de vela
-    q("relojImp").innerHTML = `🔄 PRÓXIMA LECTURA EN UNOS<div class="grande" data-t="${sig}" data-ya="en cualquier momento">—</div>
-      ${E && !E.mercado_abierto ? "El mercado real está cerrado." : "Se actualiza cada 5 min, con cada vela nueva."}`;
+  const cer = (I.cerca || []).filter(c => !oculto(c.mercado));
+  if (prox) q("relojImp").innerHTML = `🔔 ${esc(prox.mercado)} <span class="dir-${prox.dir === "CALL" ? "call" : "put"}">${flecha(prox.dir)}</span> 15 min · TIENES PARA ENTRAR
+      <div class="grande" data-t="${T(prox.entrada)}" data-ya="ventana cerrada: ya no">—</div>hasta las <b>${hora(T(prox.entrada))}</b> · vence <b>${hora(T(prox.vence))}</b><br>
+      <span style="font-size:.88rem">${avisoRango(prox)}</span>`;
+  else if (cer.length) {
+    const c = cer[0];
+    q("relojImp").innerHTML = `⏳ SE ACERCA · ${esc(c.mercado)}<div class="grande">~${c.eta_min} min</div>${esc(c.texto)} (estimado: puede llegar antes, después o nunca)`;
+  } else {
+    const sig = Math.ceil((ahora + 1000) / 300000) * 300000 + 120000;   // el bot revisa ~1-2 min después del cierre de vela
+    q("relojImp").innerHTML = `👀 ESPERANDO UN GATILLO · próxima revisión en<div class="grande" data-t="${sig}" data-ya="en cualquier momento">—</div>
+      ${E && !E.mercado_abierto ? "El mercado real está cerrado." : "Solo aviso cuando el precio toca o rompe un piso/techo, o tras un salto fuerte."}`;
   }
   q("relojImp").dataset.urge = prox ? T(prox.entrada) : "";
-  q("listaImp").innerHTML = L.length ? L.map(o => {
+  q("sonImp").textContent = sonidoImp ? "🔔 Sonido de avisos: activado" : "🔕 Avisarme con sonido (con la app abierta)";
+  q("listaImp").innerHTML = (L.length ? L.map(o => {
     const ya = T(o.entrada) <= ahora;
     return `<button class="item ${claseDir(o.dir)}${ya ? " gris" : ""}" data-ir="senal/${encodeURIComponent(o.id)}"${ya ? "" : ` data-urge="${T(o.entrada)}"`}>
       <div class="izq"><div class="t1">${esc(o.mercado)} · <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 15 min</div>
-      <div class="t2">${Math.round(o.pct)}% en ${o.n} casos parecidos · ${ya ? "en curso, vence " + hora(T(o.vence)) : "entra " + hora(T(o.entrada))}</div></div>
+      <div class="t2">${esc(o.titulo || "")} · ${Math.round(o.pct)}% en ${o.n} casos</div>
+      <div class="t2">${ya ? "ventana cerrada: ya no la recomiendo · vence " + hora(T(o.vence)) : "entra solo entre " + fmtR(o)}</div></div>
       <div class="der"><b data-t="${ya ? T(o.vence) : T(o.entrada)}">—</b><small>${ya ? "para vencer" : "para entrar"}</small></div></button>
       <button class="mini derecha" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova</button>`;
   }).join("") : `<div class="vacio">${E && !E.mercado_abierto ? "Fin de semana: el mercado real está cerrado." :
-    I.ahora.length ? "No queda otro mercado con sesión abierta ahora. Cuando abra la siguiente sesión (Tokio, Londres o Nueva York) aparecerán más." :
-    "Ahora no hay mercados con sesión abierta o el bot está leyendo la próxima vela."}</div>`;
+    "Ningún gatillo ahora. Es normal: el bot espera a que pase algo en lugar de inventar entradas."}</div>`) +
+    (cer.length ? `<div class="seccion">⏳ Se acercan</div>` + cer.map(c => `<div class="item cerca"><div class="izq"><div class="t1">${esc(c.mercado)} · ${c.lado === "salto" ? "salto de 15 min" : c.lado + " " + fmtP(c.nivel, c.mercado)}</div>
+      <div class="t2">${esc(c.texto)}</div><div class="t2">${c.si_rompe ? `Si toca y se sostiene: ${flecha(c.si_sostiene)} · si lo rompe: ${flecha(c.si_rompe)}` : `Si llega: ${flecha(c.si_sostiene)}`}</div></div>
+      <div class="der"><b>~${c.eta_min}</b><small>min (estimado)</small></div></div>`).join("") : "");
   const rec = I.recientes || [];
   q("recImp").innerHTML = rec.length ? rec.map(x => `<div class="item ${claseDir(x.dir)}"><div class="izq"><div class="t1">${esc(x.mercado)} · ${flecha(x.dir)}</div>
-      <div class="t2">${dia(T(x.entrada))} ${hora(T(x.entrada))} · decía ${Math.round(x.pct)}%</div></div>
+      <div class="t2">${dia(T(x.entrada))} ${hora(T(x.entrada))} · ${x.titulo ? esc(x.titulo) + " · " : ""}decía ${Math.round(x.pct)}%</div></div>
       <div class="der res">${x.resultado === "gano" ? "✅" : "❌"}</div></div>`).join("")
     : `<div class="vacio">Todavía no ha vencido ninguna.</div>`;
   tic();
@@ -389,7 +416,9 @@ function pintarSenal(id) {
   if (!o) { P.innerHTML = `<div class="vacio">Esta oportunidad ya pasó. Vuelve a ⏰ Próximas oportunidades.</div>`; return; }
   const e = estrategia(o.estrategia), m = merc(o.mercado) || {};
   let caja;
-  if (o.entrada) caja = `<div class="reloj-caja" data-urge="${T(o.entrada)}">⏳ ENTRA EN<div class="grande" data-t="${T(o.entrada)}" data-ya="¡ENTRA AHORA!">—</div>
+  if (o.estrategia === "imp") caja = `<div class="reloj-caja" data-urge="${T(o.entrada)}">⏳ TIENES PARA ENTRAR<div class="grande" data-t="${T(o.entrada)}" data-ya="VENTANA CERRADA: ya no">—</div>
+      hasta las <b>${hora(T(o.entrada))}</b> · vence <b>${hora(T(o.vence))}</b><br>${avisoRango(o)}</div>`;
+  else if (o.entrada) caja = `<div class="reloj-caja" data-urge="${T(o.entrada)}">⏳ ENTRA EN<div class="grande" data-t="${T(o.entrada)}" data-ya="¡ENTRA AHORA!">—</div>
       a las <b>${hora(T(o.entrada))}</b> (${dia(T(o.entrada))}), al cierre de la vela de 5 min · vence <b>${hora(T(o.vence))}</b></div>`;
   else if (o.tipo === "cerca") caja = `<div class="reloj-caja urge">⏳ TODAVÍA NO: espera a que ${esc(o.regla || "se confirme")}
       <div class="grande" data-t="${T(o.hasta)}">—</div>para que cierre la vela de 5 min</div>`;
@@ -418,8 +447,8 @@ function pintarSenal(id) {
       <li>Abre <b>${esc(o.mercado)}</b> (mercado real, no OTC).</li>
       <li>Elige vencimiento <b>${o.min} minutos</b>. Si Exnova no lo ofrece, sáltala: no cambies el vencimiento.</li>
       <li>Monto: 1% de tu saldo. Nada de doblar después de perder.</li>
-      <li>${o.entrada ? `Cuando el reloj llegue a 0 (${hora(T(o.entrada))}), toca ` : o.tipo === "cerca" ? "Solo si se cumple la condición, toca " : "Toca "}
-        <b class="dir-${o.dir === "CALL" ? "call" : "put"}">${o.dir === "CALL" ? "⬆️ CALL (sube)" : "⬇️ PUT (baja)"}</b>. Si llegas más de 1 minuto tarde, déjala pasar.</li></ol></div>
+      <li>${o.estrategia === "imp" ? `Si el precio sigue en el rango, toca ANTES de que el reloj llegue a 0 (${hora(T(o.entrada))}) ` : o.entrada ? `Cuando el reloj llegue a 0 (${hora(T(o.entrada))}), toca ` : o.tipo === "cerca" ? "Solo si se cumple la condición, toca " : "Toca "}
+        <b class="dir-${o.dir === "CALL" ? "call" : "put"}">${o.dir === "CALL" ? "⬆️ CALL (sube)" : "⬇️ PUT (baja)"}</b>. ${o.estrategia === "imp" ? "Si el precio ya se salió del rango o el reloj llegó a 0, déjala pasar." : "Si llegas más de 1 minuto tarde, déjala pasar."}</li></ol></div>
     <div class="botones"><a class="btn-linea" href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Análisis completo ↗</a>
       <button class="btn-linea" data-ir="${o.estrategia === "imp" ? "impulso" : "estrategia/" + o.estrategia}">${e.icono} ${o.estrategia === "imp" ? "Volver a las lecturas" : "Ver la estrategia"}</button></div>
     <p class="nota">Es análisis educativo, no una recomendación de inversión. Ninguna señal gana siempre.</p>`;
@@ -577,8 +606,9 @@ pintarNoti();
 // ---------- arranque ----------
 mostrar();
 cargar();
+if (sonidoImp) cargarImp();
 setInterval(() => { if (!document.hidden) cargar(); }, 60000);
-setInterval(() => { const p = ruta(); if (!document.hidden && (p[0] === "impulso" || (p[0] === "senal" && (p[1] || "").startsWith("imp")))) cargarImp(); }, 60000);
+setInterval(() => { const p = ruta(); if (!document.hidden && (sonidoImp || p[0] === "impulso" || (p[0] === "senal" && (p[1] || "").startsWith("imp")))) cargarImp(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 // el registro de miembros avisa cuando se abre, para mostrar el % en vivo en Estrategias
 setInterval(() => { try { if (typeof ops !== "undefined" && ops.length && q("nEf").textContent === "🔒") { q("nEf").textContent = ops.length; if (E) pintarEstrategias(); } } catch (x) {} }, 2000);

@@ -88,7 +88,7 @@ a{color:var(--azul)}
     <button class="op ancho" data-ir="descubrimientos"><span class="num">🧪</span><div class="ico">🔬</div><b>Nuevos descubrimientos</b><small>Patrones de los últimos 7 días, en prueba</small></button>
   </div>
   <button class="op ancho impulso-btn" data-ir="impulso"><span class="num rojo" id="nImp">sin ventaja</span><div class="ico">🎲</div>
-    <b>Tengo ganas de operar</b><small>Mi mejor lectura a 15 min de cada mercado. No es una señal probada.</small></button>
+    <b>Tengo ganas de operar</b><small>Avisos a 15 min cuando el precio toca, rompe o salta. No es una señal probada.</small></button>
   <div class="pie-app">Educativo: no es una recomendación de inversión. Los precios pueden ir 1–2 min atrás de Exnova.<br>
     <a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Herramienta avanzada (análisis completo)</a></div>
 </section>
@@ -122,15 +122,16 @@ a{color:var(--azul)}
   <div class="tit">🎲 Tengo ganas de operar</div>
   <div class="aviso-imp" id="avisoImp">Cargando el % real…</div>
   <div class="reloj-caja" id="relojImp"></div>
-  <div class="seccion">Mi mejor lectura a 15 min, por mercado</div>
+  <button class="btn-linea" id="sonImp" type="button" style="width:100%;margin-bottom:6px">🔕 Avisarme con sonido</button>
+  <div class="seccion">Gatillos de ahora (15 min)</div>
   <div class="lista" id="listaImp"></div>
   <div class="seccion">Las últimas que ya vencieron (todas, buenas y malas)</div>
   <div class="lista" id="recImp"></div>
-  <div class="caja"><h3>¿Cómo sale esta lectura?</h3>
-    <p style="margin:0">Cada 5 min miro la última vela cerrada de cada mercado: su tendencia, su fuerza y si está arriba o abajo en su rango.
-    Busco en los últimos 20 días los momentos en que estaba igual y cuento si 15 min después subió o bajó. Gana el lado con más casos.</p>
-    <p style="margin:8px 0 0">Ese "% en casos parecidos" <b>no</b> es lo que vas a ganar: es un recuento con mucho ruido. El número que importa es el <b>acierto real</b> de arriba,
-    que el bot mide anotando cada lectura como si fuera una operación, sin borrar las malas.</p></div>
+  <div class="caja"><h3>¿Cuándo avisa?</h3>
+    <p style="margin:0">Solo cuando pasa algo en la última vela de 5 min: el precio <b>toca</b> el piso o el techo de las últimas 5 h y se sostiene,
+    lo <b>confirma</b>, lo <b>rompe</b>, o da un <b>salto fuerte</b> en 15 min. Antes de que pase te digo "⏳ se acerca, unos X min".</p>
+    <p style="margin:8px 0 0">Tienes hasta el cierre de la siguiente vela para entrar, y solo si el precio sigue en el rango. El "% en casos" es de ese gatillo
+    en ese mercado en 20 días: tiene mucho ruido. El número que importa es el <b>acierto real</b> de arriba, que el bot mide sin borrar las malas.</p></div>
   <p class="nota">Solo análisis educativo. No es consejo financiero ni una recomendación de inversión.</p>
 </section>
 <section class="pantalla" id="p-senal" hidden></section>
