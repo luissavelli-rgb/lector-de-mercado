@@ -92,16 +92,19 @@ def guardar(registro: pd.DataFrame, ruta: Path, clave: str, ahora) -> bool:
     """Escribe el registro cifrado. Devuelve False si no hacía falta (sin cambios y latido reciente)."""
     filas = json.loads(registro.to_json(orient="records", double_precision=7))
     cab = None
+    cab_antes = {}
     if ruta.exists() and ruta.stat().st_size:
         cab, viejas = _leer(ruta)
+        cab_antes = dict(cab)
         llave = _llave(clave, base64.b64decode(cab["sal"]))
     else:
         cab = {"v": 2, "iter": ITERACIONES, "sal": base64.b64encode(os.urandom(16)).decode(),
                "reglas": REGLAS, "inicio": _iso(INICIO_REGISTRO)}
         llave, viejas = _llave(clave, base64.b64decode(cab["sal"])), []
+    cab["verif"] = _cifrar_fila(llave, "lector-ok")   # para que un código malo falle aunque el registro esté vacío
     nuevas = [_cifrar_fila(llave, json.dumps(f, ensure_ascii=False, sort_keys=True)) for f in filas]
     reciente = "actualizado" in cab and ahora - pd.Timestamp(cab["actualizado"]) < LATIDO
-    if nuevas == viejas and reciente:
+    if nuevas == viejas and reciente and "verif" in cab_antes:
         return False
     cab["actualizado"] = _iso(ahora)
     ruta.write_text("\n".join([json.dumps(cab)] + nuevas) + "\n")
