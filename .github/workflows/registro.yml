@@ -68,6 +68,7 @@ jobs:
             echo "::group::$(date -u +%H:%M) vuelta"
             python paper_trader.py reg/operaciones.enc || echo "vuelta con error, sigo"
             python feed.py est/estado.json "$RUNNER_TEMP/lector" || echo "estado.json con error, sigo"
+            python impulso.py est/impulso.json est/estado.json "$RUNNER_TEMP/lector" || echo "impulso con error, sigo"
             python notify.py est/estado.json est/enviadas.json || echo "avisos con error, sigo"
             python descubrimientos.py est/descubrimientos.json "$RUNNER_TEMP/lector" || echo "descubrimientos con error, sigo"
             if [ -f est/estado.json ]; then
