@@ -98,7 +98,7 @@ async function cargarDesc() {
 // alertas nuevas (señal o "se acerca") → sonido + aviso
 function avisarNuevas() {
   for (const a of E.alertas) {
-    if (vistas.has(a.id)) continue;
+    if (vistas.has(a.id) || oculto(a.mercado)) continue;
     vistas.add(a.id);
     const txt = `${a.tipo === "cerca" ? "⏳ Atenta" : "🔔 Ahora"}: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
     sonar(a.tipo === "cerca" ? "cerca" : "aviso");
@@ -108,12 +108,56 @@ function avisarNuevas() {
   localStorage.setItem("alertasVistas", JSON.stringify([...vistas].slice(-300)));
 }
 
+// ---------- 🚫 mercados que no están en Exnova (se ocultan 3 h en este teléfono) ----------
+const OCULTA_MS = 3 * 3600 * 1000;
+let ocultos = JSON.parse(localStorage.getItem("ocultos") || "{}");
+let reportes = JSON.parse(localStorage.getItem("reportesExnova") || "[]");
+const oculto = m => (ocultos[m] || 0) > Date.now();
+function noEsta(m) {
+  ocultos[m] = Date.now() + OCULTA_MS;
+  reportes.push({m, t: new Date().toISOString()});
+  reportes = reportes.slice(-200);
+  localStorage.setItem("ocultos", JSON.stringify(ocultos));
+  localStorage.setItem("reportesExnova", JSON.stringify(reportes));
+  toast(`🚫 ${m} oculto 3 h. Gracias: queda anotado para armar el horario de Exnova.`);
+  if (E) pintar(); pintarImpulso();
+}
+function mostrarDeNuevo(m) {
+  delete ocultos[m]; localStorage.setItem("ocultos", JSON.stringify(ocultos));
+  toast(`✅ ${m} visible otra vez.`); if (E) pintar(); pintarImpulso();
+}
+function textoReportes() {
+  const f = x => new Date(x).toLocaleString("es-CO", {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+  return "Mercados que NO estaban en Exnova (sin OTC):\n" + reportes.map(r => `• ${r.m} · ${f(r.t)} (${r.t.slice(11, 16)} UTC)`).join("\n");
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-noesta],[data-mostrar],#copiarRep");
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (b.dataset.noesta) {
+    const r = ruta(), eraImp = r[0] === "impulso" || (r[0] === "senal" && (r[1] || "").startsWith("imp"));
+    noEsta(b.dataset.noesta);
+    if (r[0] === "senal") {   // saltar a la siguiente oportunidad de OTRO mercado
+      const sig = eraImp ? impLecturas()[0] : (() => { const {al, hor} = todas(); return al.find(x => x.tipo === "senal") || hor[0] || al[0]; })();
+      if (sig) { toast(`➡️ Siguiente: ${sig.mercado} ${flecha(sig.dir)}`); location.replace("#senal/" + encodeURIComponent(sig.id)); }
+      else location.replace("#" + (eraImp ? "impulso" : "proximas"));
+    }
+  }
+  else if (b.dataset.mostrar) mostrarDeNuevo(b.dataset.mostrar);
+  else {
+    const t = textoReportes();
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
+      () => toast("📋 Copiado. Pégalo en el chat con Claude."),
+      () => { if (navigator.share) navigator.share({text: t}).catch(() => {}); else prompt("Copia este texto:", t); });
+  }
+}, true);
+
 // ---------- oportunidades ordenadas ----------
 function todas() {
   if (!E) return [];
   const ahora = Date.now();
-  const al = E.alertas.filter(a => !a.hasta || T(a.hasta) > ahora - 60000);
-  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 60000);
+  const al = E.alertas.filter(a => (!a.hasta || T(a.hasta) > ahora - 60000) && !oculto(a.mercado));
+  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && !oculto(p.mercado));
   return {al, hor};
 }
 function buscar(id) {
@@ -135,7 +179,7 @@ async function cargarImp() {
 function impLecturas() {
   if (!I) return [];
   const ahora = Date.now();
-  return I.ahora.filter(x => T(x.vence) > ahora).map(x => ({...x, id: "imp|" + x.id, estrategia: "imp", min: I.vencimiento || 15,
+  return I.ahora.filter(x => T(x.vence) > ahora && !oculto(x.mercado)).map(x => ({...x, id: "imp|" + x.id, estrategia: "imp", min: I.vencimiento || 15,
     por_que: [`Ahora el mercado tiene ${x.por_que}. En los últimos 20 días, cuando estuvo así, 15 min después ${x.dir === "CALL" ? "subió" : "bajó"} el **${Math.round(x.pct)}%** de las veces (${x.n} casos).`,
       "Esto es un recuento de casos parecidos, no una ventaja probada: en el estudio este modo queda cerca del 50%, como una moneda.",
       "Entras al cierre de la siguiente vela de 5 min para que te dé tiempo de abrir Exnova."]}));
@@ -181,8 +225,11 @@ function pintarImpulso() {
     return `<button class="item ${claseDir(o.dir)}${ya ? " gris" : ""}" data-ir="senal/${encodeURIComponent(o.id)}"${ya ? "" : ` data-urge="${T(o.entrada)}"`}>
       <div class="izq"><div class="t1">${esc(o.mercado)} · <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 15 min</div>
       <div class="t2">${Math.round(o.pct)}% en ${o.n} casos parecidos · ${ya ? "en curso, vence " + hora(T(o.vence)) : "entra " + hora(T(o.entrada))}</div></div>
-      <div class="der"><b data-t="${ya ? T(o.vence) : T(o.entrada)}">—</b><small>${ya ? "para vencer" : "para entrar"}</small></div></button>`;
-  }).join("") : `<div class="vacio">${E && !E.mercado_abierto ? "Fin de semana: el mercado real está cerrado." : "Ahora no hay mercados con sesión abierta o el bot está leyendo la próxima vela."}</div>`;
+      <div class="der"><b data-t="${ya ? T(o.vence) : T(o.entrada)}">—</b><small>${ya ? "para vencer" : "para entrar"}</small></div></button>
+      <button class="mini derecha" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova</button>`;
+  }).join("") : `<div class="vacio">${E && !E.mercado_abierto ? "Fin de semana: el mercado real está cerrado." :
+    I.ahora.length ? "No queda otro mercado con sesión abierta ahora. Cuando abra la siguiente sesión (Tokio, Londres o Nueva York) aparecerán más." :
+    "Ahora no hay mercados con sesión abierta o el bot está leyendo la próxima vela."}</div>`;
   const rec = I.recientes || [];
   q("recImp").innerHTML = rec.length ? rec.map(x => `<div class="item ${claseDir(x.dir)}"><div class="izq"><div class="t1">${esc(x.mercado)} · ${flecha(x.dir)}</div>
       <div class="t2">${dia(T(x.entrada))} ${hora(T(x.entrada))} · decía ${Math.round(x.pct)}%</div></div>
@@ -197,7 +244,7 @@ function pintar() {
   const vivo = E.mercado_abierto && min < 20;
   q("estadoTop").innerHTML = `<span class="punto ${vivo ? "vivo" : ""}"></span>` +
     (E.mercado_abierto ? `mercado abierto · revisado ${min <= 0 ? "ahora" : "hace " + min + " min"}` : "mercado real cerrado (fin de semana)");
-  const abiertos = E.mercados.filter(m => m.se_mueve);
+  const abiertos = E.mercados.filter(m => m.se_mueve && !oculto(m.nombre));
   q("nMerc").textContent = E.mercado_abierto ? abiertos.length : "0";
   const {al, hor} = todas();
   q("nProx").textContent = al.length ? al.length + " ya" : hor.length;
@@ -260,13 +307,18 @@ function pintarHero() {
 function pintarMercados() {
   const html = E.mercados.slice().sort((a, b) => b.se_mueve - a.se_mueve).map(m => {
     const c = m.cambio_hoy;
-    return `<div class="merc ${m.se_mueve ? "" : "dormido"}"><div class="n">${m.se_mueve ? "🟢" : "⚪"} ${esc(m.nombre)}</div>
+    const oc = oculto(m.nombre);
+    return `<div class="merc ${m.se_mueve && !oc ? "" : "dormido"}"><div class="n">${oc ? "🚫" : m.se_mueve ? "🟢" : "⚪"} ${esc(m.nombre)}</div>
       <div class="p">${fmtP(m.precio, m.nombre)}</div>
-      <div class="s">${m.se_mueve ? "Se mueve ahora" : "Fuera de su sesión: poco movimiento"} · ${m.sesiones.join(", ")}</div>
-      <div class="c ${c > 0 ? "sube" : c < 0 ? "baja" : ""}">${c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + Math.abs(c).toFixed(2) + "% hoy"}</div></div>`;
+      <div class="s">${oc ? `No está en Exnova: oculto hasta las ${hora(ocultos[m.nombre])}` : (m.se_mueve ? "Se mueve ahora" : "Fuera de su sesión: poco movimiento") + " · " + m.sesiones.join(", ")}</div>
+      <div class="c ${c > 0 ? "sube" : c < 0 ? "baja" : ""}">${c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + Math.abs(c).toFixed(2) + "% hoy"}</div>
+      ${oc ? `<button class="mini" data-mostrar="${esc(m.nombre)}">🔁 Ya está, mostrar</button>` : m.se_mueve ? `<button class="mini" data-noesta="${esc(m.nombre)}">🚫 No está en Exnova</button>` : ""}</div>`;
   }).join("");
   q("listaMerc").innerHTML = E.mercado_abierto ? html :
     `<div class="vacio">El mercado real está cerrado. En Exnova solo verás OTC: no operar.</div>` + html;
+  q("listaRep").innerHTML = reportes.length ? `<div class="caja" style="margin:0"><b>🚫 Has marcado ${reportes.length} vez${reportes.length === 1 ? "" : "es"} que un mercado no estaba en Exnova.</b>
+      <div class="sub" style="margin:4px 0 10px">Mándame la lista y con ella armo el horario de Exnova para todos.</div>
+      <button class="btn-oro" id="copiarRep" type="button">📋 Copiar mis reportes</button></div>` : "";
   q("listaSes").innerHTML = E.sesiones.map(s => `<div class="merc ${s.abierta ? "" : "dormido"}"><div class="n">${s.abierta ? "🟢" : "⚪"} ${esc(s.nombre)}</div>
     <div class="p">${s.abierta ? '<span class="pill verde">abierta</span>' : '<span class="pill gris">cerrada</span>'}</div>
     <div class="s">${dia(T(s.abre))} ${hora(T(s.abre))} – ${hora(T(s.cierra))}</div><div></div></div>`).join("");
@@ -355,6 +407,7 @@ function pintarSenal(id) {
       <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%</div></div>
     ${o.estrategia === "imp" && I ? `<div class="aviso-imp${textoAviso().col === "r" ? " malo" : ""}">${textoAviso().html}</div>` : ""}
     ${caja}${cerca}
+    <button class="btn-linea noesta" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova ahora</button>
     <div class="grafico"><canvas id="lienzo"></canvas></div>
     <div class="sub" style="margin:0 2px">Velas de 5 min · <span style="color:var(--verde)">— piso</span> · <span style="color:var(--rojo)">— techo</span> ·
       <span style="color:var(--oro2)">··· entrada</span> · <span style="color:var(--amarillo)">— precio ahora</span>. Compara con Exnova: puede ir 1–2 min atrás.</div>
@@ -473,7 +526,7 @@ function tic() {
     el.classList.toggle("urge", s > 0 && s <= 120);
   });
   if (!E) return;
-  for (const p of E.proximas) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
+  for (const p of E.proximas.filter(p => !oculto(p.mercado))) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
     const s = (T(p.entrada) - ahora) / 1000, r = "senal/" + encodeURIComponent(p.id);
     const txt = `${p.mercado} ${flecha(p.dir)} ${p.min} min · ${Math.round(p.pct)}%`;
     for (const [lim, nombre] of [[900, "15 min"]]) {
