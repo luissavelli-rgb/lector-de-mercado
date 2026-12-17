@@ -121,3 +121,29 @@ MENSUAL = {
     ('USD/CAD', '16:45'): {'2026-02': (5, 10), '2026-03': (12, 22), '2026-04': (16, 22), '2026-05': (11, 21), '2026-06': (12, 22), '2026-07': (15, 23), '2026-08': (14, 21), '2026-09': (15, 22), '2026-10': (14, 22), '2026-11': (17, 21), '2026-12': (5, 8)},
     ('AUD/USD', '17:25'): {'2026-02': (7, 10), '2026-03': (15, 22), '2026-04': (10, 22), '2026-05': (13, 21), '2026-06': (14, 22), '2026-07': (15, 23), '2026-08': (12, 21), '2026-09': (10, 22), '2026-10': (12, 22), '2026-11': (17, 21), '2026-12': (5, 8)},
 }
+
+
+def por_que_horario(m, slot, mins, dirc, n, win, meses):
+    """Por qué esta señal y por qué a esta hora, en palabras sencillas."""
+    hh, mm = map(int, slot.split(":"))
+    t = hh * 60 + mm
+    va = "subió" if dirc == "CALL" else "bajó"
+    txt = (f"Revisé {m} todos los días hábiles durante 10 meses (feb–dic 2026), siempre a esta misma hora. "
+           f"En **{win:.0f}% de {n} días** el precio {va} en los {mins} minutos siguientes, y eso se mantuvo en {meses} meses. "
+           "Con el pago normal de Exnova necesitas ~54%: por eso se marca como señal.")
+    if t < 9 * 60:
+        ctx = ("Es la primera hora de Londres: entra el volumen europeo y se reacomodan las posiciones que quedaron de la noche "
+               "asiática. Los bancos hacen sus operaciones de rutina a horas fijas, y eso deja huella.")
+    elif t < 12 * 60:
+        ctx = "Es la mañana de Londres, la sesión con más volumen del día; muchos fondos ejecutan órdenes grandes a estas horas."
+    elif t < 14 * 60:
+        ctx = "Es la previa de Nueva York: abren los bancos americanos y se acercan los datos de EE. UU. (8:30 a.m. de Nueva York)."
+    elif t < 17 * 60:
+        ctx = ("Es el cruce Londres–Nueva York. A las 4 p.m. de Londres se fija el precio de referencia de las divisas "
+               "(WM/Reuters) y del oro de la tarde, y muchos fondos ajustan posiciones justo antes o después.")
+    else:
+        ctx = "Es la tarde de Nueva York, ya cerró Londres: el mercado se calma y a veces corrige parte del movimiento del día."
+    nota = NOTAS.get(m, "")
+    honesto = ("Ojo: esto viene de los datos, no de una regla segura. Nadie sabe con certeza por qué se repite; por eso se "
+               "vigila en vivo y se quita si baja de 54% después de 20 casos. Evítala si hay noticia fuerte a esa hora.")
+    return txt, ctx + (" " + nota if nota else ""), honesto

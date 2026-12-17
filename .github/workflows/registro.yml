@@ -62,9 +62,11 @@ jobs:
           while [ $SECONDS -lt $fin ]; do
             echo "::group::$(date -u +%H:%M) vuelta"
             python paper_trader.py reg/operaciones.enc || echo "vuelta con error, sigo"
+            python feed.py reg/estado.json "$RUNNER_TEMP/lector" || echo "estado.json con error, sigo"
             (
               cd reg
               git add operaciones.enc
+              [ -f estado.json ] && git add estado.json
               if ! git diff --cached --quiet; then
                 git commit -q -m "Registro $(date -u +%Y-%m-%dT%H:%MZ)"
                 for i in 1 2 3; do git push -q origin registro && break; sleep $((i*5)); done

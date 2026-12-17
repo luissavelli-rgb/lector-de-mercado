@@ -18,7 +18,7 @@ for _mod in (_datos, _analisis, _lectura, _horarios, _rebote15, _historial):
 from analisis import leer_mercado, explicar, fmt, limite_bajo, proyeccion, MIN_CASOS
 from datos import (MERCADOS, MONEDAS, velas_5m, velas_1m, noticias, mercado_abierto, horario_sesiones,
                    cierre_semanal, SESIONES_POR_MERCADO, SESIONES)
-from horarios import proximos, en_vivo, HORARIOS, del_dia, dia_habil, MENSUAL, NOTAS, LONDRES
+from horarios import proximos, en_vivo, HORARIOS, del_dia, dia_habil, MENSUAL, NOTAS, LONDRES, por_que_horario
 from historial import senales as senales_hist, marcador
 from rebote15 import estado as estado_rebote, VENC as VENC_REB, PRUEBA as PRUEBA_REB, en_ventana
 from lectura import wilson, probabilidades, nube, stats_patrones, razones, niveles_5m, zonas_entrada, texto_zona, ZONAS, radar_mercado, proximos_niveles, marcar_patrones, NOMBRES
@@ -953,32 +953,6 @@ def cuenta(t, nourge=False):
     """Cuenta regresiva que corre sola en el navegador (y parpadea en amarillo a 2 min o menos)."""
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     return f"<b class='cuenta cu-{_ms(t)}{' nourge' if nourge else ''}'>{_mmss((t - ahora).total_seconds())}</b>"
-
-
-def por_que_horario(m, slot, mins, dirc, n, win, meses):
-    """Por qué esta señal y por qué a esta hora, en palabras sencillas."""
-    hh, mm = map(int, slot.split(":"))
-    t = hh * 60 + mm
-    va = "subió" if dirc == "CALL" else "bajó"
-    txt = (f"Revisé {m} todos los días hábiles durante 10 meses (feb–dic 2026), siempre a esta misma hora. "
-           f"En **{win:.0f}% de {n} días** el precio {va} en los {mins} minutos siguientes, y eso se mantuvo en {meses} meses. "
-           "Con el pago normal de Exnova necesitas ~54%: por eso se marca como señal.")
-    if t < 9 * 60:
-        ctx = ("Es la primera hora de Londres: entra el volumen europeo y se reacomodan las posiciones que quedaron de la noche "
-               "asiática. Los bancos hacen sus operaciones de rutina a horas fijas, y eso deja huella.")
-    elif t < 12 * 60:
-        ctx = "Es la mañana de Londres, la sesión con más volumen del día; muchos fondos ejecutan órdenes grandes a estas horas."
-    elif t < 14 * 60:
-        ctx = "Es la previa de Nueva York: abren los bancos americanos y se acercan los datos de EE. UU. (8:30 a.m. de Nueva York)."
-    elif t < 17 * 60:
-        ctx = ("Es el cruce Londres–Nueva York. A las 4 p.m. de Londres se fija el precio de referencia de las divisas "
-               "(WM/Reuters) y del oro de la tarde, y muchos fondos ajustan posiciones justo antes o después.")
-    else:
-        ctx = "Es la tarde de Nueva York, ya cerró Londres: el mercado se calma y a veces corrige parte del movimiento del día."
-    nota = NOTAS.get(m, "")
-    honesto = ("Ojo: esto viene de los datos, no de una regla segura. Nadie sabe con certeza por qué se repite; por eso se "
-               "vigila en vivo y se quita si baja de 54% después de 20 casos. Evítala si hay noticia fuerte a esa hora.")
-    return txt, ctx + (" " + nota if nota else ""), honesto
 
 
 def op_horario(h_):
