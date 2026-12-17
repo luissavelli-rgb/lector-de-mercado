@@ -1,5 +1,5 @@
 // Guarda la página para abrirla rápido; los datos del registro siempre se piden frescos.
-const CACHE = "registro-v4";
+const CACHE = "registro-v5";
 const ARCHIVOS = ["./", "index.html", "manifest.webmanifest", "icono-192.png", "icono-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

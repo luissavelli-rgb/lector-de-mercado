@@ -45,6 +45,7 @@ input{font-size:1.1rem;padding:11px 12px;border-radius:10px;border:1px solid var
 button.prim{font-size:1.05rem;padding:11px 16px;border-radius:10px;border:0;background:var(--azul);color:#0f172a;font-weight:800;width:100%;margin-top:10px}
 .banner{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#1d4ed8,#2563eb);
  color:#fff;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.banner[hidden],.pasos[hidden]{display:none!important}
 .banner img{border-radius:9px;flex:0 0 auto}
 .banner .t{flex:1;font-size:.9rem;line-height:1.3}.banner .t b{font-size:1rem}
 .banner .bt{flex:0 0 auto;background:#facc15;color:#0f172a;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:.95rem}
@@ -77,7 +78,7 @@ a{color:var(--azul)}
   <button type="button" data-t="reg">📒 Registro</button>
 </nav>
 <section id="vivo">
-  <div class="barra-vivo"><span>Gráfico, mercados abiertos y 🌊 tendencia 15 min. Si dice que está dormida, toca el botón para despertarla (tarda ~30 s).</span>
+  <div class="barra-vivo"><span>Avisos, gráfico y señales en vivo. Si dice que está dormida, toca el botón para despertarla (tarda ~30 s).</span>
     <a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Abrir grande ↗</a></div>
   <iframe id="marco" title="Lector de Mercado en vivo" loading="lazy" allow="clipboard-write; fullscreen"></iframe>
 </section>
@@ -307,26 +308,68 @@ document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => pestana
 pestana(localStorage.getItem("pestana") || "vivo");
 
 // ---------- banner para instalar ----------
+// Se muestra solo si hace falta: nunca dentro de la app instalada, y en Android con un solo toque.
 let aviso = null;
-const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const PASOS_IOS = "En iPhone se instala desde Safari: toca el botón <b>Compartir</b> (el cuadrito con la flecha ⬆️, abajo o arriba), " +
-  "baja y toca <b>Agregar a pantalla de inicio</b>, y luego <b>Agregar</b>. Si lo abriste desde WhatsApp, primero toca ⋯ y <b>Abrir en Safari</b>.";
-const PASOS_OTRO = "Toca el menú <b>⋮</b> del navegador (arriba a la derecha) y elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>. " +
-  "Si lo abriste desde WhatsApp, primero toca ⋮ y <b>Abrir en Chrome</b>.";
-if (!instalada && !sessionStorage.getItem("sinBanner")) $("banner").hidden = false;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); aviso = e; });
-window.addEventListener("appinstalled", () => { $("banner").hidden = true; $("pasos").classList.remove("on"); });
+const modo = q => matchMedia("(display-mode: " + q + ")").matches;
+const enApp = modo("standalone") || modo("fullscreen") || modo("minimal-ui") || navigator.standalone === true;
+if (enApp) localStorage.setItem("instalada", "1");
+const ua = navigator.userAgent;
+const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const android = /android/i.test(ua);
+const dentro = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|TikTok|Snapchat|; wv\)/i.test(ua);   // navegador de otra app
+const URL_APP = "https://luissavelli-rgb.github.io/lector-de-mercado/";
+const INTENT = "intent://luissavelli-rgb.github.io/lector-de-mercado/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(URL_APP) + ";end";
+const PASOS = {
+  ios: "En Safari: toca <b>Compartir</b> (el cuadrito con la flecha ⬆️), baja y toca <b>Agregar a pantalla de inicio</b>, luego <b>Agregar</b>.",
+  safari: "Estás dentro de otra app (WhatsApp, Instagram…), y desde ahí el iPhone no deja instalar. Toca <b>⋯</b> o la brújula y elige <b>Abrir en Safari</b>; después Compartir ⬆️ → <b>Agregar a pantalla de inicio</b>.",
+  menu: "Toca el menú <b>⋮</b> del navegador y elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>."
+};
+let tipo = null;
+function mostrar(t) {
+  tipo = t;
+  const txt = {
+    uno: ["Instala la app", "Un toque y queda en tu pantalla de inicio.", "📲 Instalar"],
+    chrome: ["Instala la app", "Ábrela en Chrome y ahí se instala con un toque.", "Abrir en Chrome"],
+    ios: ["Instala la app", "En iPhone: Compartir ⬆️ → Agregar a inicio.", "Ver cómo"],
+    safari: ["Instala la app", "Ábrela en Safari para poder instalarla.", "Ver cómo"],
+    menu: ["Instala la app", "Desde el menú ⋮ del navegador.", "Ver cómo"]
+  }[t];
+  $("banner").querySelector(".t").innerHTML = "<b>" + txt[0] + "</b><br>" + txt[1];
+  $("instalar").textContent = txt[2];
+  $("banner").hidden = false;
+}
+function ocultar() { $("banner").hidden = true; $("pasos").classList.remove("on"); }
+const quitado = (+localStorage.getItem("sinBannerHasta") || 0) > Date.now();
+const puedeMostrar = !enApp && !localStorage.getItem("instalada") && !quitado;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); aviso = e; if (puedeMostrar) mostrar("uno"); });
+window.addEventListener("appinstalled", () => { localStorage.setItem("instalada", "1"); ocultar(); });
+async function yaInstalada() {
+  try { if (navigator.getInstalledRelatedApps) return (await navigator.getInstalledRelatedApps()).length > 0; } catch (x) {}
+  return false;
+}
+(async () => {
+  if (!puedeMostrar) return;
+  if (await yaInstalada()) { localStorage.setItem("instalada", "1"); return; }
+  if (ios) { mostrar(dentro || !/safari/i.test(ua) || /CriOS|FxiOS|EdgiOS/i.test(ua) ? "safari" : "ios"); return; }
+  if (android && dentro) { mostrar("chrome"); return; }
+  setTimeout(() => {           // Chrome/Edge/Samsung avisan si se puede instalar con un toque
+    if (aviso || !$("banner").hidden) return;
+    if (android && !/chrome/i.test(ua)) mostrar("chrome");
+    else if (android) mostrar("menu");
+  }, 3500);
+})();
 $("instalar").onclick = async () => {
-  if (aviso) {
+  if (tipo === "uno" && aviso) {
     aviso.prompt();
     const r = await aviso.userChoice; aviso = null;
-    if (r.outcome === "accepted") { $("banner").hidden = true; return; }
+    if (r.outcome === "accepted") { localStorage.setItem("instalada", "1"); ocultar(); }
+    return;
   }
-  $("pasos").innerHTML = ios ? PASOS_IOS : PASOS_OTRO;
+  if (tipo === "chrome") { location.href = INTENT; return; }
+  $("pasos").innerHTML = PASOS[tipo === "safari" ? "safari" : ios ? "ios" : "menu"];
   $("pasos").classList.toggle("on");
 };
-$("cerrarBanner").onclick = () => { $("banner").hidden = true; $("pasos").classList.remove("on"); sessionStorage.setItem("sinBanner", "1"); };
+$("cerrarBanner").onclick = () => { ocultar(); localStorage.setItem("sinBannerHasta", String(Date.now() + 7 * 864e5)); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
