@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="google" content="notranslate">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex">
+<title>Registro del Lector de Mercado</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Registro">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--fondo:#0f172a;--tarjeta:#1e293b;--borde:#334155;--txt:#e2e8f0;--suave:#94a3b8;--verde:#22c55e;--rojo:#ef4444;--amarillo:#facc15;--azul:#60a5fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:1.25rem;margin:6px 0 2px}
+h2{font-size:1.02rem;margin:22px 0 8px}
+.suave{color:var(--suave);font-size:.85rem}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:14px;margin:10px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none}
+.chip{flex:0 0 auto;border:1px solid var(--borde);background:transparent;color:var(--txt);border-radius:999px;padding:7px 12px;font-size:.9rem}
+.chip.on{background:var(--azul);border-color:var(--azul);color:#0f172a;font-weight:700}
+.grande{font-size:2.6rem;font-weight:900;line-height:1}
+.fila{display:flex;gap:10px;flex-wrap:wrap}
+.fila>div{flex:1 1 140px}
+.dato{background:rgba(127,127,127,.08);border-radius:12px;padding:10px 12px}
+.dato b{display:block;font-size:1.35rem}
+.veredicto{border-radius:12px;padding:10px 12px;margin-top:10px;font-weight:600}
+.v-ok{background:rgba(34,197,94,.16);border:2px solid var(--verde)}
+.v-medio{background:rgba(250,204,21,.12);border:2px solid var(--amarillo)}
+.v-mal{background:rgba(239,68,68,.14);border:2px solid var(--rojo)}
+.barra{height:10px;background:rgba(127,127,127,.2);border-radius:99px;overflow:hidden;margin:6px 0 2px}
+.barra div{height:100%;background:var(--azul)}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+td,th{padding:7px 4px;border-bottom:1px solid var(--borde);text-align:left;vertical-align:top}
+th{color:var(--suave);font-weight:600}
+.call{color:var(--verde);font-weight:700}.put{color:var(--rojo);font-weight:700}
+input{font-size:1.1rem;padding:11px 12px;border-radius:10px;border:1px solid var(--borde);background:#0b1222;color:var(--txt);width:100%}
+button.prim{font-size:1.05rem;padding:11px 16px;border-radius:10px;border:0;background:var(--azul);color:#0f172a;font-weight:800;width:100%;margin-top:10px}
+#instalar{display:none}
+.error{color:var(--rojo);margin-top:8px}
+svg{width:100%;height:160px;display:block}
+.pend{border-left:6px solid var(--amarillo)}
+a{color:var(--azul)}
+</style>
+</head>
+<body>
+<main>
+  <div style="display:flex;align-items:center;gap:10px">
+    <img src="icono-192.png" alt="" width="40" height="40" style="border-radius:10px">
+    <div><h1>Registro del Lector</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
+  </div>
+
+  <section id="bloqueo" class="tarjeta" style="margin-top:16px">
+    <b>Solo para miembros</b>
+    <p class="suave" style="margin:6px 0 10px">Escribe el código de miembros que te dieron. El registro está cifrado: sin el código no se puede leer.</p>
+    <form id="formCodigo">
+      <input id="codigo" type="password" autocomplete="current-password" placeholder="Código de miembros" required>
+      <label class="suave" style="display:block;margin-top:8px"><input id="recordar" type="checkbox" checked style="width:auto"> Recordar en este teléfono</label>
+      <button class="prim" type="submit">Entrar</button>
+      <div id="errorCodigo" class="error"></div>
+    </form>
+  </section>
+
+  <section id="contenido" hidden>
+    <div class="chips" id="filtros"></div>
+    <div class="suave" id="actualizado" style="margin-top:4px"></div>
+
+    <div class="tarjeta" id="principal"></div>
+
+    <div class="tarjeta">
+      <b>Meta: 100 operaciones</b>
+      <div class="barra"><div id="progreso"></div></div>
+      <div class="suave" id="metaTexto"></div>
+    </div>
+
+    <h2>Saldo de práctica (1 USD por operación)</h2>
+    <div class="tarjeta"><svg id="curva" viewBox="0 0 600 160" preserveAspectRatio="none"></svg><div class="suave" id="curvaTexto"></div></div>
+
+    <div class="fila">
+      <div class="dato"><span class="suave">Últimas 24 h</span><b id="d24">—</b></div>
+      <div class="dato"><span class="suave">Últimos 7 días</span><b id="d7">—</b></div>
+      <div class="dato"><span class="suave">Desde el inicio</span><b id="dTodo">—</b></div>
+    </div>
+
+    <h2>Por tipo de señal (últimas 100 de cada una)</h2>
+    <div class="tarjeta" style="padding:6px 10px"><table id="porTipo"></table></div>
+
+    <h2 id="tituloPend">⏳ En curso</h2>
+    <div id="pendientes"></div>
+
+    <h2>Últimas operaciones</h2>
+    <div class="tarjeta" style="padding:6px 10px"><table id="lista"></table></div>
+
+    <div class="tarjeta suave">
+      <label>Pago de Exnova (%) <input id="pago" type="number" min="50" max="100" step="1" value="85" style="width:90px;display:inline-block;margin-left:6px;padding:6px 8px;font-size:1rem"></label>
+      <p>Para no perder necesitas acertar más que el <b id="eqTexto"></b>.
+      <b>Empate = pérdida.</b> Precios de Dukascopy (los de Exnova pueden variar un poco).
+      Ninguna operación se hizo con dinero: es papel. El robot no se conecta a Exnova.</p>
+      <p>Regla acordada: el registro es solo para miembros hasta 100 operaciones. Si al llegar a 100 supera el equilibrio,
+      se hace público y se queda público para siempre, también en las semanas malas.</p>
+      <p>Educativo: no es una recomendación de inversión. Resultados pasados no garantizan resultados futuros.</p>
+      <button class="prim" id="instalar" type="button">📲 Instalar en este teléfono</button>
+      <p id="ayudaIos" hidden>📲 En iPhone: toca <b>Compartir</b> y luego <b>Agregar a pantalla de inicio</b>.</p>
+      <p><a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Abrir el Lector de Mercado</a> ·
+         <a href="#" id="salir">Salir (olvidar el código)</a></p>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const URL_DATOS = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/registro/operaciones.enc";
+const FILTROS = [
+  {id: "rec", nombre: "Recomendadas (⏰+⚡)", grupos: ["⏰ Horarios", "⚡ Vela gigante"]},
+  {id: "hor", nombre: "⏰ Horarios", grupos: ["⏰ Horarios"]},
+  {id: "gig", nombre: "⚡ Vela gigante", grupos: ["⚡ Vela gigante"]},
+];
+const $ = id => document.getElementById(id);
+let ops = [], meta = {}, filtro = localStorage.getItem("filtro") || "rec";
+
+// ---------- descifrado (AES-GCM, clave PBKDF2-SHA256 del código) ----------
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function descifrar(texto, codigo) {
+  // 1.ª línea: cabecera (sal, iteraciones, actualizado). Luego una operación cifrada por línea: iv.datos
+  const lineas = texto.split("\n").filter(x => x.trim());
+  const cab = JSON.parse(lineas[0]);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(codigo), "PBKDF2", false, ["deriveKey"]);
+  const llave = await crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt: b64(cab.sal), iterations: cab.iter},
+    base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  const filas = await Promise.all(lineas.slice(1).map(async l => {
+    const [iv, datos] = l.split(".");
+    const claro = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(iv)}, llave, b64(datos));
+    return JSON.parse(new TextDecoder().decode(claro));
+  }));
+  return {cab, filas};
+}
+async function bajar() {
+  const r = await fetch(URL_DATOS + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"});
+  if (!r.ok) throw new Error("sin_registro");
+  return r.text();
+}
+async function entrar(codigo, recordar) {
+  $("errorCodigo").textContent = "";
+  let env;
+  try { env = await bajar(); }
+  catch (e) { $("errorCodigo").textContent = "Todavía no hay registro o no hay conexión. Prueba en unos minutos."; return false; }
+  try {
+    const d = await descifrar(env, codigo);
+    ops = d.filas; meta = {actualizado: d.cab.actualizado, inicio: d.cab.inicio};
+  } catch (e) { $("errorCodigo").textContent = "Código incorrecto."; localStorage.removeItem("codigo"); return false; }
+  if (recordar) localStorage.setItem("codigo", codigo);
+  sessionStorage.setItem("codigo", codigo);
+  $("bloqueo").hidden = true; $("contenido").hidden = false;
+  pintar();
+  return true;
+}
+
+// ---------- números ----------
+const pago = () => Math.min(100, Math.max(50, Number($("pago").value) || 85));
+const equilibrio = () => 100 / (1 + pago() / 100);
+function wilsonBajo(g, n, z = 1.2816) {       // límite bajo (90%) del % de acierto
+  if (!n) return 0;
+  const p = g / n;
+  return 100 * (p + z * z / (2 * n) - z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n);
+}
+function resumen(lista) {
+  const n = lista.length, g = lista.filter(o => o.resultado === "gano").length;
+  return {n, g, pct: n ? 100 * g / n : NaN, usd: g * pago() / 100 - (n - g)};
+}
+const cerradas = l => l.filter(o => o.resultado === "gano" || o.resultado === "perdio");
+const fmtPct = r => r.n ? `${r.pct.toFixed(0)}% <span class="suave">(${r.g}/${r.n})</span>` : "—";
+const fmtUsd = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + " USD";
+const bog = iso => new Date(iso).toLocaleString("es-CO", {timeZone: "America/Bogota", weekday: "short", day: "2-digit",
+  hour: "numeric", minute: "2-digit"});
+function precio(v, m) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  return Number(v).toFixed(m.includes("JPY") ? 3 : m.includes("Oro") ? 2 : 5);
+}
+
+// ---------- pantalla ----------
+function pintarFiltros() {
+  $("filtros").innerHTML = FILTROS.map(f => `<button class="chip ${f.id === filtro ? "on" : ""}" data-f="${f.id}">${f.nombre}</button>`).join("");
+  $("filtros").querySelectorAll("button").forEach(b => b.onclick = () => { filtro = b.dataset.f; localStorage.setItem("filtro", filtro); pintar(); });
+}
+function pintar() {
+  pintarFiltros();
+  const f = FILTROS.find(x => x.id === filtro) || FILTROS[0];
+  const mias = ops.filter(o => f.grupos.includes(o.grupo)).sort((a, b) => a.entrada < b.entrada ? -1 : 1);
+  const hechas = cerradas(mias);
+  const ult = hechas.slice(-100), r = resumen(ult), eq = equilibrio(), lb = wilsonBajo(r.g, r.n);
+  $("eqTexto").textContent = eq.toFixed(1) + "%";
+  $("actualizado").textContent = "Actualizado: " + (meta.actualizado ? bog(meta.actualizado) : "—") +
+    " (hora de Bogotá) · registro desde " + (meta.inicio ? new Date(meta.inicio).toLocaleDateString("es-CO", {timeZone: "America/Bogota", day: "numeric", month: "short"}) : "—");
+
+  let v;
+  if (!r.n) v = `<div class="veredicto v-medio">Todavía no hay operaciones cerradas de este tipo.</div>`;
+  else if (r.n >= 30 && lb > eq) v = `<div class="veredicto v-ok">✅ Supera el equilibrio (${eq.toFixed(1)}%) incluso en el peor caso probable (${lb.toFixed(0)}%).</div>`;
+  else if (r.pct > eq) v = `<div class="veredicto v-medio">🟡 Va por encima del equilibrio (${eq.toFixed(1)}%), pero con ${r.n} operaciones todavía puede ser suerte (peor caso probable ${lb.toFixed(0)}%).</div>`;
+  else v = `<div class="veredicto v-mal">❌ Por debajo del equilibrio (${eq.toFixed(1)}%): con estas señales se pierde dinero. Solo demo.</div>`;
+  $("principal").innerHTML = `<div class="suave">Acierto en las últimas ${Math.min(100, r.n) || 100} operaciones cerradas</div>
+    <div class="grande" style="color:${!r.n ? "inherit" : r.pct > eq ? "var(--verde)" : "var(--rojo)"}">${r.n ? r.pct.toFixed(1) + "%" : "—"}</div>
+    <div class="suave">${r.g} ganadas · ${r.n - r.g} perdidas · resultado ${r.n ? fmtUsd(r.usd) : "—"} con 1 USD cada una (pago ${pago()}%)</div>${v}`;
+
+  const n = hechas.length;
+  $("progreso").style.width = Math.min(100, n) + "%";
+  $("metaTexto").innerHTML = n >= 100 ? `Meta cumplida: ${n} operaciones cerradas.` +
+      (resumen(hechas.slice(-100)).pct > eq ? " Supera el equilibrio: según la regla, ya se puede hacer público." : " No supera el equilibrio: se queda solo para miembros.")
+    : `${n} de 100 operaciones cerradas. Faltan ${100 - n}.`;
+
+  const ahora = Date.now(), desde = h => hechas.filter(o => ahora - new Date(o.entrada) <= h * 3600e3);
+  $("d24").innerHTML = fmtPct(resumen(desde(24)));
+  $("d7").innerHTML = fmtPct(resumen(desde(168)));
+  $("dTodo").innerHTML = fmtPct(resumen(hechas));
+
+  curva(ult);
+
+  $("porTipo").innerHTML = "<tr><th>Tipo</th><th>Acierto</th><th>Resultado</th></tr>" + [...new Set(ops.map(o => o.grupo))].sort().map(gr => {
+    const x = resumen(cerradas(ops.filter(o => o.grupo === gr)).slice(-100));
+    return `<tr><td>${gr}</td><td style="color:${!x.n ? "" : x.pct > eq ? "var(--verde)" : "var(--rojo)"}">${fmtPct(x)}</td><td>${x.n ? fmtUsd(x.usd) : "—"}</td></tr>`;
+  }).join("");
+
+  const pend = mias.filter(o => o.resultado === "pendiente").reverse();
+  $("tituloPend").hidden = !pend.length;
+  $("pendientes").innerHTML = pend.map(o => `<div class="tarjeta pend">${o.patron}<br>
+     <span class="${o.dir === "CALL" ? "call" : "put"}">${o.dir} ${o.min} min</span> · entrada ${bog(o.entrada)} a ${precio(o.precio_entrada, o.mercado)} · vence ${bog(o.vence)}</div>`).join("");
+
+  const lista = [...hechas.slice(-100)].reverse();
+  $("lista").innerHTML = "<tr><th>Entrada (Bogotá)</th><th>Señal</th><th>Precio</th><th></th></tr>" + (lista.length ? lista.map(o =>
+    `<tr><td>${bog(o.entrada)}</td><td>${o.mercado}<br><span class="${o.dir === "CALL" ? "call" : "put"}">${o.dir} ${o.min} min</span>
+     <span class="suave">${o.grupo.split(" ")[0]}</span></td><td>${precio(o.precio_entrada, o.mercado)}<br>→ ${precio(o.precio_salida, o.mercado)}</td>
+     <td style="font-size:1.2rem">${o.resultado === "gano" ? "✅" : "❌"}</td></tr>`).join("") : `<tr><td colspan="4" class="suave">Sin operaciones cerradas todavía.</td></tr>`);
+}
+function curva(lista) {
+  const p = pago() / 100; let s = 0; const ys = [0];
+  lista.forEach(o => { s += o.resultado === "gano" ? p : -1; ys.push(s); });
+  const svg = $("curva");
+  if (ys.length < 2) { svg.innerHTML = ""; $("curvaTexto").textContent = "La línea aparece con las primeras operaciones cerradas."; return; }
+  const min = Math.min(0, ...ys), max = Math.max(0, ...ys), rango = (max - min) || 1;
+  const X = i => 6 + 588 * i / (ys.length - 1), Y = v => 150 - 140 * (v - min) / rango;
+  const puntos = ys.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const color = s >= 0 ? "#22c55e" : "#ef4444";
+  svg.innerHTML = `<line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="#64748b" stroke-dasharray="4 4"/>
+    <polyline points="${puntos}" fill="none" stroke="${color}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+  $("curvaTexto").innerHTML = `Si hubieras puesto 1 USD en cada una de estas ${lista.length}: <b style="color:${color}">${fmtUsd(s)}</b>. La línea punteada es 0.`;
+}
+
+// ---------- arranque ----------
+$("formCodigo").onsubmit = e => { e.preventDefault(); entrar($("codigo").value.trim(), $("recordar").checked); };
+$("pago").value = localStorage.getItem("pago") || 85;
+$("pago").oninput = () => { localStorage.setItem("pago", $("pago").value); if (ops.length) pintar(); };
+$("salir").onclick = e => { e.preventDefault(); localStorage.removeItem("codigo"); sessionStorage.removeItem("codigo"); location.reload(); };
+const guardado = localStorage.getItem("codigo") || sessionStorage.getItem("codigo");
+if (guardado) entrar(guardado, true);
+setInterval(() => { const c = sessionStorage.getItem("codigo"); if (c && !document.hidden) entrar(c, !!localStorage.getItem("codigo")); }, 120000);
+
+let aviso = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); aviso = e; $("instalar").style.display = "block"; });
+$("instalar").onclick = async () => { if (aviso) { aviso.prompt(); await aviso.userChoice; aviso = null; $("instalar").style.display = "none"; } };
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone) $("ayudaIos").hidden = false;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+name: Registro de papel
+
+# Cada 5 minutos (de domingo a viernes, cuando el mercado real está abierto) anota todas las señales
+# del Lector en la rama "registro", cifradas con el código de miembros. No opera en ningún bróker.
+on:
+  schedule:
+    - cron: "*/5 * * * 0-5"
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-q750dm]   # solo para probar antes de unir a main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: registro
+  cancel-in-progress: false
+
+jobs:
+  anotar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-registro.txt
+      - run: pip install -r requirements-registro.txt
+      - name: Traer la rama del registro
+        run: |
+          git config user.name "registro-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin registro; then
+            git worktree add reg FETCH_HEAD
+            git -C reg checkout -B registro
+          else
+            git worktree add --orphan -b registro reg
+          fi
+      - name: Anotar señales y resultados
+        env:
+          CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
+        run: python paper_trader.py reg/operaciones.enc
+      - name: Guardar
+        working-directory: reg
+        run: |
+          git add operaciones.enc
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -q -m "Registro $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git push origin registro && exit 0; sleep $((i*5)); done
+          exit 1
