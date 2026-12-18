@@ -18,18 +18,30 @@ import requests
 APP_ID = "6ce3c065-308f-441a-93df-3530433f5234"
 URL_APP = "https://luissavelli-rgb.github.io/lector-de-mercado/"
 API = "https://api.onesignal.com/notifications?c=push"
-AVISOS_HOR = [(15, "⏰ En 15 min"), (1, "🟢 Entra en 1 min")]
+# (minutos antes, título, interruptor en la app). Cada persona apaga en la app los que no quiera:
+# la app pone la etiqueta "no_<interruptor>" y aquí se excluye a quien la tenga.
+AVISOS_HOR = [(15, "⏰ En 15 min", "h15"), (5, "⏰ En 5 min", "h5"), (1, "🟢 Entra en 1 min", "senal")]
 
 
 def flecha(d):
     return "⬆️ CALL" if d == "CALL" else "⬇️ PUT"
 
 
+PROBADAS = {"hor", "gig", "reb", "r30"}   # las que superaron 54% en datos nuevos
 RESULTADOS = []   # se guardan en avisos_estado.json (público, sin claves) para ver si los avisos llegan
 
 
-def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None):
-    body = {"app_id": APP_ID, "target_channel": "push", "included_segments": ["Total Subscriptions"],
+def quienes(tipo, solo_miembros=False):
+    """Filtro de OneSignal: todos los inscritos menos los que apagaron este tipo de aviso."""
+    f = [{"field": "tag", "key": "no_" + tipo, "relation": "not_exists"}]
+    if solo_miembros:   # ganadas/perdidas son del registro de miembros: solo a quien entró con el código
+        f.append({"field": "tag", "key": "miembro", "relation": "=", "value": "1"})
+    return f
+
+
+def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None, tipo="senal", solo_miembros=False):
+    body = {"app_id": APP_ID, "target_channel": "push", "filters": quienes(tipo, solo_miembros),
+            "data": {"tipo": tipo},
             "headings": {"en": titulo, "es": titulo}, "contents": {"en": cuerpo, "es": cuerpo},
             "web_url": URL_APP + "#" + ruta, "ttl": ttl,
             "chrome_web_icon": URL_APP + "icono-192.png", "chrome_web_badge": URL_APP + "insignia-96.png",
@@ -62,6 +74,7 @@ def main():
     enviadas = json.loads(ruta_env.read_text()) if ruta_env.exists() else {}
     ahora = datetime.now(timezone.utc)
     try:
+        avisar_resultados(clave, enviadas, ahora)
         revisar(clave, estado, enviadas, ahora)
     finally:
         guardar_estado(ruta_env.with_name("avisos_estado.json"), ahora)
@@ -83,7 +96,7 @@ def revisar(clave, estado, enviadas, ahora):
     # una notificación de prueba al estrenar esta versión: confirma que los avisos llegan
     if "prueba-v2" not in enviadas and enviar(clave, "✅ Avisos del Lector activos",
                                               "Así te llegará cada señal: con sonido y aunque la app esté cerrada.",
-                                              "inicio", ttl=3600, tema="prueba"):
+                                              "inicio", ttl=3600, tema="prueba", tipo="prueba"):
         enviadas["prueba-v2"] = ahora.isoformat()
     if not estado.get("mercado_abierto"):
         print("Mercado cerrado: sin avisos.")
@@ -99,18 +112,19 @@ def revisar(clave, estado, enviadas, ahora):
         if not (ahora < entrada <= ahora + timedelta(minutes=60)):
             continue
         txt = f"{p['mercado']} {flecha(p['dir'])} {p['min']} min · {round(p['pct'])}% · entra {entrada.astimezone(timezone(timedelta(hours=-5))):%I:%M %p}".replace(" 0", " ")
-        for mins, tit in AVISOS_HOR:
+        for mins, tit, tipo in AVISOS_HOR:
             k = f"{p['id']}|{mins}"
             cuando = entrada - timedelta(minutes=mins)
             if k in enviadas or cuando < ahora - timedelta(minutes=1):
                 continue
             if enviar(clave, f"{tit}: {p['mercado']}", txt, "senal/" + quote(p["id"], safe=""),
-                      cuando if cuando > ahora + timedelta(seconds=30) else None, ttl=mins * 60 + 60, tema=k):
+                      cuando if cuando > ahora + timedelta(seconds=30) else None, ttl=mins * 60 + 60, tema=k, tipo=tipo):
                 enviadas[k] = ahora.isoformat()
     for a in estado["alertas"]:
         k = a["id"]
-        if k in enviadas:
+        if k in enviadas or a.get("estrategia") not in PROBADAS:   # 🎯 piso/techo no se avisa: no tiene ventaja probada
             continue
+        tipo = "h5" if a["tipo"] == "cerca" else "senal"
         if a["tipo"] == "cerca":
             tit = f"⏳ Atenta: {a['mercado']} se acerca"
             txt = f"Posible {flecha(a['dir'])} {a['min']} min ({round(a['pct'])}%). Solo si {a.get('regla', 'se confirma')}."
@@ -119,7 +133,29 @@ def revisar(clave, estado, enviadas, ahora):
             txt = f"{a.get('texto', '')} Acertó {round(a['pct'])}% en casos parecidos. Vale solo unos minutos."
             if a.get("estrategia") in ("reb", "r30"):
                 txt += " 🧪 En prueba."
-        if enviar(clave, tit, txt.strip(), "senal/" + quote(a["id"], safe=""), ttl=600):
+        if enviar(clave, tit, txt.strip(), "senal/" + quote(a["id"], safe=""), ttl=600, tipo=tipo):
+            enviadas[k] = ahora.isoformat()
+
+
+def avisar_resultados(clave, enviadas, ahora):
+    """🏆 ganada / perdida, del registro en papel. El archivo lo deja paper_trader.py en el runner (privado)."""
+    ruta = Path(os.environ.get("RESULTADOS_NUEVOS", "/nonexistent"))
+    if not ruta.exists():
+        return
+    try:
+        lista = json.loads(ruta.read_text() or "[]")
+    except ValueError:
+        lista = []
+    ruta.unlink()
+    for r in lista:
+        k = "res|" + r["id"]
+        if k in enviadas:
+            continue
+        gano = r["resultado"] == "gano"
+        tit = (f"🏆 ¡Ganada! {r['mercado']} {flecha(r['dir'])} {r['min']} min" if gano
+               else f"❌ Perdida: {r['mercado']} {flecha(r['dir'])} {r['min']} min")
+        txt = f"{r['grupo']} · registro en papel del bot." + ("" if gano else " Las pérdidas son parte del juego: mira el % total en Eficiencia.")
+        if enviar(clave, tit, txt, "eficiencia", ttl=1800, tema=k, tipo="ganada" if gano else "perdida", solo_miembros=True):
             enviadas[k] = ahora.isoformat()
 
 

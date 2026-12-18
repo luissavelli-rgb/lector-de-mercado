@@ -172,6 +172,20 @@ def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: d
     return registro, len(nuevas), cerradas
 
 
+def anotar_resueltas(registro: pd.DataFrame, antes: dict, ahora) -> None:
+    """Las operaciones que se cerraron en esta vuelta (y vencieron hace <30 min) se dejan en un archivo PRIVADO
+    del runner (RESULTADOS_NUEVOS, nunca se publica) para que notify.py avise ganada/perdida solo a los miembros."""
+    ruta = os.environ.get("RESULTADOS_NUEVOS")
+    if not ruta or not len(registro):
+        return
+    vence = pd.to_datetime(registro["vence"], utc=True)
+    hechas = registro[registro.resultado.isin(["gano", "perdio"]) & (vence > ahora - pd.Timedelta(minutes=30))]
+    nuevas = [{"id": r.id, "mercado": r.mercado, "grupo": r.grupo, "dir": r.dir, "min": int(r.min), "resultado": r.resultado}
+              for r in hechas.itertuples() if antes.get(r.id) not in ("gano", "perdio")]
+    previo = json.loads(Path(ruta).read_text()) if Path(ruta).exists() else []
+    Path(ruta).write_text(json.dumps(previo + nuevas, ensure_ascii=False))
+
+
 def main():
     clave = os.environ.get("CLAVE_REGISTRO", "")
     if len(clave) < 6:
@@ -188,7 +202,9 @@ def main():
     if all(v is None or v.empty for v in velas.values()):
         print("Sin datos de ningún mercado; no se cambia el registro.")
         return
+    antes = dict(zip(registro["id"], registro["resultado"]))
     registro, nuevas, cerradas = actualizar(registro, ahora, velas)
+    anotar_resueltas(registro, antes, ahora)
     if not guardar(registro, ruta, clave, ahora):
         print("Sin cambios (latido reciente): no se reescribe.")
     hechas = registro[registro.resultado.isin(["gano", "perdio"])]

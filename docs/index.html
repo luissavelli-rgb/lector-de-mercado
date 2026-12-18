@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=13">
+<link rel="stylesheet" href="app.css?v=14">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -92,7 +92,10 @@ a{color:var(--azul)}
   <div class="tarjeta avisos-caja">
     <b>🔔 Tus avisos</b>
     <div id="estadoAvisos" class="estado-avisos"></div>
-    <button class="btn-oro" id="btnProbar" type="button">Probar alarma</button>
+    <div id="tiposAvisos" class="tipos-avisos"></div>
+    <div class="fila-btn"><button class="btn-oro" id="btnProbar" type="button">Probar alarma</button>
+      <button class="btn-linea" id="btnProbarGano" type="button">🏆 Probar ganada</button></div>
+    <div class="sub" style="margin:8px 0 0">Ganadas y perdidas llegan solo a quien entró a 📊 Eficiencia con el código de miembros.</div>
     <div class="sub" style="margin:8px 0 0">Para que suenen fuerte: sube el volumen, quita el modo silencio y, en Android, deja las notificaciones de esta app en "Sonido y ventana emergente".</div>
   </div>
   <div class="pie-app">Educativo: no es una recomendación de inversión. Los precios pueden ir 1–2 min atrás de Exnova.<br>
@@ -258,6 +261,7 @@ async function entrar(codigo, recordar) {
     ops = d.filas; meta = {actualizado: d.cab.actualizado, inicio: d.cab.inicio};
   } catch (e) { $("errorCodigo").textContent = "Código incorrecto."; localStorage.removeItem("codigo"); return false; }
   if (recordar) localStorage.setItem("codigo", codigo);
+  try { window.marcarMiembro && window.marcarMiembro(); } catch (x) {}
   sessionStorage.setItem("codigo", codigo);
   $("bloqueo").hidden = true; $("contenido").hidden = false;
   pintar();
@@ -437,6 +441,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
