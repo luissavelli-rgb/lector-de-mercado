@@ -176,3 +176,12 @@ body{color:var(--blanco);font-family:system-ui,-apple-system,"Segoe UI",Roboto,s
 .interruptor input:checked + i{background:var(--verde)}
 .interruptor input:checked + i::after{transform:translateX(20px)}
 .fila-btn{display:flex;gap:10px;flex-wrap:wrap}
+
+.guia .g-fila{display:flex;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}
+.guia .g-fila:first-of-type{border-top:0}
+.guia .g-ico{font-size:1.15rem;line-height:1.3}
+.guia .g-si{font-weight:700}
+.guia .g-haz{color:var(--gris);margin-top:2px}
+.guia .g-ok .g-si{color:var(--verde)}
+.guia .g-no .g-si{color:#ff8a8f}
+.guia .g-esp .g-si{color:var(--amarillo)}
