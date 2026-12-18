@@ -20,6 +20,7 @@ from datos import MERCADOS, velas_5m, mercado_abierto, horario_sesiones, SESIONE
 from horarios import proximos, HORARIOS, por_que_horario, NOTAS
 from lectura import zonas_entrada, radar_mercado
 import rebote15
+import rebote30
 
 PAGO = 85
 EQUILIBRIO = 100 / (1 + PAGO / 100)          # 54.05%
@@ -39,6 +40,10 @@ ESTRATEGIAS = [
      "que_es": "De 7 a 11 a.m. (Bogotá), después de un salto de más de 2 veces lo normal en 15 min, el precio suele regresar un poco.",
      "como": "Entras en contra del salto, vencimiento 15 min. Ventaja muy pequeña: solo si Exnova paga 87% o más.",
      "estudio": {"acierto": rebote15.PRUEBA["prueba"], "casos": rebote15.PRUEBA["n_prueba"], "periodo": "10 meses, 7 mercados"}},
+    {"id": "r30", "icono": "🧲", "nombre": "Rebote 30 min", "estado": "en prueba",
+     "que_es": "De 7 a 11 a.m. (Bogotá), cuando una vela de 15 min se mueve más de 1,5 veces lo normal, el precio suele regresar.",
+     "como": "Entras en contra de la vela al cerrar (a las :00, :15, :30 o :45), vencimiento 30 min. Nueva: en prueba en vivo.",
+     "estudio": {"acierto": rebote30.PRUEBA["prueba"], "casos": rebote30.PRUEBA["n_prueba"], "periodo": "9 meses, 7 mercados (comprobación)"}},
     {"id": "zon", "icono": "🎯", "nombre": "Piso y techo", "estado": "en prueba",
      "que_es": "Toques y rupturas del piso o techo de las últimas 5 horas. Solo se avisa cuando en ese mercado funcionó "
                "en los últimos 20 días con margen (peor caso probable por encima de 54%).",
@@ -129,6 +134,25 @@ def alertas(m5s: dict, ahora: pd.Timestamp) -> list:
             if e["tipo"] == "cerca":
                 a["nivel"] = float(e["disparo"])
                 a["regla"] = f"la vela de 5 min cierre {'por encima' if subio else 'por debajo'} de {e['disparo']:.{_dec(m)}f}"
+                a["dist_atr"] = abs(float(e["disparo"]) - precio) / atr if atr else None
+            out.append(a)
+        # 🧲 rebote 30 min
+        try:
+            e = rebote30.estado(df, ahora)
+        except Exception:
+            e = None
+        if e and e["tipo"] in ("senal", "cerca") and fresca:
+            subio = e["mov"] > 0
+            a = {"id": f"r30|{m}|{e['tipo']}|{_iso(e['vela'])}", "estrategia": "r30", "tipo": e["tipo"], "mercado": m,
+                 "dir": e["dir"], "min": 30, "pct": rebote30.PRUEBA["prueba"], "n": rebote30.PRUEBA["n_prueba"], "precio": precio,
+                 "hasta": _iso(prox5 if e["tipo"] == "cerca" else e["vela"] + pd.Timedelta(minutes=10)),
+                 "texto": f"La vela de 15 min {'subió' if subio else 'bajó'} {abs(e['mov']):.1f} veces lo normal.",
+                 "por_que": f"Entre 7 y 11 a.m., después de velas de 15 min así el precio {'bajó' if subio else 'subió'} "
+                            f"a los 30 min en el 58% de 405 casos de comprobación. En prueba en vivo."}
+            if e["tipo"] == "cerca":
+                a["nivel"] = float(e["disparo"])
+                a["regla"] = (f"la vela de 15 min que cierra a las {e['cierra'].tz_convert('America/Bogota'):%I:%M %p} "
+                              f"termine {'por encima' if subio else 'por debajo'} de {e['disparo']:.{_dec(m)}f}")
                 a["dist_atr"] = abs(float(e["disparo"]) - precio) / atr if atr else None
             out.append(a)
         # 🎯 piso y techo (solo si funcionó en los últimos 20 días en ese mercado)

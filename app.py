@@ -734,8 +734,8 @@ def historial_panel():
     todo = pd.concat(todas, ignore_index=True)
     c1, c2 = st.columns([2, 3])
     por = c1.radio("Ver", ["Cada señal", "Por tipo"], horizontal=True, key="hist_por")
-    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🎯 Piso/techo"],
-                             default=["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m"], key="hist_tipos")
+    incluye = c2.multiselect("Tipos de señal", ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🧲 Rebote 30m", "🎯 Piso/techo"],
+                             default=["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🧲 Rebote 30m"], key="hist_tipos")
     todo = todo[todo.grupo.isin(incluye)]
     if todo.empty:
         st.caption("Elige al menos un tipo de señal.")

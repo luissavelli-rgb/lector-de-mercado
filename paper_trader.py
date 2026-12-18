@@ -42,7 +42,7 @@ DIAS_DATOS = 6          # velas que se bajan en cada vuelta (alcanza para ATR, p
 SIN_DATOS_TRAS = pd.Timedelta(hours=12)   # si a las 12 h de vencer aún no hay vela de salida, se marca "sin datos"
 # Las que la app recomienda. 🎯 piso/techo no entra: la app las muestra en gris ("sin ventaja, solo demo")
 # y son ~300 al día; su acierto ya se ve en la pestaña Historial de la app.
-GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m"]   # 🔄 en prueba desde el 17 dic; 🌊 tendencia se dejó (ganó 48% en 10 meses)
+GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🧲 Rebote 30m"]   # 🔄 en prueba desde el 17 dic, 🧲 desde el 18 dic; 🌊 tendencia se dejó (ganó 48% en 10 meses)
 COLUMNAS = ["id", "mercado", "grupo", "patron", "dir", "min", "vela", "entrada", "vence",
             "precio_entrada", "precio_salida", "resultado", "registrado", "atraso_min", "reglas"]
 
