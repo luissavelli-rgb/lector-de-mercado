@@ -16,16 +16,16 @@ BOGOTA = "America/Bogota"
 
 HORARIO = {
     # mercado: (lista de (cierra, abre) en hora de Bogotá, nota de lo visto)
-    "EUR/USD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; Exnova decía que abre a las 9 p. m. (cierre 5 p. m. supuesto)"),
-    "USD/JPY": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; Exnova decía que abre a las 9 p. m. (cierre 5 p. m. supuesto)"),
+    "EUR/USD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%, digital 85%); cierre 5 p. m. supuesto"),
+    "USD/JPY": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%); cierre 5 p. m. supuesto"),
     "AUD/USD": ([("17:00", "23:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; Exnova decía que abre a las 11 p. m. (cierre 5 p. m. supuesto)"),
     "Oro (XAU/USD)": ([], "17 dic: abierto (real) a las 6:57 y 8:28 p. m., pago 83%"),
-    # sin datos todavía: GBP/USD, USD/CAD, EUR/JPY (a las 6:57 y 8:28 p. m. del 17 dic solo había OTC)
-    "GBP/USD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; hora de apertura sin confirmar"),
+    # USD/CAD: a las 6:57 y 8:28 p. m. del 17 dic solo OTC; a las 9:06 p. m. no se alcanzó a ver
+    "GBP/USD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (digital 83%); cierre 5 p. m. supuesto"),
     "USD/CAD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; hora de apertura sin confirmar"),
-    "EUR/JPY": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; hora de apertura sin confirmar"),
+    "EUR/JPY": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%, digital 83%); cierre 5 p. m. supuesto"),
 }
-CONFIRMADO = {"EUR/USD", "USD/JPY", "AUD/USD", "Oro (XAU/USD)"}   # con hora de apertura vista en Exnova
+CONFIRMADO = {"EUR/USD", "USD/JPY", "GBP/USD", "EUR/JPY", "AUD/USD", "Oro (XAU/USD)"}   # con hora de apertura vista en Exnova
 
 
 def _t(s):
