@@ -54,6 +54,8 @@ def main():
         print("estado.json viejo: no se avisa nada.")
         return
     for p in estado["proximas"]:
+        if p.get("exnova_cerrado"):
+            continue
         entrada = datetime.fromisoformat(p["entrada"].replace("Z", "+00:00"))
         if not (ahora < entrada <= ahora + timedelta(minutes=60)):
             continue

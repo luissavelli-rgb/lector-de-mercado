@@ -162,7 +162,8 @@ function todas() {
   if (!E) return [];
   const ahora = Date.now();
   const al = E.alertas.filter(a => (!a.hasta || T(a.hasta) > ahora - 60000) && !oculto(a.mercado));
-  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && !oculto(p.mercado));
+  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && !oculto(p.mercado) && !p.exnova_cerrado);
+  hor.cerradas = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && p.exnova_cerrado);
   return {al, hor};
 }
 function buscar(id) {
@@ -271,7 +272,7 @@ function pintar() {
   const vivo = E.mercado_abierto && min < 20;
   q("estadoTop").innerHTML = `<span class="punto ${vivo ? "vivo" : ""}"></span>` +
     (E.mercado_abierto ? `mercado abierto · revisado ${min <= 0 ? "ahora" : "hace " + min + " min"}` : "mercado real cerrado (fin de semana)");
-  const abiertos = E.mercados.filter(m => m.se_mueve && !oculto(m.nombre));
+  const abiertos = E.mercados.filter(m => (m.operable ?? m.se_mueve) && !oculto(m.nombre));
   q("nMerc").textContent = E.mercado_abierto ? abiertos.length : "0";
   const {al, hor} = todas();
   q("nProx").textContent = al.length ? al.length + " ya" : hor.length;
@@ -301,6 +302,7 @@ function lineaItem(o, esAlerta) {
                        : `<b data-t="${T(o.entrada)}">—</b><small>para entrar</small>`;
     urge = ` data-urge="${T(o.entrada)}"`;
     if (s > 6 * 3600) cls += " gris";
+    if (o.exnova_cerrado) { cls += " gris"; t2 = "🔒 A esa hora en Exnova solo hay OTC: no se avisa · " + t2; urge = ""; }
   }
   return `<button class="item ${cls}"${urge} data-ir="senal/${encodeURIComponent(o.id)}">
     <div class="izq"><div class="t1">${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min
@@ -332,14 +334,15 @@ function pintarHero() {
 }
 
 function pintarMercados() {
-  const html = E.mercados.slice().sort((a, b) => b.se_mueve - a.se_mueve).map(m => {
+  const exAb = m => !m.exnova || m.exnova.abierto;
+  const html = E.mercados.slice().sort((a, b) => (exAb(b) - exAb(a)) || (b.se_mueve - a.se_mueve)).map(m => {
     const c = m.cambio_hoy;
-    const oc = oculto(m.nombre);
-    return `<div class="merc ${m.se_mueve && !oc ? "" : "dormido"}"><div class="n">${oc ? "🚫" : m.se_mueve ? "🟢" : "⚪"} ${esc(m.nombre)}</div>
+    const oc = oculto(m.nombre), cer = !exAb(m);
+    return `<div class="merc ${m.se_mueve && !oc && !cer ? "" : "dormido"}"><div class="n">${oc ? "🚫" : cer ? "🔒" : m.se_mueve ? "🟢" : "⚪"} ${esc(m.nombre)}</div>
       <div class="p">${fmtP(m.precio, m.nombre)}</div>
-      <div class="s">${oc ? `No está en Exnova: oculto hasta las ${hora(ocultos[m.nombre])}` : (m.se_mueve ? "Se mueve ahora" : "Fuera de su sesión: poco movimiento") + " · " + m.sesiones.join(", ")}</div>
+      <div class="s">${cer ? `En Exnova solo OTC ahora · el real abre ${dia(T(m.exnova.abre))} a las ${hora(T(m.exnova.abre))}${m.exnova.confirmado ? "" : " (sin confirmar)"}` : oc ? `No está en Exnova: oculto hasta las ${hora(ocultos[m.nombre])}` : (m.se_mueve ? "Se mueve ahora" : "Fuera de su sesión: poco movimiento") + " · " + m.sesiones.join(", ")}</div>
       <div class="c ${c > 0 ? "sube" : c < 0 ? "baja" : ""}">${c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + Math.abs(c).toFixed(2) + "% hoy"}</div>
-      ${oc ? `<button class="mini" data-mostrar="${esc(m.nombre)}">🔁 Ya está, mostrar</button>` : m.se_mueve ? `<button class="mini" data-noesta="${esc(m.nombre)}">🚫 No está en Exnova</button>` : ""}</div>`;
+      ${oc ? `<button class="mini" data-mostrar="${esc(m.nombre)}">🔁 Ya está, mostrar</button>` : !cer && (m.operable ?? m.se_mueve) ? `<button class="mini" data-noesta="${esc(m.nombre)}">🚫 No está en Exnova</button>` : ""}</div>`;
   }).join("");
   q("listaMerc").innerHTML = E.mercado_abierto ? html :
     `<div class="vacio">El mercado real está cerrado. En Exnova solo verás OTC: no operar.</div>` + html;
@@ -555,7 +558,7 @@ function tic() {
     el.classList.toggle("urge", s > 0 && s <= 120);
   });
   if (!E) return;
-  for (const p of E.proximas.filter(p => !oculto(p.mercado))) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
+  for (const p of E.proximas.filter(p => !oculto(p.mercado) && !p.exnova_cerrado)) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
     const s = (T(p.entrada) - ahora) / 1000, r = "senal/" + encodeURIComponent(p.id);
     const txt = `${p.mercado} ${flecha(p.dir)} ${p.min} min · ${Math.round(p.pct)}%`;
     for (const [lim, nombre] of [[900, "15 min"]]) {
