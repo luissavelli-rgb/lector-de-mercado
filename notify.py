@@ -76,6 +76,8 @@ def main():
         else:
             tit = f"🔔 Ahora: {a['mercado']} {flecha(a['dir'])} {a['min']} min"
             txt = f"{a.get('texto', '')} Acertó {round(a['pct'])}% en casos parecidos. Vale solo unos minutos."
+            if a.get("estrategia") in ("reb", "r30"):
+                txt += " 🧪 En prueba."
         if enviar(clave, tit, txt.strip(), "senal/" + quote(a["id"], safe=""), ttl=600):
             enviadas[k] = ahora.isoformat()
     limite = (ahora - timedelta(days=3)).isoformat()

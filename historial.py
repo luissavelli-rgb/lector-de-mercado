@@ -1,5 +1,5 @@
 """Historial de señales: recalcula con las velas reales lo que habría pasado con cada señal de reglas FIJAS
-(⏰ horarios, ⚡ vela gigante, 🔄 rebote 15 min, entradas de piso/techo a 15 min) y si acertó o no. Empate = pérdida."""
+(⏰ horarios, ⚡ vela gigante, 🔄 rebote 15 min, 🧲 rebote 30 min, entradas de piso/techo a 15 min) y si acertó o no. Empate = pérdida."""
 import numpy as np
 import pandas as pd
 
@@ -7,6 +7,7 @@ from horarios import HORARIOS, INICIO_VIVO, LONDRES
 from lectura import _mascaras_zonas, ZONAS
 from analisis import preparar
 import rebote15
+import rebote30
 
 VENC_ZONA = 15
 GIGANTE_ATR = 2.5
@@ -63,6 +64,12 @@ def senales(m5: pd.DataFrame, mercado: str) -> pd.DataFrame:
         for i in rebote15.casos(dfr, mr):
             dirc = "CALL" if mr.iloc[i] > 0 else "PUT"
             agrega(i, f"🔄 {mercado} · salto de 15 min → regreso · {dirc} 15 min", rebote15.GRUPO, dirc, rebote15.VENC)
+    except Exception:
+        pass
+    # 🧲 rebote 30 min (vela de 15 min > 1,5 ATR, 7-11 a.m. Bogotá), en prueba en vivo desde el 18 dic
+    try:
+        for i, dirc in rebote30.senales_5m(m5):
+            agrega(i, f"🧲 {mercado} · vela de 15 min grande → regreso · {dirc} 30 min", rebote30.GRUPO, dirc, rebote30.VENC)
     except Exception:
         pass
     # piso / techo (las 6 entradas), 15 min

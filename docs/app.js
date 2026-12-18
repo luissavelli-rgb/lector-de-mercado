@@ -6,7 +6,7 @@ const URL_ESTADO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-
 const URL_DESC = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/descubrimientos.json";
 const URL_IMP = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/impulso.json";
 const ONESIGNAL_APP_ID = "6ce3c065-308f-441a-93df-3530433f5234";   // OneSignal (Web, integración "Custom code")
-const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m"};
+const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m", r30: "🧲 Rebote 30m"};
 const q = id => document.getElementById(id);
 let E = null;                  // último estado
 let desc = null;
