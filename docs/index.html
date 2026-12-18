@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=13">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -425,13 +425,18 @@ $("instalar").onclick = async () => {
   $("pasos").classList.toggle("on");
 };
 $("cerrarBanner").onclick = () => { ocultar(); localStorage.setItem("sinBannerHasta", String(Date.now() + 7 * 864e5)); };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(r => r.update()).catch(() => {});
+  // cuando sale una versión nueva, la app se recarga sola una vez
+  let recargada = !navigator.serviceWorker.controller;   // primera visita: no recargar
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recargada) { recargada = true; location.reload(); } });
+}
 </script>
 <div class="toast" id="toast"></div>
 <div class="alarma" id="alarma" role="alertdialog" aria-live="assertive">
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
