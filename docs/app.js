@@ -61,7 +61,7 @@ function sincronizarEtiquetas() {   // la app cerrada recibe solo los tipos ence
 }
 window.marcarMiembro = () => { localStorage.setItem("miembro", "1"); sincronizarEtiquetas(); };
 
-// ---------- sonidos (WebAudio, sin archivos): fanfarria para señales, victoria para ganadas ----------
+// ---------- sonidos (WebAudio, sin archivos): marimba para señales, campanitas agudas para ganadas ----------
 function voz(f, t0, dur, vol, tipo = "metal", dest) {
   // "metal" = trompeta (sierra + cuadrada con filtro que se abre); "campana" = seno brillante
   const g = audio.createGain(); g.connect(dest);
@@ -81,6 +81,23 @@ function voz(f, t0, dur, vol, tipo = "metal", dest) {
     o.connect(salida); o.start(t0); o.stop(t0 + dur + 0.3);
   }
 }
+function marimba(f, t0, vol, dest) {   // golpe de madera: seno + armónico 4x que se apaga rápido
+  for (const [mult, v, dur] of [[1, vol, 0.55], [4, vol * 0.18, 0.08], [2.01, vol * 0.12, 0.2]]) {
+    const o = audio.createOscillator(), g = audio.createGain(); o.type = "sine"; o.frequency.value = f * mult;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+}
+function campanita(f, t0, vol, dest, largo = 1) {   // campana aguda: parciales inarmónicos con cola larga
+  for (const [mult, v] of [[1, 1], [2.76, 0.35], [5.4, 0.15]]) {
+    const o = audio.createOscillator(), g = audio.createGain(); o.type = "sine"; o.frequency.value = f * mult;
+    const dur = (0.9 / mult + 0.25) * largo;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol * v, t0 + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+}
 function timbal(t0, dest) {
   const o = audio.createOscillator(), g = audio.createGain(); o.type = "sine";
   o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + 0.4);
@@ -95,25 +112,20 @@ function sonar(tipo = "senal") {
     if (audio.state === "suspended") audio.resume();
     const comp = audio.createDynamicsCompressor(); comp.connect(audio.destination);
     const t = audio.currentTime + 0.03;
-    if (tipo === "ganada") {          // victoria: arpegio que sube + acorde final brillante
-      [N.C5, N.E5, N.G5].forEach((f, i) => voz(f, t + i * 0.11, 0.12, 0.35, "metal", comp));
-      [N.C5, N.E5, N.G5, N.C6].forEach(f => voz(f, t + 0.36, 0.9, 0.26, "metal", comp));
-      [N.E6, N.G6, N.C6 * 2].forEach((f, i) => voz(f, t + 0.45 + i * 0.09, 0.25, 0.12, "campana", comp));
-      timbal(t + 0.36, comp);
+    if (tipo === "ganada") {          // ganada: campanitas agudas y brillantes que suben, con brillo final
+      [N.C6, N.E6, N.G6, N.C6 * 2, N.E6 * 2].forEach((f, i) => campanita(f, t + i * 0.085, 0.22, comp));
+      [N.G6, N.C6 * 2, N.E6 * 2].forEach((f, i) => campanita(f, t + 0.5 + i * 0.02, 0.16, comp, 1.6));
+      for (let i = 0; i < 6; i++) campanita(2600 + Math.random() * 1600, t + 0.55 + i * 0.07, 0.05, comp, 0.4);
     } else if (tipo === "perdida") {  // suave, sin drama
-      voz(N.A4, t, 0.25, 0.25, "campana", comp); voz(N.E4, t + 0.28, 0.5, 0.22, "campana", comp);
-    } else if (tipo === "cerca" || tipo === "previo") {   // aviso previo: dos campanas
-      voz(N.G5, t, 0.2, 0.3, "campana", comp); voz(N.C6, t + 0.22, 0.45, 0.3, "campana", comp);
-    } else {                          // señal: fanfarria majestuosa "ta-ta-ta-taaan"
+      marimba(N.A4, t, 0.3, comp); marimba(N.E4, t + 0.3, 0.3, comp);
+    } else if (tipo === "cerca" || tipo === "previo") {   // aviso previo: dos notas de marimba
+      marimba(N.G5, t, 0.35, comp); marimba(N.C6, t + 0.2, 0.35, comp);
+    } else {                          // señal: melodía cálida de marimba (do-mi-sol-la-sol), se repite
       const veces = tipo === "prueba" ? 1 : 2;
       for (let v = 0; v < veces; v++) {
-        const t0 = t + v * 1.9;
-        timbal(t0, comp);
-        [N.G4, N.G4, N.G4].forEach((f, i) => voz(f, t0 + i * 0.15, 0.1, 0.32, "metal", comp));
-        voz(N.C5, t0 + 0.45, 0.35, 0.36, "metal", comp);
-        voz(N.E5, t0 + 0.82, 0.18, 0.34, "metal", comp);
-        timbal(t0 + 1.0, comp);
-        [N.C5, N.E5, N.G5, N.C4].forEach(f => voz(f, t0 + 1.0, 0.75, 0.24, "metal", comp));
+        const t0 = t + v * 1.4;
+        [[N.C5, 0], [N.E5, 0.14], [N.G5, 0.28], [N.A4 * 2, 0.42], [N.G5, 0.62]].forEach(([f, d]) => marimba(f, t0 + d, 0.5, comp));
+        marimba(N.C4, t0, 0.35, comp); marimba(N.G3 * 2, t0 + 0.62, 0.3, comp);
       }
     }
   } catch (x) {}
