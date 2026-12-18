@@ -22,6 +22,7 @@ from lectura import zonas_entrada, radar_mercado
 import rebote15
 import exnova
 import rebote30
+import riesgo
 
 PAGO = 85
 EQUILIBRIO = 100 / (1 + PAGO / 100)          # 54.05%
@@ -215,10 +216,17 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
                      "vela": _iso(h["vela"]), "entrada": _iso(h["entrada"]), "vence": _iso(h["vence"]),
                      "exnova_cerrado": not exnova.abierto(h["mercado"], h["entrada"]),
                      "por_que": [t1, t2, t3], "nota": NOTAS.get(h["mercado"], "")})
+    als = [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora)] if abierto else []
+    try:
+        reg = riesgo.aplicar(m5s, ahora, als, prox)
+    except Exception as ex:   # si falla, se avisa todo como antes
+        print("  riesgo:", repr(ex))
+        reg = None
     return {"generado": _iso(ahora), "mercado_abierto": abierto, "pago_supuesto": PAGO, "equilibrio": round(EQUILIBRIO, 1),
+            "riesgo": reg,
             "sesiones": [{"nombre": n, "abre": _iso(a), "cierra": _iso(c), "abierta": bool(ab)} for n, a, c, ab in ses],
             "mercados": mercados, "estrategias": ESTRATEGIAS, "proximas": prox,
-            "alertas": [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora)] if abierto else [],
+            "alertas": als,
             "exnova_nota": "Horario de Exnova armado a mano (Exnova no lo publica). Si un mercado no aparece, usa 🚫 en la app."}
 
 

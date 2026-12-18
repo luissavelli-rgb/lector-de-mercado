@@ -106,7 +106,7 @@ def revisar(clave, estado, enviadas, ahora):
         print("estado.json viejo: no se avisa nada.")
         return
     for p in estado["proximas"]:
-        if p.get("exnova_cerrado"):
+        if p.get("exnova_cerrado") or p.get("bloqueo"):   # regla de riesgo: no se avisa
             continue
         entrada = datetime.fromisoformat(p["entrada"].replace("Z", "+00:00"))
         if not (ahora < entrada <= ahora + timedelta(minutes=60)):
@@ -115,14 +115,16 @@ def revisar(clave, estado, enviadas, ahora):
         for mins, tit, tipo in AVISOS_HOR:
             k = f"{p['id']}|{mins}"
             cuando = entrada - timedelta(minutes=mins)
-            if k in enviadas or cuando < ahora - timedelta(minutes=1):
+            # solo se programa lo que sale en los próximos 6 min (el bot vuelve cada 5): así, si la regla de
+            # riesgo bloquea la señal más tarde (pausa), no queda un aviso programado
+            if k in enviadas or cuando < ahora - timedelta(minutes=1) or cuando > ahora + timedelta(minutes=6):
                 continue
             if enviar(clave, f"{tit}: {p['mercado']}", txt, "senal/" + quote(p["id"], safe=""),
                       cuando if cuando > ahora + timedelta(seconds=30) else None, ttl=mins * 60 + 60, tema=k, tipo=tipo):
                 enviadas[k] = ahora.isoformat()
     for a in estado["alertas"]:
         k = a["id"]
-        if k in enviadas or a.get("estrategia") not in PROBADAS:   # 🎯 piso/techo no se avisa: no tiene ventaja probada
+        if k in enviadas or a.get("estrategia") not in PROBADAS or a.get("bloqueo"):   # 🎯 piso/techo no se avisa: no tiene ventaja probada
             continue
         tipo = "h5" if a["tipo"] == "cerca" else "senal"
         if a["tipo"] == "cerca":
