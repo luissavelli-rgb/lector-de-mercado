@@ -24,6 +24,8 @@ import exnova
 import rebote30
 import riesgo
 
+USAR_REGLA_RIESGO = False
+
 PAGO = 85
 EQUILIBRIO = 100 / (1 + PAGO / 100)          # 54.05%
 DIAS_HIST = 21                                # para piso/techo y sus % de 20 días
@@ -217,11 +219,14 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
                      "exnova_cerrado": not exnova.abierto(h["mercado"], h["entrada"]),
                      "por_que": [t1, t2, t3], "nota": NOTAS.get(h["mercado"], "")})
     als = [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora)] if abierto else []
-    try:
-        reg = riesgo.aplicar(m5s, ahora, als, prox)
-    except Exception as ex:   # si falla, se avisa todo como antes
-        print("  riesgo:", repr(ex))
-        reg = None
+    # Regla de riesgo (riesgo.py) apagada el 18 dic 2026 a pedido de la usuaria: se avisan todas las señales
+    # de las 4 estrategias probadas. Para volver a encenderla: USAR_REGLA_RIESGO = True.
+    reg = None
+    if USAR_REGLA_RIESGO:
+        try:
+            reg = riesgo.aplicar(m5s, ahora, als, prox)
+        except Exception as ex:   # si falla, se avisa todo como antes
+            print("  riesgo:", repr(ex))
     return {"generado": _iso(ahora), "mercado_abierto": abierto, "pago_supuesto": PAGO, "equilibrio": round(EQUILIBRIO, 1),
             "riesgo": reg,
             "sesiones": [{"nombre": n, "abre": _iso(a), "cierra": _iso(c), "abierta": bool(ab)} for n, a, c, ab in ses],
