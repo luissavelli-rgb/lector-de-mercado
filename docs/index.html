@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,6 +79,7 @@ a{color:var(--azul)}
     <div class="t"><b>Activa las notificaciones</b><br><span class="sub" style="margin:0">Te aviso 15 min y 1 min antes de cada horario y cuando un mercado se acerque a un piso o techo.</span></div>
     <button class="btn-oro" id="btnNoti" type="button">Activar</button>
   </div>
+  <div class="riesgo-caja" id="riesgoCaja" hidden></div>
   <div class="hero" id="hero"><div class="etq">Próxima oportunidad</div><div class="que">Cargando…</div></div>
   <div class="menu">
     <button class="op" data-ir="mercados"><span class="num verde" id="nMerc">—</span><div class="ico">🟢</div><b>Mercados abiertos</b><small>Cuáles abrir en Exnova ahora</small></button>
@@ -441,6 +442,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

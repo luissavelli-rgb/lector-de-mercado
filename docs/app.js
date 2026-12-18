@@ -205,7 +205,7 @@ function avisarNuevas() {
     if (vistas.has(a.id) || oculto(a.mercado)) continue;
     vistas.add(a.id);
     if (a.hasta && T(a.hasta) < Date.now()) continue;   // ya venció: no despertar a nadie
-    if (!PROBADAS.includes(a.estrategia) || !quiere(a.tipo === "cerca" ? "h5" : "senal")) continue;
+    if (a.bloqueo || !PROBADAS.includes(a.estrategia) || !quiere(a.tipo === "cerca" ? "h5" : "senal")) continue;
     const txt = `${a.tipo === "cerca" ? "⏳ Atenta" : "🔔 Ahora"}: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
     if (a.tipo === "cerca") { sonar("cerca"); toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id)); }
     else alarma(txt, a.texto || "Vale solo unos minutos.", "senal/" + encodeURIComponent(a.id), "senal");
@@ -267,8 +267,10 @@ document.addEventListener("click", ev => {
 function todas() {
   if (!E) return [];
   const ahora = Date.now();
-  const al = E.alertas.filter(a => (!a.hasta || T(a.hasta) > ahora - 60000) && !oculto(a.mercado));
-  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && !oculto(p.mercado) && !p.exnova_cerrado);
+  const al = E.alertas.filter(a => (!a.hasta || T(a.hasta) > ahora - 60000) && !oculto(a.mercado) && !a.bloqueo);
+  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && !oculto(p.mercado) && !p.exnova_cerrado && !p.bloqueo);
+  al.bloqueadas = E.alertas.filter(a => a.bloqueo && (!a.hasta || T(a.hasta) > ahora - 60000) && !oculto(a.mercado));
+  hor.bloqueadas = E.proximas.filter(p => p.bloqueo && T(p.entrada) > ahora - 60000 && !oculto(p.mercado) && !p.exnova_cerrado);
   hor.cerradas = E.proximas.filter(p => T(p.entrada) > ahora - 60000 && p.exnova_cerrado);
   return {al, hor};
 }
@@ -284,9 +286,9 @@ async function cargarImp() { pintarImpulso(); }
 function impLecturas() {
   if (!E) return [];
   const ahora = Date.now();
-  const al = E.alertas.filter(a => PROBADAS.includes(a.estrategia) && (!a.hasta || T(a.hasta) > ahora) && !oculto(a.mercado))
+  const al = E.alertas.filter(a => PROBADAS.includes(a.estrategia) && !a.bloqueo && (!a.hasta || T(a.hasta) > ahora) && !oculto(a.mercado))
     .sort((x, y) => (x.tipo === "senal" ? 0 : 1) - (y.tipo === "senal" ? 0 : 1) || PROBADAS.indexOf(x.estrategia) - PROBADAS.indexOf(y.estrategia));
-  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 30000 && T(p.entrada) < ahora + 3 * 3600000 && !p.exnova_cerrado && !oculto(p.mercado));
+  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 30000 && T(p.entrada) < ahora + 3 * 3600000 && !p.exnova_cerrado && !p.bloqueo && !oculto(p.mercado));
   const vistos = new Set(), out = [];
   for (const o of [...al, ...hor]) {          // un solo aviso por mercado
     if (vistos.has(o.mercado)) continue;
@@ -359,7 +361,7 @@ function pintar() {
   // número en el ícono de la app: señales activas + horarios en los próximos 15 min
   const pronto = hor.filter(p => T(p.entrada) - Date.now() < 15 * 60000).length;
   ponerInsignia(al.filter(a => a.tipo !== "cerca").length + pronto);
-  pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso();
+  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso();
   const r = ruta();
   if (r[0] === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (r[0] === "estrategia") pintarEstrategia(r[1]);
@@ -387,12 +389,22 @@ function lineaItem(o, esAlerta) {
     if (s > 6 * 3600) cls += " gris";
     if (o.exnova_cerrado) { cls += " gris"; t2 = "🔒 A esa hora en Exnova solo hay OTC: no se avisa · " + t2; urge = ""; }
   }
+  if (o.bloqueo) { cls = "gris"; urge = ""; t2 = esc(o.bloqueo_txt || "⏸ Regla de riesgo: no se toma") + " · " + t2; }
   return `<button class="item ${cls}"${urge} data-ir="senal/${encodeURIComponent(o.id)}">
     <div class="izq"><div class="t1">${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min
       <span class="pill ${o.pct >= 60 ? "verde" : o.pct >= 54.1 ? "amarillo" : "gris"}">${Math.round(o.pct)}%</span></div>
       <div class="t2">${t2}</div></div><div class="der">${der}</div></button>`;
 }
 
+function pintarRiesgo() {
+  const R = E.riesgo, el = q("riesgoCaja"); if (!el) return;
+  if (!R || !E.mercado_abierto) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = "riesgo-caja" + (R.pausa ? " pausa" : "");
+  el.innerHTML = R.pausa
+    ? `<b>⏸ Pausa hasta mañana</b><br>Hoy van ${R.ganadas_hoy} ganadas y ${R.perdidas_hoy} perdidas. La regla dice parar después de ${R.stop} pérdidas: los días así suelen seguir mal. No se avisa nada más hoy.`
+    : `🛡️ Regla de hoy: máx ${R.max30} cada 30 min · parar tras ${R.stop} pérdidas. <b>Hoy: ${R.ganadas_hoy} ✅ · ${R.perdidas_hoy} ❌</b>`;
+}
 function pintarHero() {
   const h = q("hero"), {al, hor} = todas();
   const ya = al.find(a => a.tipo === "senal");
@@ -439,9 +451,10 @@ function pintarMercados() {
 
 function pintarProximas() {
   const {al, hor} = todas();
-  q("listaAhora").innerHTML = al.length ? al.map(a => lineaItem(a, true)).join("") :
+  q("listaAhora").innerHTML = (al.length || al.bloqueadas.length) ? [...al, ...al.bloqueadas].map(a => lineaItem(a, true)).join("") :
     `<div class="vacio">Nada ahora mismo. Te aviso con sonido${window.Notification?.permission === "granted" ? " y notificación" : ""} cuando aparezca algo.</div>`;
-  q("listaHor").innerHTML = hor.length ? hor.slice(0, 12).map(p => lineaItem(p, false)).join("") :
+  const horT = [...hor, ...hor.bloqueadas].sort((x, y) => T(x.entrada) - T(y.entrada));
+  q("listaHor").innerHTML = horT.length ? horT.slice(0, 12).map(p => lineaItem(p, false)).join("") :
     `<div class="vacio">No hay horarios en las próximas horas.</div>`;
 }
 
@@ -519,6 +532,7 @@ function guia(o, m) {
     filas.push(["no", "el reloj llegó a 0", "Ventana cerrada: ya no. Vendrán otras."]);
   }
   filas.push(["no", `Exnova no tiene ${esc(o.mercado)} real o no ofrece ${o.min} min`, "Sáltala. No cambies de mercado ni de vencimiento."]);
+  if (E && E.riesgo) filas.push(["no", `ya hiciste ${E.riesgo.max30} en esta media hora, o llevas ${E.riesgo.stop} pérdidas hoy`, "No entres. Es la regla de riesgo: los días malos llegan en racha y así se cortan a tiempo."]);
   filas.push(["esp", "dudas, o perdiste la anterior", "No entres por ansiedad y nunca dobles el monto. Cada señal es independiente; usa siempre el mismo 1%."]);
   const ico = {ok: "✅", no: "⛔", esp: "⏸️"};
   return `<div class="caja guia"><h3>🧭 Qué hacer según lo que veas</h3>${filas.map(([t, si, haz]) =>
@@ -548,6 +562,7 @@ function pintarSenal(id) {
   P.innerHTML = `<div class="cab-senal ${claseDir(o.dir)}"><div class="flecha">${o.dir === "CALL" ? "⬆" : "⬇"}</div>
       <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%</div></div>
     ${o.estrategia === "imp" && I ? `<div class="aviso-imp${textoAviso().col === "r" ? " malo" : ""}">${textoAviso().html}</div>` : ""}
+    ${o.bloqueo ? `<div class="riesgo-caja pausa"><b>${esc(o.bloqueo_txt)}</b><br>Se muestra solo para que veas qué pasa; el bot no la cuenta como operación tuya.</div>` : ""}
     ${caja}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}
     <button class="btn-linea noesta" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova ahora</button>
     <div class="grafico"><canvas id="lienzo"></canvas></div>
@@ -668,7 +683,7 @@ function tic() {
     el.classList.toggle("urge", s > 0 && s <= 120);
   });
   if (!E) return;
-  for (const p of E.proximas.filter(p => !oculto(p.mercado) && !p.exnova_cerrado)) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
+  for (const p of E.proximas.filter(p => !oculto(p.mercado) && !p.exnova_cerrado && !p.bloqueo)) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
     const s = (T(p.entrada) - ahora) / 1000, r = "senal/" + encodeURIComponent(p.id);
     const txt = `${p.mercado} ${flecha(p.dir)} ${p.min} min · ${Math.round(p.pct)}%`;
     for (const [lim, nombre, t] of [[900, "15 min", "h15"], [300, "5 min", "h5"]]) {
