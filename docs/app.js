@@ -4,7 +4,6 @@
 (() => {
 const URL_ESTADO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/estado.json";
 const URL_DESC = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/descubrimientos.json";
-const URL_IMP = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/impulso.json";
 const ONESIGNAL_APP_ID = "6ce3c065-308f-441a-93df-3530433f5234";   // OneSignal (Web, integración "Custom code")
 const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m", r30: "🧲 Rebote 30m"};
 const q = id => document.getElementById(id);
@@ -46,17 +45,48 @@ function sonar(tipo = "aviso") {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === "suspended") audio.resume();
-    const notas = tipo === "ya" ? [880, 1175, 1568] : tipo === "cerca" ? [660, 880] : [784, 1047];
-    notas.forEach((f, i) => {
-      const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + i * 0.13;
-      o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
-      o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + 0.35);
+    // fuerte y claro: onda cuadrada + triangular, y las alarmas se repiten 3 veces
+    const notas = tipo === "ya" ? [880, 1175, 1568] : tipo === "cerca" ? [660, 880] : [784, 1047, 1319];
+    const vueltas = tipo === "prueba" ? 1 : tipo === "cerca" ? 2 : 3;
+    const comp = audio.createDynamicsCompressor(); comp.connect(audio.destination);
+    for (let v = 0; v < vueltas; v++) notas.forEach((f, i) => {
+      const t0 = audio.currentTime + v * 0.75 + i * 0.16;
+      for (const [onda, vol] of [["square", 0.35], ["triangle", 0.9]]) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = onda; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+        o.connect(g).connect(comp); o.start(t0); o.stop(t0 + 0.32);
+      }
     });
   } catch (x) {}
+  try { if (navigator.vibrate) navigator.vibrate(tipo === "cerca" ? [300, 120, 300] : [500, 150, 500, 150, 500]); } catch (x) {}
 }
-q("btnSonido").onclick = () => { sonido = !sonido; localStorage.setItem("sonido", sonido ? "1" : "0"); pintarSonido(); if (sonido) sonar(); };
+
+// ---------- alarma a pantalla completa + número en el ícono + título que parpadea ----------
+function alarma(titulo, texto, ruta, tipo = "aviso") {
+  sonar(tipo);
+  const a = q("alarma");
+  a.className = "alarma on " + (tipo === "cerca" ? "amarilla" : "verde");
+  a.querySelector(".al-t").textContent = titulo;
+  a.querySelector(".al-x").textContent = texto || "";
+  q("alVer").onclick = () => { a.className = "alarma"; if (ruta) ir(ruta); };
+  q("alCerrar").onclick = () => { a.className = "alarma"; };
+  if (document.hidden) parpadearTitulo(titulo);
+}
+let tituloBase = document.title, tituloTimer = null;
+function parpadearTitulo(t) {
+  clearInterval(tituloTimer); let on = false;
+  tituloTimer = setInterval(() => { on = !on; document.title = on ? "🔔 " + t : tituloBase; }, 900);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearInterval(tituloTimer); document.title = tituloBase; } });
+function ponerInsignia(n) {
+  try {
+    if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n);
+    else if (navigator.clearAppBadge) navigator.clearAppBadge();
+  } catch (x) {}
+}
+q("btnSonido").onclick = () => { sonido = !sonido; localStorage.setItem("sonido", sonido ? "1" : "0"); pintarSonido(); pintarEstadoAvisos(); if (sonido) sonar("prueba"); };
 document.addEventListener("pointerdown", () => { if (sonido && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {} } }, {once: true});
 pintarSonido();
 
@@ -73,8 +103,8 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
   if (window.OneSignal) return;   // con OneSignal las notificaciones llegan del servidor (no repetir)
   try {
     const reg = await navigator.serviceWorker.ready;
-    reg.showNotification(titulo, {body: cuerpo, icon: "icono-192.png", badge: "icono-192.png", tag: etiqueta,
-      data: {url: location.pathname + "#" + (ruta || "inicio")}, vibrate: [120, 60, 120]});
+    reg.showNotification(titulo, {body: cuerpo, icon: "icono-192.png", badge: "insignia-96.png", tag: etiqueta,
+      renotify: true, requireInteraction: true, data: {url: location.pathname + "#" + (ruta || "inicio")}, vibrate: [500, 150, 500, 150, 500]});
   } catch (x) {}
 }
 
@@ -100,9 +130,10 @@ function avisarNuevas() {
   for (const a of E.alertas) {
     if (vistas.has(a.id) || oculto(a.mercado)) continue;
     vistas.add(a.id);
+    if (a.hasta && T(a.hasta) < Date.now()) continue;   // ya venció: no despertar a nadie
     const txt = `${a.tipo === "cerca" ? "⏳ Atenta" : "🔔 Ahora"}: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
-    sonar(a.tipo === "cerca" ? "cerca" : "aviso");
-    toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id));
+    if (a.tipo === "cerca") { sonar("cerca"); toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id)); }
+    else alarma(txt, a.texto || "Vale solo unos minutos.", "senal/" + encodeURIComponent(a.id), "aviso");
     notificar(txt, a.tipo === "cerca" ? `Se acerca: espera a que ${a.regla || "se confirme"}.` : a.texto, "senal/" + encodeURIComponent(a.id), a.id);
   }
   localStorage.setItem("alertasVistas", JSON.stringify([...vistas].slice(-300)));
@@ -133,7 +164,7 @@ function textoReportes() {
 document.addEventListener("click", ev => {
   if (ev.target.closest("#sonImp")) {
     ev.preventDefault(); sonidoImp = !sonidoImp; localStorage.setItem("sonidoImp", sonidoImp ? "1" : "0");
-    if (sonidoImp) { sonar("aviso"); toast("🔔 Te aviso con sonido cuando salga un gatillo (con la app abierta)."); cargarImp(); }
+    if (sonidoImp) { sonar("aviso"); toast("🔔 Te aviso con sonido cuando salga una señal probada (con la app abierta)."); cargarImp(); }
     pintarImpulso(); return;
   }
   const b = ev.target.closest("[data-noesta],[data-mostrar],#copiarRep");
@@ -167,102 +198,76 @@ function todas() {
   return {al, hor};
 }
 function buscar(id) {
-  if (id.startsWith("imp|")) return impLecturas().find(o => o.id === id) || null;
   if (!E) return null;
   return E.alertas.find(a => a.id === id) || E.proximas.find(p => p.id === id) || null;
 }
 
-// ---------- 🎲 tengo ganas de operar ----------
-async function cargarImp() {
-  try {
-    const r = await fetch(URL_IMP + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"});
-    if (r.ok) I = await r.json();
-  } catch (x) {}
-  avisarImp();
-  pintarImpulso();
-  const rr = ruta();
-  if (rr[0] === "senal" && (rr[1] || "").startsWith("imp")) pintarSenal(decodeURIComponent(rr[1]));
-}
+// ---------- 🎲 tengo ganas de operar: SOLO estrategias que superaron 54% en meses nuevos ----------
+// (los gatillos de piso/techo y saltos a 15 min se quitaron el 18 dic: ganaron 43% en vivo, 178 casos)
+const PROBADAS = ["gig", "r30", "reb", "hor"];     // orden de prioridad
+async function cargarImp() { pintarImpulso(); }
 function impLecturas() {
-  if (!I) return [];
+  if (!E) return [];
   const ahora = Date.now();
-  return I.ahora.filter(x => T(x.vence) > ahora && !oculto(x.mercado)).map(x => ({...x, id: "imp|" + x.id, estrategia: "imp", min: I.vencimiento || 15,
-    por_que: [`**${esc(x.titulo || "Gatillo")}**: ${x.por_que}.`,
-      `En los últimos 20 días, en ${x.mercado}, este gatillo acertó **${Math.round(x.pct)}%** a 15 min (${x.n} casos). Es un recuento con mucho ruido, no una ventaja probada.`,
-      "Tienes hasta el cierre de la siguiente vela de 5 min para entrar, y solo si el precio sigue dentro del rango. Si se salió, ya no la recomiendo."]}));
+  const al = E.alertas.filter(a => PROBADAS.includes(a.estrategia) && (!a.hasta || T(a.hasta) > ahora) && !oculto(a.mercado))
+    .sort((x, y) => (x.tipo === "senal" ? 0 : 1) - (y.tipo === "senal" ? 0 : 1) || PROBADAS.indexOf(x.estrategia) - PROBADAS.indexOf(y.estrategia));
+  const hor = E.proximas.filter(p => T(p.entrada) > ahora - 30000 && T(p.entrada) < ahora + 3 * 3600000 && !p.exnova_cerrado && !oculto(p.mercado));
+  const vistos = new Set(), out = [];
+  for (const o of [...al, ...hor]) {          // un solo aviso por mercado
+    if (vistos.has(o.mercado)) continue;
+    vistos.add(o.mercado); out.push(o);
+  }
+  return out;
 }
-const fmtR = o => o.rango ? `${fmtP(o.rango[0], o.mercado)} y ${fmtP(o.rango[1], o.mercado)}` : "";
-const avisoRango = o => !o.rango ? "" : `Entra solo si en Exnova el precio está entre <b>${fmtR(o)}</b>. Si ya ${o.dir === "CALL" ? "subió por encima" : "bajó por debajo"}, déjala pasar.`;
 let sonidoImp = localStorage.getItem("sonidoImp") === "1";
 const vistosImp = new Set(JSON.parse(localStorage.getItem("vistosImp") || "[]"));
 function avisarImp() {
   for (const o of impLecturas()) {
-    if (vistosImp.has(o.id) || T(o.entrada) <= Date.now()) continue;
+    if (vistosImp.has(o.id) || o.tipo === "cerca" || o.entrada) continue;   // los horarios ya tienen sus recordatorios
     vistosImp.add(o.id);
-    if (sonidoImp) { sonar("aviso"); toast(`🎲 ${o.mercado} ${flecha(o.dir)} 15 min · ${o.titulo} · tienes hasta ${hora(T(o.entrada))}`, "senal/" + encodeURIComponent(o.id)); }
+    if (sonidoImp) { sonar("aviso"); toast(`🎲 ${estrategia(o.estrategia).icono} ${o.mercado} ${flecha(o.dir)} ${o.min} min · ${Math.round(o.pct)}%`, "senal/" + encodeURIComponent(o.id)); }
   }
   localStorage.setItem("vistosImp", JSON.stringify([...vistosImp].slice(-300)));
 }
 function textoAviso() {
-  const eq = (I && I.equilibrio) || 54.1, R = I.real || {}, S = I.estudio || {};
-  const usarReal = R.casos >= 30;
-  const pct = usarReal ? R.acierto : S.acierto;
-  const col = pct == null ? "a" : pct < eq ? "r" : (usarReal && R.casos >= 100 ? "v" : "a");
-  let cab;
-  if (usarReal) {
-    const desde = new Date(R.desde).toLocaleDateString("es-CO", {day: "numeric", month: "short"});
-    cab = `<div class="grande ${col}">${pct.toFixed(1)}%</div><b>Acierto real de este modo</b>: ${R.ganadas} de ${R.casos} lecturas desde el ${desde}.
-      Con 1 USD en cada una habrías ${R.usd_por_1 >= 0 ? "ganado" : "perdido"} <b>${Math.abs(R.usd_por_1).toFixed(2)} USD</b>.`;
-  } else {
-    cab = `<div class="grande ${col}">${pct == null ? "≈50%" : pct.toFixed(1) + "%"}</div><b>Acierto estimado</b>${S.casos ? ` en el estudio de los últimos 7 días (${S.casos} casos)` : ""}.
-      El acierto real se está midiendo: van <b>${R.casos || 0}</b> lecturas cerradas; se muestra desde las 30.`;
-  }
-  return {col, html: `⚠️ <b>NO son señales probadas.</b> Son gatillos de práctica y no confirmo más de lo que dice este número:${cab}
-    <div style="margin-top:8px">Para no perder necesitas <b>${eq}%</b> (pago 85%). Con 50% pierdes unos <b>8 USD de cada 100</b> apostados.
-    Mejor en <b>cuenta demo</b>, y nunca más del 1% de tu saldo. No es consejo financiero.</div>`};
+  const filas = PROBADAS.map(id => {
+    const e = estrategia(id), v = statsVivo(id), est = e.estudio || {};
+    const vivo = v && v.n ? ` · en vivo <b class="${v.pct >= 54.1 ? "sube" : "baja"}">${v.pct.toFixed(0)}%</b> (${v.g}/${v.n})` : "";
+    return `<div>${e.icono} ${esc(e.nombre || id)}: estudio <b>${est.acierto != null ? Math.round(est.acierto) + "%" : "—"}</b>${est.casos ? ` en ${est.casos} casos` : ""}${vivo}</div>`;
+  }).join("");
+  return {col: "a", html: `⚠️ <b>Solo muestro estrategias que superaron 54% en meses que no se usaron para elegirlas.</b>
+    Aun así pueden perder varias seguidas: ninguna gana siempre.<div style="margin:8px 0">${filas}</div>
+    ${typeof ops !== "undefined" && ops.length ? "" : "<div class='sub' style='margin:0 0 6px'>Para ver el % en vivo, entra a 📊 Eficiencia con el código de miembros.</div>"}
+    Para no perder necesitas <b>54,1%</b> (pago 85%). Mejor en <b>cuenta demo</b> y nunca más del 1% de tu saldo. No es consejo financiero.`};
 }
 function pintarImpulso() {
   if (!q("avisoImp")) return;
-  if (!I) { q("avisoImp").textContent = "Cargando el % real…"; q("listaImp").innerHTML = ""; return; }
-  const R = I.real || {};
-  q("nImp").textContent = R.casos >= 30 ? `real ${Math.round(R.acierto)}%` : "sin ventaja";
+  if (!E) { q("avisoImp").textContent = "Cargando…"; q("listaImp").innerHTML = ""; return; }
   const a = textoAviso();
-  q("avisoImp").className = "aviso-imp" + (a.col === "r" ? " malo" : "");
+  q("avisoImp").className = "aviso-imp";
   q("avisoImp").innerHTML = a.html;
+  q("nImp").textContent = "probadas";
   const ahora = Date.now(), L = impLecturas();
-  const prox = L.filter(o => T(o.entrada) > ahora).sort((x, y) => T(x.entrada) - T(y.entrada))[0];
-  const cer = (I.cerca || []).filter(c => !oculto(c.mercado));
-  if (prox) q("relojImp").innerHTML = `🔔 ${esc(prox.mercado)} <span class="dir-${prox.dir === "CALL" ? "call" : "put"}">${flecha(prox.dir)}</span> 15 min · TIENES PARA ENTRAR
-      <div class="grande" data-t="${T(prox.entrada)}" data-ya="ventana cerrada: ya no">—</div>hasta las <b>${hora(T(prox.entrada))}</b> · vence <b>${hora(T(prox.vence))}</b><br>
-      <span style="font-size:.88rem">${avisoRango(prox)}</span>`;
-  else if (cer.length) {
-    const c = cer[0];
-    q("relojImp").innerHTML = `⏳ SE ACERCA · ${esc(c.mercado)}<div class="grande">~${c.eta_min} min</div>${esc(c.texto)} (estimado: puede llegar antes, después o nunca)`;
-  } else {
-    const sig = Math.ceil((ahora + 1000) / 300000) * 300000 + 120000;   // el bot revisa ~1-2 min después del cierre de vela
-    q("relojImp").innerHTML = `👀 ESPERANDO UN GATILLO · próxima revisión en<div class="grande" data-t="${sig}" data-ya="en cualquier momento">—</div>
-      ${E && !E.mercado_abierto ? "El mercado real está cerrado." : "Solo aviso cuando el precio toca o rompe un piso/techo, o tras un salto fuerte."}`;
+  const ya = L.find(o => o.tipo === "senal"), cer = L.find(o => o.tipo === "cerca"), hor = L.find(o => o.entrada);
+  let caja;
+  if (ya) caja = `🔔 ${estrategia(ya.estrategia).icono} ${esc(ya.mercado)} <span class="dir-${ya.dir === "CALL" ? "call" : "put"}">${flecha(ya.dir)}</span> ${ya.min} min · TIENES PARA ENTRAR
+      <div class="grande" data-t="${T(ya.hasta)}" data-ya="ventana cerrada: ya no">—</div>hasta que cierre la próxima vela de 5 min`;
+  else if (hor && T(hor.entrada) - ahora < 3600000) caja = `⏰ ${esc(hor.mercado)} <span class="dir-${hor.dir === "CALL" ? "call" : "put"}">${flecha(hor.dir)}</span> ${hor.min} min · ENTRA EN
+      <div class="grande" data-t="${T(hor.entrada)}" data-ya="¡ENTRA AHORA!">—</div>a las <b>${hora(T(hor.entrada))}</b> · vence <b>${hora(T(hor.vence))}</b>`;
+  else if (cer) caja = `⏳ SE ACERCA · ${estrategia(cer.estrategia).icono} ${esc(cer.mercado)}<div class="grande" data-t="${T(cer.hasta)}">—</div>Solo si ${esc(cer.regla || "se confirma")}`;
+  else {
+    const sig = hor ? T(hor.entrada) : Math.ceil((ahora + 1000) / 300000) * 300000 + 120000;
+    caja = `👀 ESPERANDO UNA SEÑAL PROBADA · ${hor ? "próximo horario en" : "próxima revisión en"}<div class="grande" data-t="${sig}" data-ya="en cualquier momento">—</div>
+      ${E && !E.mercado_abierto ? "El mercado real está cerrado." : "⚡ 🧲 🔄 salen sobre todo de 7 a 11 a. m. (Bogotá). Mejor esperar que inventar entradas."}`;
   }
-  q("relojImp").dataset.urge = prox ? T(prox.entrada) : "";
+  q("relojImp").innerHTML = caja;
+  q("relojImp").dataset.urge = hor ? T(hor.entrada) : "";
   q("sonImp").textContent = sonidoImp ? "🔔 Sonido de avisos: activado" : "🔕 Avisarme con sonido (con la app abierta)";
-  q("listaImp").innerHTML = (L.length ? L.map(o => {
-    const ya = T(o.entrada) <= ahora;
-    return `<button class="item ${claseDir(o.dir)}${ya ? " gris" : ""}" data-ir="senal/${encodeURIComponent(o.id)}"${ya ? "" : ` data-urge="${T(o.entrada)}"`}>
-      <div class="izq"><div class="t1">${esc(o.mercado)} · <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 15 min</div>
-      <div class="t2">${esc(o.titulo || "")} · ${Math.round(o.pct)}% en ${o.n} casos</div>
-      <div class="t2">${ya ? "ventana cerrada: ya no la recomiendo · vence " + hora(T(o.vence)) : "entra solo entre " + fmtR(o)}</div></div>
-      <div class="der"><b data-t="${ya ? T(o.vence) : T(o.entrada)}">—</b><small>${ya ? "para vencer" : "para entrar"}</small></div></button>
-      <button class="mini derecha" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova</button>`;
-  }).join("") : `<div class="vacio">${E && !E.mercado_abierto ? "Fin de semana: el mercado real está cerrado." :
-    "Ningún gatillo ahora. Es normal: el bot espera a que pase algo en lugar de inventar entradas."}</div>`) +
-    (cer.length ? `<div class="seccion">⏳ Se acercan</div>` + cer.map(c => `<div class="item cerca"><div class="izq"><div class="t1">${esc(c.mercado)} · ${c.lado === "salto" ? "salto de 15 min" : c.lado + " " + fmtP(c.nivel, c.mercado)}</div>
-      <div class="t2">${esc(c.texto)}</div><div class="t2">${c.si_rompe ? `Si toca y se sostiene: ${flecha(c.si_sostiene)} · si lo rompe: ${flecha(c.si_rompe)}` : `Si llega: ${flecha(c.si_sostiene)}`}</div></div>
-      <div class="der"><b>~${c.eta_min}</b><small>min (estimado)</small></div></div>`).join("") : "");
-  const rec = I.recientes || [];
-  q("recImp").innerHTML = rec.length ? rec.map(x => `<div class="item ${claseDir(x.dir)}"><div class="izq"><div class="t1">${esc(x.mercado)} · ${flecha(x.dir)}</div>
-      <div class="t2">${dia(T(x.entrada))} ${hora(T(x.entrada))} · ${x.titulo ? esc(x.titulo) + " · " : ""}decía ${Math.round(x.pct)}%</div></div>
-      <div class="der res">${x.resultado === "gano" ? "✅" : "❌"}</div></div>`).join("")
-    : `<div class="vacio">Todavía no ha vencido ninguna.</div>`;
+  q("listaImp").innerHTML = L.length ? L.map(o => lineaItem(o, !o.entrada) +
+      `<button class="mini derecha" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova</button>`).join("")
+    : `<div class="vacio">${E && !E.mercado_abierto ? "Fin de semana: el mercado real está cerrado." : "Ninguna señal probada ahora ni horarios en las próximas 3 horas."}</div>`;
+  q("recImp").innerHTML = "";
+  avisarImp();
   tic();
 }
 
@@ -276,7 +281,10 @@ function pintar() {
   q("nMerc").textContent = E.mercado_abierto ? abiertos.length : "0";
   const {al, hor} = todas();
   q("nProx").textContent = al.length ? al.length + " ya" : hor.length;
-  pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc();
+  // número en el ícono de la app: señales activas + horarios en los próximos 15 min
+  const pronto = hor.filter(p => T(p.entrada) - Date.now() < 15 * 60000).length;
+  ponerInsignia(al.filter(a => a.tipo !== "cerca").length + pronto);
+  pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso();
   const r = ruta();
   if (r[0] === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (r[0] === "estrategia") pintarEstrategia(r[1]);
@@ -564,7 +572,7 @@ function tic() {
     for (const [lim, nombre] of [[900, "15 min"]]) {
       if (s <= lim && s > lim - 60) recordar(p.id + "|" + lim, () => { sonar("cerca"); toast(`⏰ En ${nombre}: ${txt}`, r); notificar(`⏰ En ${nombre}: ${p.mercado}`, txt, r, p.id + lim); });
     }
-    if (s <= 60 && s > 0) recordar(p.id + "|60", () => { sonar("ya"); toast(`🟢 ¡Prepárate! ${txt} · entra en 1 min`, r); notificar(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, p.id + "60"); });
+    if (s <= 60 && s > 0) recordar(p.id + "|60", () => { alarma(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, "ya"); notificar(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, p.id + "60"); });
   }
 }
 setInterval(tic, 500);
@@ -582,11 +590,23 @@ function pintarNoti() {
     } else caja.hidden = true;
     return;
   }
-  caja.hidden = Notification.permission !== "default";
+  const suscrito = !window.OneSignal || OneSignal.User?.PushSubscription?.optedIn !== false;
+  caja.hidden = Notification.permission === "granted" && suscrito;
+  const t = caja.querySelector(".t");
+  if (Notification.permission === "denied") {
+    t.innerHTML = "<b>Las notificaciones están bloqueadas</b><br><span class='sub' style='margin:0'>Toca el candado 🔒 junto a la dirección (o Ajustes del teléfono → Notificaciones → Lector) y permítelas. Sin eso no te llegan los avisos con la app cerrada.</span>";
+    q("btnNoti").hidden = true;
+  } else if (Notification.permission === "granted" && !suscrito) {
+    t.innerHTML = "<b>Falta un paso para recibir avisos</b><br><span class='sub' style='margin:0'>Este teléfono tiene permiso pero aún no está inscrito para recibir avisos con la app cerrada.</span>";
+    q("btnNoti").hidden = false; q("btnNoti").textContent = "Inscribir";
+  }
 }
 q("btnNoti").onclick = async () => {
   sonar();
-  if (ONESIGNAL_APP_ID && window.OneSignal) { try { await OneSignal.Notifications.requestPermission(); } catch (x) {} }
+  if (ONESIGNAL_APP_ID && window.OneSignal) {
+    try { await OneSignal.Notifications.requestPermission(); } catch (x) {}
+    try { if (Notification.permission === "granted") await OneSignal.User.PushSubscription.optIn(); } catch (x) {}
+  }
   else { try { await Notification.requestPermission(); } catch (x) {} }
   pintarNoti();
   if (Notification.permission === "granted") { toast("✅ Listo: te aviso 15 min y 1 min antes, y cuando algo se acerque."); notificar("✅ Avisos activados", "Así se verán los avisos del Lector.", "inicio", "prueba"); }
@@ -600,11 +620,36 @@ if (ONESIGNAL_APP_ID) {
       await OS.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: "lector-de-mercado/sw.js",
         serviceWorkerParam: {scope: "/lector-de-mercado/"}, notifyButton: {enable: false}, autoResubscribe: true,
         welcomeNotification: {title: "Lector de Mercado", message: "¡Listo! Te avisaremos antes de cada oportunidad."}});
-      window.OneSignal = OS; pintarNoti();
+      window.OneSignal = OS; pintarNoti(); pintarEstadoAvisos();
+      OS.User.PushSubscription.addEventListener("change", () => { pintarNoti(); pintarEstadoAvisos(); });
     } catch (x) { console.warn("OneSignal", x); }
   });
 }
 pintarNoti();
+
+// estado de los avisos en este teléfono + botón de prueba
+function pintarEstadoAvisos() {
+  const el = q("estadoAvisos"); if (!el) return;
+  const per = !("Notification" in window) ? "no" : Notification.permission;
+  const ins = window.OneSignal ? OneSignal.User?.PushSubscription?.optedIn : null;
+  const fila = (ok, txt) => `<div>${ok ? "✅" : "❌"} ${txt}</div>`;
+  el.innerHTML = fila(sonido, "Sonido en la app " + (sonido ? "activado" : "apagado (toca 🔕 arriba)")) +
+    fila(per === "granted", per === "granted" ? "Permiso de notificaciones" : per === "denied" ? "Notificaciones bloqueadas en este teléfono" : per === "no" ? (esIOS ? "En iPhone: instala la app y ábrela desde su ícono" : "Este navegador no tiene notificaciones") : "Falta dar permiso de notificaciones") +
+    fila(ins === true, ins === true ? "Inscrito: te llegan con la app cerrada" : ins === false ? "No inscrito todavía para avisos con la app cerrada" : "Conectando con el servicio de avisos…") +
+    fila(enAppInstalada, enAppInstalada ? "App instalada" : "Mejor instalada: los avisos llegan más seguros");
+}
+q("btnProbar").onclick = async () => {
+  if (!sonido) { sonido = true; localStorage.setItem("sonido", "1"); pintarSonido(); }
+  alarma("🔔 Así suena una señal", "Si no escuchaste nada, sube el volumen del teléfono y quita el modo silencio.", null, "aviso");
+  if ("Notification" in window && Notification.permission === "granted") {
+    try { const reg = await navigator.serviceWorker.ready;
+      reg.showNotification("🔔 Prueba del Lector", {body: "Así te llega un aviso con la app cerrada.", icon: "icono-192.png", badge: "insignia-96.png",
+        tag: "prueba", renotify: true, requireInteraction: true, vibrate: [500, 150, 500, 150, 500], data: {url: location.pathname + "#inicio"}}); } catch (x) {}
+  }
+  ponerInsignia(1); setTimeout(() => { if (E) pintar(); else ponerInsignia(0); }, 8000);
+  pintarEstadoAvisos();
+};
+pintarEstadoAvisos();
 
 // ---------- arranque ----------
 mostrar();
