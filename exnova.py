@@ -16,14 +16,14 @@ BOGOTA = "America/Bogota"
 
 HORARIO = {
     # mercado: (lista de (cierra, abre) en hora de Bogotá, nota de lo visto)
-    "EUR/USD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%, digital 85%); cierre 5 p. m. supuesto"),
-    "USD/JPY": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%); cierre 5 p. m. supuesto"),
-    "AUD/USD": ([("17:00", "23:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; Exnova decía que abre a las 11 p. m. (cierre 5 p. m. supuesto)"),
+    "EUR/USD": ([("15:30", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%, digital 85%); 18 dic: ya solo OTC a las 3:30 p. m. (cierra a más tardar 3:30 p. m.)"),
+    "USD/JPY": ([("15:30", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%); 18 dic: ya solo OTC a las 3:30 p. m. (cierra a más tardar 3:30 p. m.)"),
+    "AUD/USD": ([("15:30", "23:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; Exnova decía que abre a las 11 p. m. (18 dic: ya solo OTC a las 3:30 p. m. (cierra a más tardar 3:30 p. m.))"),
     "Oro (XAU/USD)": ([], "17 dic: abierto (real) a las 6:57 y 8:28 p. m., pago 83%"),
     # USD/CAD: a las 6:57 y 8:28 p. m. del 17 dic solo OTC; a las 9:06 p. m. no se alcanzó a ver
-    "GBP/USD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (digital 83%); cierre 5 p. m. supuesto"),
-    "USD/CAD": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; hora de apertura sin confirmar"),
-    "EUR/JPY": ([("17:00", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%, digital 83%); cierre 5 p. m. supuesto"),
+    "GBP/USD": ([("15:30", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (digital 83%); 18 dic: ya solo OTC a las 3:30 p. m. (cierra a más tardar 3:30 p. m.)"),
+    "USD/CAD": ([("15:30", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; hora de apertura sin confirmar; 18 dic: solo OTC a las 3:30 p. m."),
+    "EUR/JPY": ([("15:30", "21:00")], "17 dic: solo OTC a las 6:57 y 8:28 p. m.; real abierto a las 9:06 p. m. (binaria 84%, digital 83%); 18 dic: ya solo OTC a las 3:30 p. m. (cierra a más tardar 3:30 p. m.)"),
 }
 CONFIRMADO = {"EUR/USD", "USD/JPY", "GBP/USD", "EUR/JPY", "AUD/USD", "Oro (XAU/USD)"}   # con hora de apertura vista en Exnova
 
