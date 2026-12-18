@@ -261,7 +261,7 @@ def main():
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     from datos import MERCADOS
     estado = json.loads(ruta_estado.read_text(encoding="utf-8"))
-    abiertos = {m["nombre"] for m in estado.get("mercados", []) if m.get("se_mueve")} if estado.get("mercado_abierto") else set()
+    abiertos = {m["nombre"] for m in estado.get("mercados", []) if m.get("operable", m.get("se_mueve"))} if estado.get("mercado_abierto") else set()
     m5s = {}
     for m, inst in MERCADOS.items():
         f = cache / f"{inst.replace('/', '_')}.pkl"

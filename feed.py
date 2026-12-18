@@ -20,6 +20,7 @@ from datos import MERCADOS, velas_5m, mercado_abierto, horario_sesiones, SESIONE
 from horarios import proximos, HORARIOS, por_que_horario, NOTAS
 from lectura import zonas_entrada, radar_mercado
 import rebote15
+import exnova
 import rebote30
 
 PAGO = 85
@@ -194,6 +195,9 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
         df = m5s.get(m)
         fila = {"nombre": m, "dec": _dec(m), "sesiones": SESIONES_POR_MERCADO[m],
                 "se_mueve": abierto and bool(set(SESIONES_POR_MERCADO[m]) & abiertas)}
+        ex = exnova.estado(m, ahora)
+        fila["exnova"] = ex
+        fila["operable"] = abierto and ex["abierto"]          # se puede abrir en Exnova (real, no OTC)
         if df is not None and len(df) > 60:
             piso, techo = niveles(df)
             hoy = df[df.index >= ahora.normalize()]
@@ -209,11 +213,13 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
         prox.append({"id": f"hor|{h['mercado']}|{h['slot']}|{h['entrada'].date()}", "estrategia": "hor", "mercado": h["mercado"],
                      "dir": h["dir"], "min": h["min"], "pct": h["win"], "n": h["n"], "meses": h["meses"], "slot": h["slot"],
                      "vela": _iso(h["vela"]), "entrada": _iso(h["entrada"]), "vence": _iso(h["vence"]),
+                     "exnova_cerrado": not exnova.abierto(h["mercado"], h["entrada"]),
                      "por_que": [t1, t2, t3], "nota": NOTAS.get(h["mercado"], "")})
     return {"generado": _iso(ahora), "mercado_abierto": abierto, "pago_supuesto": PAGO, "equilibrio": round(EQUILIBRIO, 1),
             "sesiones": [{"nombre": n, "abre": _iso(a), "cierra": _iso(c), "abierta": bool(ab)} for n, a, c, ab in ses],
             "mercados": mercados, "estrategias": ESTRATEGIAS, "proximas": prox,
-            "alertas": alertas(m5s, ahora) if abierto else []}
+            "alertas": [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora)] if abierto else [],
+            "exnova_nota": "Horario de Exnova armado a mano (Exnova no lo publica). Si un mercado no aparece, usa 🚫 en la app."}
 
 
 def main():
