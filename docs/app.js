@@ -515,20 +515,19 @@ function guia(o, m) {
   const put = o.dir === "PUT", D = `<b class="dir-${put ? "put" : "call"}">${put ? "⬇️ PUT" : "⬆️ CALL"} ${o.min} min</b>`;
   const filas = [];
   if (o.entrada) {          // ⏰ horario: la ventaja es la HORA, no el precio
-    filas.push(["ok", `el reloj llega a 0 (${hora(T(o.entrada))})`, `Entra ${D} sin mirar el precio: lo que se probó es la hora.`]);
-    filas.push(["no", "llegas más de 1 minuto tarde", "Déjala pasar. Fuera de esa hora no hay ventaja."]);
+    filas.push(["ok", `el reloj llega a 0 (${hora(T(o.entrada))})`, `Entra ${D} en ese minuto, sin mirar el precio: lo que se probó es la hora.`]);
+    filas.push(["no", "quieres entrar 1 min antes, o llegas tarde", "Antes o 1 min tarde baja de 64% a 61%. Si llegas más de 1 min tarde, déjala pasar."]);
   } else if (o.tipo === "cerca") {
     filas.push(["esp", "Ahora mismo", `Abre ${esc(o.mercado)} en Exnova con vencimiento ${o.min} min y espera. Todavía no toques nada.`]);
     filas.push(["ok", `se cumple: ${esc(o.regla || "se confirma la vela")}`, `La app suena y la señal pasa a 🟢. Ahí entras ${D}.`]);
     filas.push(["no", "no se cumple", "No hay operación. Entrar antes de que cierre la vela es otra apuesta, que no está probada."]);
   } else {                  // señal activa (⚡ 🧲 🔄): precio de entrada y ventana
-    const atr = m.atr || 0, p0 = o.precio ?? m.precio;
-    if (p0 != null && atr) {
-      const r = 0.3 * atr, lo = p0 - r, hi = p0 + r, f = x => fmtP(x, o.mercado);
-      filas.push(["ok", `el precio en Exnova está entre ${f(lo)} y ${f(hi)} y el reloj sigue corriendo`, `Entra ${D}. Es el precio con el que se probó.`]);
-      filas.push(["no", put ? `ya bajó de ${f(lo)}` : `ya subió de ${f(hi)}`, "El movimiento ya ocurrió sin ti. No lo persigas: déjala pasar."]);
-      filas.push(["no", put ? `siguió subiendo por encima de ${f(hi)}` : `siguió bajando por debajo de ${f(lo)}`, "Ya no es la misma entrada que se probó. Déjala pasar."]);
-    } else filas.push(["ok", "el reloj sigue corriendo", `Entra ${D}.`]);
+    // probado con velas de 1 min en 300 días (investigacion/entrada_resultados.md): entrar YA es lo mejor;
+    // esperar "mejor precio" bajó la ganancia en las 4, y filtrar por rango no mejoró nada.
+    const tarde = {gig: "Hasta 2 min tarde casi no cambia (59% igual).", r30: "Hasta 2 min tarde cambia poco.",
+                   reb: "Esta es la más sensible: 1 min tarde ya pierde la ventaja."}[o.estrategia] || "";
+    filas.push(["ok", "la ves y el reloj sigue corriendo", `Entra ${D} enseguida, al precio que haya. ${tarde}`]);
+    filas.push(["no", "piensas esperar a que el precio se ponga \"mejor\"", "No esperes: se probó y gana MENOS. Las veces que llega ese precio suelen ser las que se van en tu contra."]);
     filas.push(["no", "el reloj llegó a 0", "Ventana cerrada: ya no. Vendrán otras."]);
   }
   filas.push(["no", `Exnova no tiene ${esc(o.mercado)} real o no ofrece ${o.min} min`, "Sáltala. No cambies de mercado ni de vencimiento."]);
