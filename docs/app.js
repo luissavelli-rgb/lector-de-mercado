@@ -497,6 +497,33 @@ function pintarDesc() {
 }
 
 // ---------- pantalla de una señal ----------
+// 🧭 guía "si pasa esto, haz esto" para cada señal (solo lo que se probó; lo demás = no entrar)
+function guia(o, m) {
+  const put = o.dir === "PUT", D = `<b class="dir-${put ? "put" : "call"}">${put ? "⬇️ PUT" : "⬆️ CALL"} ${o.min} min</b>`;
+  const filas = [];
+  if (o.entrada) {          // ⏰ horario: la ventaja es la HORA, no el precio
+    filas.push(["ok", `el reloj llega a 0 (${hora(T(o.entrada))})`, `Entra ${D} sin mirar el precio: lo que se probó es la hora.`]);
+    filas.push(["no", "llegas más de 1 minuto tarde", "Déjala pasar. Fuera de esa hora no hay ventaja."]);
+  } else if (o.tipo === "cerca") {
+    filas.push(["esp", "Ahora mismo", `Abre ${esc(o.mercado)} en Exnova con vencimiento ${o.min} min y espera. Todavía no toques nada.`]);
+    filas.push(["ok", `se cumple: ${esc(o.regla || "se confirma la vela")}`, `La app suena y la señal pasa a 🟢. Ahí entras ${D}.`]);
+    filas.push(["no", "no se cumple", "No hay operación. Entrar antes de que cierre la vela es otra apuesta, que no está probada."]);
+  } else {                  // señal activa (⚡ 🧲 🔄): precio de entrada y ventana
+    const atr = m.atr || 0, p0 = o.precio ?? m.precio;
+    if (p0 != null && atr) {
+      const r = 0.3 * atr, lo = p0 - r, hi = p0 + r, f = x => fmtP(x, o.mercado);
+      filas.push(["ok", `el precio en Exnova está entre ${f(lo)} y ${f(hi)} y el reloj sigue corriendo`, `Entra ${D}. Es el precio con el que se probó.`]);
+      filas.push(["no", put ? `ya bajó de ${f(lo)}` : `ya subió de ${f(hi)}`, "El movimiento ya ocurrió sin ti. No lo persigas: déjala pasar."]);
+      filas.push(["no", put ? `siguió subiendo por encima de ${f(hi)}` : `siguió bajando por debajo de ${f(lo)}`, "Ya no es la misma entrada que se probó. Déjala pasar."]);
+    } else filas.push(["ok", "el reloj sigue corriendo", `Entra ${D}.`]);
+    filas.push(["no", "el reloj llegó a 0", "Ventana cerrada: ya no. Vendrán otras."]);
+  }
+  filas.push(["no", `Exnova no tiene ${esc(o.mercado)} real o no ofrece ${o.min} min`, "Sáltala. No cambies de mercado ni de vencimiento."]);
+  filas.push(["esp", "dudas, o perdiste la anterior", "No entres por ansiedad y nunca dobles el monto. Cada señal es independiente; usa siempre el mismo 1%."]);
+  const ico = {ok: "✅", no: "⛔", esp: "⏸️"};
+  return `<div class="caja guia"><h3>🧭 Qué hacer según lo que veas</h3>${filas.map(([t, si, haz]) =>
+    `<div class="g-fila g-${t}"><span class="g-ico">${ico[t]}</span><div><div class="g-si">${si.startsWith("Ahora") ? si : "Si " + si}</div><div class="g-haz">→ ${haz}</div></div></div>`).join("")}</div>`;
+}
 function pintarSenal(id) {
   const o = buscar(id), P = q("p-senal");
   if (!o) { P.innerHTML = `<div class="vacio">Esta oportunidad ya pasó. Vuelve a ⏰ Próximas oportunidades.</div>`; return; }
@@ -521,7 +548,7 @@ function pintarSenal(id) {
   P.innerHTML = `<div class="cab-senal ${claseDir(o.dir)}"><div class="flecha">${o.dir === "CALL" ? "⬆" : "⬇"}</div>
       <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%</div></div>
     ${o.estrategia === "imp" && I ? `<div class="aviso-imp${textoAviso().col === "r" ? " malo" : ""}">${textoAviso().html}</div>` : ""}
-    ${caja}${cerca}
+    ${caja}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}
     <button class="btn-linea noesta" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova ahora</button>
     <div class="grafico"><canvas id="lienzo"></canvas></div>
     <div class="sub" style="margin:0 2px">Velas de 5 min · <span style="color:var(--verde)">— piso</span> · <span style="color:var(--rojo)">— techo</span> ·
