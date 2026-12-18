@@ -40,36 +40,101 @@ const estrategia = id => id === "imp" ? IMP : (E && E.estrategias.find(e => e.id
 // ---------- sonido (WebAudio, sin archivos) ----------
 let audio = null, sonido = localStorage.getItem("sonido") !== "0";
 function pintarSonido() { q("btnSonido").textContent = sonido ? "🔔" : "🔕"; }
-function sonar(tipo = "aviso") {
+// interruptores de avisos (se guardan en el teléfono y, para las notificaciones con la app cerrada, en OneSignal)
+const TIPOS_AV = [
+  ["senal", "🔔 Señales (entra ahora y en 1 min)"],
+  ["h15", "⏰ Aviso 15 min antes"],
+  ["h5", "⏳ Aviso 5 min antes y \"se acerca\""],
+  ["ganada", "🏆 Operaciones ganadas (miembros)"],
+  ["perdida", "❌ Operaciones perdidas (miembros)"],
+];
+const quiere = t => localStorage.getItem("av_" + t) !== "0";
+function sincronizarEtiquetas() {   // la app cerrada recibe solo los tipos encendidos
+  if (!window.OneSignal) return;
+  try {
+    const poner = {}, quitar = [];
+    for (const [t] of TIPOS_AV) quiere(t) ? quitar.push("no_" + t) : (poner["no_" + t] = "1");
+    if (localStorage.getItem("miembro") === "1") poner.miembro = "1";
+    if (Object.keys(poner).length) OneSignal.User.addTags(poner);
+    if (quitar.length) OneSignal.User.removeTags(quitar);
+  } catch (x) {}
+}
+window.marcarMiembro = () => { localStorage.setItem("miembro", "1"); sincronizarEtiquetas(); };
+
+// ---------- sonidos (WebAudio, sin archivos): fanfarria para señales, victoria para ganadas ----------
+function voz(f, t0, dur, vol, tipo = "metal", dest) {
+  // "metal" = trompeta (sierra + cuadrada con filtro que se abre); "campana" = seno brillante
+  const g = audio.createGain(); g.connect(dest);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+  g.gain.setValueAtTime(vol, t0 + Math.max(0.04, dur - 0.08)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.25);
+  const ondas = tipo === "metal" ? [["sawtooth", 0], ["square", 4], ["sawtooth", -5]] : [["sine", 0], ["triangle", 1200]];
+  let salida = g;
+  if (tipo === "metal") {
+    const fil = audio.createBiquadFilter(); fil.type = "lowpass"; fil.Q.value = 2;
+    fil.frequency.setValueAtTime(600, t0); fil.frequency.exponentialRampToValueAtTime(4200, t0 + 0.08); fil.frequency.exponentialRampToValueAtTime(1800, t0 + dur);
+    fil.connect(g); salida = fil;
+  }
+  for (const [onda, det] of ondas) {
+    const o = audio.createOscillator(); o.type = onda;
+    if (tipo === "metal") { o.frequency.value = f; o.detune.value = det; }
+    else o.frequency.value = det ? f * 2 : f;
+    o.connect(salida); o.start(t0); o.stop(t0 + dur + 0.3);
+  }
+}
+function timbal(t0, dest) {
+  const o = audio.createOscillator(), g = audio.createGain(); o.type = "sine";
+  o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + 0.4);
+  g.gain.setValueAtTime(0.9, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
+  o.connect(g).connect(dest); o.start(t0); o.stop(t0 + 0.65);
+}
+const N = {G3: 196, C4: 262, E4: 330, G4: 392, A4: 440, C5: 523, D5: 587, E5: 659, G5: 784, C6: 1047, E6: 1319, G6: 1568};
+function sonar(tipo = "senal") {
   if (!sonido) return;
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === "suspended") audio.resume();
-    // fuerte y claro: onda cuadrada + triangular, y las alarmas se repiten 3 veces
-    const notas = tipo === "ya" ? [880, 1175, 1568] : tipo === "cerca" ? [660, 880] : [784, 1047, 1319];
-    const vueltas = tipo === "prueba" ? 1 : tipo === "cerca" ? 2 : 3;
     const comp = audio.createDynamicsCompressor(); comp.connect(audio.destination);
-    for (let v = 0; v < vueltas; v++) notas.forEach((f, i) => {
-      const t0 = audio.currentTime + v * 0.75 + i * 0.16;
-      for (const [onda, vol] of [["square", 0.35], ["triangle", 0.9]]) {
-        const o = audio.createOscillator(), g = audio.createGain();
-        o.type = onda; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-        o.connect(g).connect(comp); o.start(t0); o.stop(t0 + 0.32);
+    const t = audio.currentTime + 0.03;
+    if (tipo === "ganada") {          // victoria: arpegio que sube + acorde final brillante
+      [N.C5, N.E5, N.G5].forEach((f, i) => voz(f, t + i * 0.11, 0.12, 0.35, "metal", comp));
+      [N.C5, N.E5, N.G5, N.C6].forEach(f => voz(f, t + 0.36, 0.9, 0.26, "metal", comp));
+      [N.E6, N.G6, N.C6 * 2].forEach((f, i) => voz(f, t + 0.45 + i * 0.09, 0.25, 0.12, "campana", comp));
+      timbal(t + 0.36, comp);
+    } else if (tipo === "perdida") {  // suave, sin drama
+      voz(N.A4, t, 0.25, 0.25, "campana", comp); voz(N.E4, t + 0.28, 0.5, 0.22, "campana", comp);
+    } else if (tipo === "cerca" || tipo === "previo") {   // aviso previo: dos campanas
+      voz(N.G5, t, 0.2, 0.3, "campana", comp); voz(N.C6, t + 0.22, 0.45, 0.3, "campana", comp);
+    } else {                          // señal: fanfarria majestuosa "ta-ta-ta-taaan"
+      const veces = tipo === "prueba" ? 1 : 2;
+      for (let v = 0; v < veces; v++) {
+        const t0 = t + v * 1.9;
+        timbal(t0, comp);
+        [N.G4, N.G4, N.G4].forEach((f, i) => voz(f, t0 + i * 0.15, 0.1, 0.32, "metal", comp));
+        voz(N.C5, t0 + 0.45, 0.35, 0.36, "metal", comp);
+        voz(N.E5, t0 + 0.82, 0.18, 0.34, "metal", comp);
+        timbal(t0 + 1.0, comp);
+        [N.C5, N.E5, N.G5, N.C4].forEach(f => voz(f, t0 + 1.0, 0.75, 0.24, "metal", comp));
       }
-    });
+    }
   } catch (x) {}
-  try { if (navigator.vibrate) navigator.vibrate(tipo === "cerca" ? [300, 120, 300] : [500, 150, 500, 150, 500]); } catch (x) {}
+  try {
+    if (navigator.vibrate) navigator.vibrate(tipo === "perdida" ? [200] : tipo === "cerca" || tipo === "previo" ? [300, 120, 300]
+      : tipo === "ganada" ? [100, 60, 100, 60, 400] : [500, 150, 500, 150, 500]);
+  } catch (x) {}
 }
+q("btnSonido").onclick = () => { sonido = !sonido; localStorage.setItem("sonido", sonido ? "1" : "0"); pintarSonido(); pintarEstadoAvisos(); if (sonido) sonar("prueba"); };
+document.addEventListener("pointerdown", () => { if (sonido && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {} } }, {once: true});
+pintarSonido();
 
 // ---------- alarma a pantalla completa + número en el ícono + título que parpadea ----------
 function alarma(titulo, texto, ruta, tipo = "aviso") {
   sonar(tipo);
   const a = q("alarma");
-  a.className = "alarma on " + (tipo === "cerca" ? "amarilla" : "verde");
+  a.className = "alarma on " + ({cerca: "amarilla", previo: "amarilla", ganada: "oro", perdida: "roja"}[tipo] || "verde");
+  a.querySelector(".al-ico").textContent = {ganada: "🏆", perdida: "📉", cerca: "⏳", previo: "⏰"}[tipo] || "🔔";
   a.querySelector(".al-t").textContent = titulo;
   a.querySelector(".al-x").textContent = texto || "";
+  q("alVer").textContent = ruta === "eficiencia" ? "Ver registro" : "Ver señal"; q("alVer").hidden = !ruta;
   q("alVer").onclick = () => { a.className = "alarma"; if (ruta) ir(ruta); };
   q("alCerrar").onclick = () => { a.className = "alarma"; };
   if (document.hidden) parpadearTitulo(titulo);
@@ -86,9 +151,6 @@ function ponerInsignia(n) {
     else if (navigator.clearAppBadge) navigator.clearAppBadge();
   } catch (x) {}
 }
-q("btnSonido").onclick = () => { sonido = !sonido; localStorage.setItem("sonido", sonido ? "1" : "0"); pintarSonido(); pintarEstadoAvisos(); if (sonido) sonar("prueba"); };
-document.addEventListener("pointerdown", () => { if (sonido && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {} } }, {once: true});
-pintarSonido();
 
 // ---------- aviso flotante + notificación del sistema ----------
 let toastTimer = null;
@@ -131,9 +193,10 @@ function avisarNuevas() {
     if (vistas.has(a.id) || oculto(a.mercado)) continue;
     vistas.add(a.id);
     if (a.hasta && T(a.hasta) < Date.now()) continue;   // ya venció: no despertar a nadie
+    if (!PROBADAS.includes(a.estrategia) || !quiere(a.tipo === "cerca" ? "h5" : "senal")) continue;
     const txt = `${a.tipo === "cerca" ? "⏳ Atenta" : "🔔 Ahora"}: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
     if (a.tipo === "cerca") { sonar("cerca"); toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id)); }
-    else alarma(txt, a.texto || "Vale solo unos minutos.", "senal/" + encodeURIComponent(a.id), "aviso");
+    else alarma(txt, a.texto || "Vale solo unos minutos.", "senal/" + encodeURIComponent(a.id), "senal");
     notificar(txt, a.tipo === "cerca" ? `Se acerca: espera a que ${a.regla || "se confirme"}.` : a.texto, "senal/" + encodeURIComponent(a.id), a.id);
   }
   localStorage.setItem("alertasVistas", JSON.stringify([...vistas].slice(-300)));
@@ -569,10 +632,10 @@ function tic() {
   for (const p of E.proximas.filter(p => !oculto(p.mercado) && !p.exnova_cerrado)) {   // recordatorios con la app abierta (las notificaciones del servidor llegan aunque esté cerrada)
     const s = (T(p.entrada) - ahora) / 1000, r = "senal/" + encodeURIComponent(p.id);
     const txt = `${p.mercado} ${flecha(p.dir)} ${p.min} min · ${Math.round(p.pct)}%`;
-    for (const [lim, nombre] of [[900, "15 min"]]) {
-      if (s <= lim && s > lim - 60) recordar(p.id + "|" + lim, () => { sonar("cerca"); toast(`⏰ En ${nombre}: ${txt}`, r); notificar(`⏰ En ${nombre}: ${p.mercado}`, txt, r, p.id + lim); });
+    for (const [lim, nombre, t] of [[900, "15 min", "h15"], [300, "5 min", "h5"]]) {
+      if (quiere(t) && s <= lim && s > lim - 60) recordar(p.id + "|" + lim, () => { sonar("previo"); toast(`⏰ En ${nombre}: ${txt}`, r); notificar(`⏰ En ${nombre}: ${p.mercado}`, txt, r, p.id + lim); });
     }
-    if (s <= 60 && s > 0) recordar(p.id + "|60", () => { alarma(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, "ya"); notificar(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, p.id + "60"); });
+    if (quiere("senal") && s <= 60 && s > 0) recordar(p.id + "|60", () => { alarma(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, "senal"); notificar(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, p.id + "60"); });
   }
 }
 setInterval(tic, 500);
@@ -620,7 +683,14 @@ if (ONESIGNAL_APP_ID) {
       await OS.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: "lector-de-mercado/sw.js",
         serviceWorkerParam: {scope: "/lector-de-mercado/"}, notifyButton: {enable: false}, autoResubscribe: true,
         welcomeNotification: {title: "Lector de Mercado", message: "¡Listo! Te avisaremos antes de cada oportunidad."}});
-      window.OneSignal = OS; pintarNoti(); pintarEstadoAvisos();
+      window.OneSignal = OS; pintarNoti(); pintarEstadoAvisos(); sincronizarEtiquetas();
+      // con la app abierta: el aviso que llega suena con su sonido y sale en grande
+      OS.Notifications.addEventListener("foregroundWillDisplay", ev => {
+        const n = ev.notification || {}, tipo = (n.additionalData || {}).tipo || "senal";
+        const ruta = (n.launchURL || "").split("#")[1] || null;
+        if (tipo === "ganada" || tipo === "perdida" || tipo === "senal") alarma(n.title || "", n.body || "", ruta, tipo);
+        else sonar(tipo === "prueba" ? "prueba" : "previo");
+      });
       OS.User.PushSubscription.addEventListener("change", () => { pintarNoti(); pintarEstadoAvisos(); });
     } catch (x) { console.warn("OneSignal", x); }
   });
@@ -637,10 +707,22 @@ function pintarEstadoAvisos() {
     fila(per === "granted", per === "granted" ? "Permiso de notificaciones" : per === "denied" ? "Notificaciones bloqueadas en este teléfono" : per === "no" ? (esIOS ? "En iPhone: instala la app y ábrela desde su ícono" : "Este navegador no tiene notificaciones") : "Falta dar permiso de notificaciones") +
     fila(ins === true, ins === true ? "Inscrito: te llegan con la app cerrada" : ins === false ? "No inscrito todavía para avisos con la app cerrada" : "Conectando con el servicio de avisos…") +
     fila(enAppInstalada, enAppInstalada ? "App instalada" : "Mejor instalada: los avisos llegan más seguros");
+  const sw = q("tiposAvisos");
+  if (sw && !sw.dataset.listo) {
+    sw.dataset.listo = "1";
+    sw.innerHTML = TIPOS_AV.map(([t, txt]) => `<label class="interruptor"><span>${txt}</span><input type="checkbox" data-av="${t}"><i></i></label>`).join("");
+    sw.querySelectorAll("input").forEach(inp => {
+      inp.checked = quiere(inp.dataset.av);
+      inp.onchange = () => {
+        localStorage.setItem("av_" + inp.dataset.av, inp.checked ? "1" : "0"); sincronizarEtiquetas();
+        if (inp.checked) sonar({ganada: "ganada", perdida: "perdida", h15: "previo", h5: "previo"}[inp.dataset.av] || "prueba");
+      };
+    });
+  }
 }
 q("btnProbar").onclick = async () => {
   if (!sonido) { sonido = true; localStorage.setItem("sonido", "1"); pintarSonido(); }
-  alarma("🔔 Así suena una señal", "Si no escuchaste nada, sube el volumen del teléfono y quita el modo silencio.", null, "aviso");
+  alarma("🔔 Así suena una señal", "Si no escuchaste nada, sube el volumen del teléfono y quita el modo silencio.", null, "senal");
   if ("Notification" in window && Notification.permission === "granted") {
     try { const reg = await navigator.serviceWorker.ready;
       reg.showNotification("🔔 Prueba del Lector", {body: "Así te llega un aviso con la app cerrada.", icon: "icono-192.png", badge: "insignia-96.png",
@@ -649,6 +731,7 @@ q("btnProbar").onclick = async () => {
   ponerInsignia(1); setTimeout(() => { if (E) pintar(); else ponerInsignia(0); }, 8000);
   pintarEstadoAvisos();
 };
+q("btnProbarGano").onclick = () => alarma("🏆 ¡Ganada! Así suena", "Te avisa cuando una operación del registro gana.", null, "ganada");
 pintarEstadoAvisos();
 
 // ---------- arranque ----------

@@ -62,6 +62,7 @@ jobs:
           CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
           ONESIGNAL_KEY: ${{ secrets.ONESIGNAL_KEY }}
           GH_TOKEN: ${{ github.token }}
+          RESULTADOS_NUEVOS: ${{ runner.temp }}/resultados_nuevos.json
         run: |
           fin=$((SECONDS + 20700))
           while [ $SECONDS -lt $fin ]; do
