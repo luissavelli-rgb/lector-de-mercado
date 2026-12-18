@@ -89,6 +89,12 @@ a{color:var(--azul)}
   </div>
   <button class="op ancho impulso-btn" data-ir="impulso"><span class="num rojo" id="nImp">sin ventaja</span><div class="ico">🎲</div>
     <b>Tengo ganas de operar</b><small>Solo las estrategias que superaron 54% en datos nuevos, con cuenta regresiva.</small></button>
+  <div class="tarjeta avisos-caja">
+    <b>🔔 Tus avisos</b>
+    <div id="estadoAvisos" class="estado-avisos"></div>
+    <button class="btn-oro" id="btnProbar" type="button">Probar alarma</button>
+    <div class="sub" style="margin:8px 0 0">Para que suenen fuerte: sube el volumen, quita el modo silencio y, en Android, deja las notificaciones de esta app en "Sonido y ventana emergente".</div>
+  </div>
   <div class="pie-app">Educativo: no es una recomendación de inversión. Los precios pueden ir 1–2 min atrás de Exnova.<br>
     <a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Herramienta avanzada (análisis completo)</a></div>
 </section>
@@ -422,6 +428,10 @@ $("cerrarBanner").onclick = () => { ocultar(); localStorage.setItem("sinBannerHa
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 <div class="toast" id="toast"></div>
+<div class="alarma" id="alarma" role="alertdialog" aria-live="assertive">
+  <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
+    <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>

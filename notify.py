@@ -25,15 +25,30 @@ def flecha(d):
     return "⬆️ CALL" if d == "CALL" else "⬇️ PUT"
 
 
-def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900):
+RESULTADOS = []   # se guardan en avisos_estado.json (público, sin claves) para ver si los avisos llegan
+
+
+def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None):
     body = {"app_id": APP_ID, "target_channel": "push", "included_segments": ["Total Subscriptions"],
             "headings": {"en": titulo, "es": titulo}, "contents": {"en": cuerpo, "es": cuerpo},
-            "web_url": URL_APP + "#" + ruta, "ttl": ttl, "chrome_web_icon": URL_APP + "icono-192.png"}
+            "web_url": URL_APP + "#" + ruta, "ttl": ttl,
+            "chrome_web_icon": URL_APP + "icono-192.png", "chrome_web_badge": URL_APP + "insignia-96.png",
+            "priority": 10,                          # prioridad alta: despierta el teléfono (Android en reposo)
+            "ios_interruption_level": "time_sensitive",
+            "web_push_topic": (tema or ruta)[:60]}   # un aviso por señal, no se pisan entre sí
     if cuando is not None:
         body["send_after"] = cuando.strftime("%Y-%m-%d %H:%M:%S GMT+0000")
-    r = requests.post(API, json=body, timeout=20, headers={"Authorization": f"Key {clave}"})
-    ok = r.status_code < 300 and not r.json().get("errors")
-    print(("  enviado " if ok else "  ERROR ") + titulo + ("" if ok else f" · {r.status_code} {r.text[:200]}"))
+    try:
+        r = requests.post(API, json=body, timeout=20, headers={"Authorization": f"Key {clave}"})
+        js = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        errores = js.get("errors")
+        ok = r.status_code < 300 and not errores
+        detalle = "" if ok else f"{r.status_code} {str(errores or r.text)[:200]}"
+    except Exception as x:   # sin red: se reintenta en la próxima vuelta
+        ok, detalle = False, f"sin conexión: {x}"[:200]
+    print(("  enviado " if ok else "  ERROR ") + titulo + ("" if ok else f" · {detalle}"))
+    RESULTADOS.append({"t": datetime.now(timezone.utc).isoformat(timespec="seconds"), "titulo": titulo, "ok": ok,
+                       "programado": cuando.isoformat(timespec="seconds") if cuando else None, "error": detalle or None})
     return ok
 
 
@@ -46,6 +61,30 @@ def main():
     ruta_env = Path(sys.argv[2])
     enviadas = json.loads(ruta_env.read_text()) if ruta_env.exists() else {}
     ahora = datetime.now(timezone.utc)
+    try:
+        revisar(clave, estado, enviadas, ahora)
+    finally:
+        guardar_estado(ruta_env.with_name("avisos_estado.json"), ahora)
+        limite = (ahora - timedelta(days=3)).isoformat()
+        enviadas = {k: v for k, v in enviadas.items() if v >= limite or k.startswith("prueba")}
+        ruta_env.write_text(json.dumps(enviadas, ensure_ascii=False, indent=0))
+
+
+def guardar_estado(ruta, ahora):
+    previo = json.loads(ruta.read_text()) if ruta.exists() else {}
+    hist = (previo.get("ultimos", []) + RESULTADOS)[-30:]
+    buenos = [r for r in hist if r["ok"]]
+    ruta.write_text(json.dumps({"revisado": ahora.isoformat(timespec="seconds"), "ultimos": hist,
+                                "ultimo_ok": buenos[-1]["t"] if buenos else previo.get("ultimo_ok")},
+                               ensure_ascii=False, indent=0))
+
+
+def revisar(clave, estado, enviadas, ahora):
+    # una notificación de prueba al estrenar esta versión: confirma que los avisos llegan
+    if "prueba-v2" not in enviadas and enviar(clave, "✅ Avisos del Lector activos",
+                                              "Así te llegará cada señal: con sonido y aunque la app esté cerrada.",
+                                              "inicio", ttl=3600, tema="prueba"):
+        enviadas["prueba-v2"] = ahora.isoformat()
     if not estado.get("mercado_abierto"):
         print("Mercado cerrado: sin avisos.")
         return
@@ -66,7 +105,7 @@ def main():
             if k in enviadas or cuando < ahora - timedelta(minutes=1):
                 continue
             if enviar(clave, f"{tit}: {p['mercado']}", txt, "senal/" + quote(p["id"], safe=""),
-                      cuando if cuando > ahora + timedelta(seconds=30) else None, ttl=mins * 60 + 60):
+                      cuando if cuando > ahora + timedelta(seconds=30) else None, ttl=mins * 60 + 60, tema=k):
                 enviadas[k] = ahora.isoformat()
     for a in estado["alertas"]:
         k = a["id"]
@@ -82,9 +121,6 @@ def main():
                 txt += " 🧪 En prueba."
         if enviar(clave, tit, txt.strip(), "senal/" + quote(a["id"], safe=""), ttl=600):
             enviadas[k] = ahora.isoformat()
-    limite = (ahora - timedelta(days=3)).isoformat()
-    enviadas = {k: v for k, v in enviadas.items() if v >= limite}
-    ruta_env.write_text(json.dumps(enviadas, ensure_ascii=False, indent=0))
 
 
 if __name__ == "__main__":

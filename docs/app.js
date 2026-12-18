@@ -45,17 +45,48 @@ function sonar(tipo = "aviso") {
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === "suspended") audio.resume();
-    const notas = tipo === "ya" ? [880, 1175, 1568] : tipo === "cerca" ? [660, 880] : [784, 1047];
-    notas.forEach((f, i) => {
-      const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + i * 0.13;
-      o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
-      o.connect(g).connect(audio.destination); o.start(t0); o.stop(t0 + 0.35);
+    // fuerte y claro: onda cuadrada + triangular, y las alarmas se repiten 3 veces
+    const notas = tipo === "ya" ? [880, 1175, 1568] : tipo === "cerca" ? [660, 880] : [784, 1047, 1319];
+    const vueltas = tipo === "prueba" ? 1 : tipo === "cerca" ? 2 : 3;
+    const comp = audio.createDynamicsCompressor(); comp.connect(audio.destination);
+    for (let v = 0; v < vueltas; v++) notas.forEach((f, i) => {
+      const t0 = audio.currentTime + v * 0.75 + i * 0.16;
+      for (const [onda, vol] of [["square", 0.35], ["triangle", 0.9]]) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = onda; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+        o.connect(g).connect(comp); o.start(t0); o.stop(t0 + 0.32);
+      }
     });
   } catch (x) {}
+  try { if (navigator.vibrate) navigator.vibrate(tipo === "cerca" ? [300, 120, 300] : [500, 150, 500, 150, 500]); } catch (x) {}
 }
-q("btnSonido").onclick = () => { sonido = !sonido; localStorage.setItem("sonido", sonido ? "1" : "0"); pintarSonido(); if (sonido) sonar(); };
+
+// ---------- alarma a pantalla completa + número en el ícono + título que parpadea ----------
+function alarma(titulo, texto, ruta, tipo = "aviso") {
+  sonar(tipo);
+  const a = q("alarma");
+  a.className = "alarma on " + (tipo === "cerca" ? "amarilla" : "verde");
+  a.querySelector(".al-t").textContent = titulo;
+  a.querySelector(".al-x").textContent = texto || "";
+  q("alVer").onclick = () => { a.className = "alarma"; if (ruta) ir(ruta); };
+  q("alCerrar").onclick = () => { a.className = "alarma"; };
+  if (document.hidden) parpadearTitulo(titulo);
+}
+let tituloBase = document.title, tituloTimer = null;
+function parpadearTitulo(t) {
+  clearInterval(tituloTimer); let on = false;
+  tituloTimer = setInterval(() => { on = !on; document.title = on ? "🔔 " + t : tituloBase; }, 900);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearInterval(tituloTimer); document.title = tituloBase; } });
+function ponerInsignia(n) {
+  try {
+    if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n);
+    else if (navigator.clearAppBadge) navigator.clearAppBadge();
+  } catch (x) {}
+}
+q("btnSonido").onclick = () => { sonido = !sonido; localStorage.setItem("sonido", sonido ? "1" : "0"); pintarSonido(); pintarEstadoAvisos(); if (sonido) sonar("prueba"); };
 document.addEventListener("pointerdown", () => { if (sonido && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) {} } }, {once: true});
 pintarSonido();
 
@@ -72,8 +103,8 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
   if (window.OneSignal) return;   // con OneSignal las notificaciones llegan del servidor (no repetir)
   try {
     const reg = await navigator.serviceWorker.ready;
-    reg.showNotification(titulo, {body: cuerpo, icon: "icono-192.png", badge: "icono-192.png", tag: etiqueta,
-      data: {url: location.pathname + "#" + (ruta || "inicio")}, vibrate: [120, 60, 120]});
+    reg.showNotification(titulo, {body: cuerpo, icon: "icono-192.png", badge: "insignia-96.png", tag: etiqueta,
+      renotify: true, requireInteraction: true, data: {url: location.pathname + "#" + (ruta || "inicio")}, vibrate: [500, 150, 500, 150, 500]});
   } catch (x) {}
 }
 
@@ -99,9 +130,10 @@ function avisarNuevas() {
   for (const a of E.alertas) {
     if (vistas.has(a.id) || oculto(a.mercado)) continue;
     vistas.add(a.id);
+    if (a.hasta && T(a.hasta) < Date.now()) continue;   // ya venció: no despertar a nadie
     const txt = `${a.tipo === "cerca" ? "⏳ Atenta" : "🔔 Ahora"}: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
-    sonar(a.tipo === "cerca" ? "cerca" : "aviso");
-    toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id));
+    if (a.tipo === "cerca") { sonar("cerca"); toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id)); }
+    else alarma(txt, a.texto || "Vale solo unos minutos.", "senal/" + encodeURIComponent(a.id), "aviso");
     notificar(txt, a.tipo === "cerca" ? `Se acerca: espera a que ${a.regla || "se confirme"}.` : a.texto, "senal/" + encodeURIComponent(a.id), a.id);
   }
   localStorage.setItem("alertasVistas", JSON.stringify([...vistas].slice(-300)));
@@ -249,6 +281,9 @@ function pintar() {
   q("nMerc").textContent = E.mercado_abierto ? abiertos.length : "0";
   const {al, hor} = todas();
   q("nProx").textContent = al.length ? al.length + " ya" : hor.length;
+  // número en el ícono de la app: señales activas + horarios en los próximos 15 min
+  const pronto = hor.filter(p => T(p.entrada) - Date.now() < 15 * 60000).length;
+  ponerInsignia(al.filter(a => a.tipo !== "cerca").length + pronto);
   pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso();
   const r = ruta();
   if (r[0] === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
@@ -537,7 +572,7 @@ function tic() {
     for (const [lim, nombre] of [[900, "15 min"]]) {
       if (s <= lim && s > lim - 60) recordar(p.id + "|" + lim, () => { sonar("cerca"); toast(`⏰ En ${nombre}: ${txt}`, r); notificar(`⏰ En ${nombre}: ${p.mercado}`, txt, r, p.id + lim); });
     }
-    if (s <= 60 && s > 0) recordar(p.id + "|60", () => { sonar("ya"); toast(`🟢 ¡Prepárate! ${txt} · entra en 1 min`, r); notificar(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, p.id + "60"); });
+    if (s <= 60 && s > 0) recordar(p.id + "|60", () => { alarma(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, "ya"); notificar(`🟢 Entra en 1 min: ${p.mercado}`, txt, r, p.id + "60"); });
   }
 }
 setInterval(tic, 500);
@@ -555,11 +590,23 @@ function pintarNoti() {
     } else caja.hidden = true;
     return;
   }
-  caja.hidden = Notification.permission !== "default";
+  const suscrito = !window.OneSignal || OneSignal.User?.PushSubscription?.optedIn !== false;
+  caja.hidden = Notification.permission === "granted" && suscrito;
+  const t = caja.querySelector(".t");
+  if (Notification.permission === "denied") {
+    t.innerHTML = "<b>Las notificaciones están bloqueadas</b><br><span class='sub' style='margin:0'>Toca el candado 🔒 junto a la dirección (o Ajustes del teléfono → Notificaciones → Lector) y permítelas. Sin eso no te llegan los avisos con la app cerrada.</span>";
+    q("btnNoti").hidden = true;
+  } else if (Notification.permission === "granted" && !suscrito) {
+    t.innerHTML = "<b>Falta un paso para recibir avisos</b><br><span class='sub' style='margin:0'>Este teléfono tiene permiso pero aún no está inscrito para recibir avisos con la app cerrada.</span>";
+    q("btnNoti").hidden = false; q("btnNoti").textContent = "Inscribir";
+  }
 }
 q("btnNoti").onclick = async () => {
   sonar();
-  if (ONESIGNAL_APP_ID && window.OneSignal) { try { await OneSignal.Notifications.requestPermission(); } catch (x) {} }
+  if (ONESIGNAL_APP_ID && window.OneSignal) {
+    try { await OneSignal.Notifications.requestPermission(); } catch (x) {}
+    try { if (Notification.permission === "granted") await OneSignal.User.PushSubscription.optIn(); } catch (x) {}
+  }
   else { try { await Notification.requestPermission(); } catch (x) {} }
   pintarNoti();
   if (Notification.permission === "granted") { toast("✅ Listo: te aviso 15 min y 1 min antes, y cuando algo se acerque."); notificar("✅ Avisos activados", "Así se verán los avisos del Lector.", "inicio", "prueba"); }
@@ -573,11 +620,36 @@ if (ONESIGNAL_APP_ID) {
       await OS.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: "lector-de-mercado/sw.js",
         serviceWorkerParam: {scope: "/lector-de-mercado/"}, notifyButton: {enable: false}, autoResubscribe: true,
         welcomeNotification: {title: "Lector de Mercado", message: "¡Listo! Te avisaremos antes de cada oportunidad."}});
-      window.OneSignal = OS; pintarNoti();
+      window.OneSignal = OS; pintarNoti(); pintarEstadoAvisos();
+      OS.User.PushSubscription.addEventListener("change", () => { pintarNoti(); pintarEstadoAvisos(); });
     } catch (x) { console.warn("OneSignal", x); }
   });
 }
 pintarNoti();
+
+// estado de los avisos en este teléfono + botón de prueba
+function pintarEstadoAvisos() {
+  const el = q("estadoAvisos"); if (!el) return;
+  const per = !("Notification" in window) ? "no" : Notification.permission;
+  const ins = window.OneSignal ? OneSignal.User?.PushSubscription?.optedIn : null;
+  const fila = (ok, txt) => `<div>${ok ? "✅" : "❌"} ${txt}</div>`;
+  el.innerHTML = fila(sonido, "Sonido en la app " + (sonido ? "activado" : "apagado (toca 🔕 arriba)")) +
+    fila(per === "granted", per === "granted" ? "Permiso de notificaciones" : per === "denied" ? "Notificaciones bloqueadas en este teléfono" : per === "no" ? (esIOS ? "En iPhone: instala la app y ábrela desde su ícono" : "Este navegador no tiene notificaciones") : "Falta dar permiso de notificaciones") +
+    fila(ins === true, ins === true ? "Inscrito: te llegan con la app cerrada" : ins === false ? "No inscrito todavía para avisos con la app cerrada" : "Conectando con el servicio de avisos…") +
+    fila(enAppInstalada, enAppInstalada ? "App instalada" : "Mejor instalada: los avisos llegan más seguros");
+}
+q("btnProbar").onclick = async () => {
+  if (!sonido) { sonido = true; localStorage.setItem("sonido", "1"); pintarSonido(); }
+  alarma("🔔 Así suena una señal", "Si no escuchaste nada, sube el volumen del teléfono y quita el modo silencio.", null, "aviso");
+  if ("Notification" in window && Notification.permission === "granted") {
+    try { const reg = await navigator.serviceWorker.ready;
+      reg.showNotification("🔔 Prueba del Lector", {body: "Así te llega un aviso con la app cerrada.", icon: "icono-192.png", badge: "insignia-96.png",
+        tag: "prueba", renotify: true, requireInteraction: true, vibrate: [500, 150, 500, 150, 500], data: {url: location.pathname + "#inicio"}}); } catch (x) {}
+  }
+  ponerInsignia(1); setTimeout(() => { if (E) pintar(); else ponerInsignia(0); }, 8000);
+  pintarEstadoAvisos();
+};
+pintarEstadoAvisos();
 
 // ---------- arranque ----------
 mostrar();
