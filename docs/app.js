@@ -3,6 +3,7 @@
 // Solo análisis educativo: no opera en ningún broker.
 (() => {
 const URL_ESTADO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/estado.json";
+const URL_CRIPTO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/cripto.json";
 const URL_DESC = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/descubrimientos.json";
 const ONESIGNAL_APP_ID = "6ce3c065-308f-441a-93df-3530433f5234";   // OneSignal (Web, integración "Custom code")
 const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m", r30: "🧲 Rebote 30m"};
@@ -47,6 +48,7 @@ const TIPOS_AV = [
   ["h5", "⏳ Aviso 5 min antes y \"se acerca\""],
   ["ganada", "🏆 Operaciones ganadas (miembros)"],
   ["perdida", "❌ Operaciones perdidas (miembros)"],
+  ["cripto", "🌙 Cripto 24/7 (en prueba)"],
 ];
 const quiere = t => localStorage.getItem("av_" + t) !== "0";
 function sincronizarEtiquetas() {   // la app cerrada recibe solo los tipos encendidos
@@ -348,6 +350,77 @@ function pintarImpulso() {
   tic();
 }
 
+
+// ---------- 🌙 Fuera de horario: cripto real 24/7 (en prueba) ----------
+let C = null;
+const nf = x => Number(x).toLocaleString("es-CO", {maximumFractionDigits: 2});
+const vistasC = new Set(JSON.parse(localStorage.getItem("vistasCripto") || "[]"));
+async function cargarCripto() {
+  try { const r = await fetch(URL_CRIPTO + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"}); if (r.ok) C = await r.json(); } catch (x) {}
+  if (!C) return;
+  const ahora = Date.now();
+  for (const a of C.activas || []) {
+    if (vistasC.has(a.id)) continue;
+    vistasC.add(a.id);
+    if (T(a.hasta) < ahora || !quiere("cripto")) continue;
+    const txt = `🌙 Ahora: ${a.moneda} ${flecha(a.dir)} 10 min`;
+    alarma(txt, `Rompió el ${a.dir === "PUT" ? "techo" : "piso"} de 5 h. ${Math.round(C.estudio.prueba)}% en datos nuevos. 🧪 En prueba.`, "cripto", "senal");
+    notificar(txt, "Vale ~2 min. 🧪 En prueba.", "cripto", a.id);
+  }
+  localStorage.setItem("vistasCripto", JSON.stringify([...vistasC].slice(-200)));
+  pintarCripto();
+}
+function chispa(m) {   // mini gráfico: cierres de 6 h + techo y piso de 5 h
+  const v = m.velas || []; if (v.length < 2) return "";
+  const W = 320, H = 90, xs = v.map(x => x[4]);
+  const lo = Math.min(m.piso, ...xs), hi = Math.max(m.techo, ...xs), Y = y => H - 6 - (y - lo) / (hi - lo || 1) * (H - 12);
+  const pts = xs.map((y, i) => `${(i / (xs.length - 1) * W).toFixed(1)},${Y(y).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" class="chispa" preserveAspectRatio="none">
+    <line x1="0" x2="${W}" y1="${Y(m.techo)}" y2="${Y(m.techo)}" stroke="#ea3943" stroke-dasharray="5 4"/>
+    <line x1="0" x2="${W}" y1="${Y(m.piso)}" y2="${Y(m.piso)}" stroke="#16c784" stroke-dasharray="5 4"/>
+    <polyline points="${pts}" fill="none" stroke="#d4af37" stroke-width="2"/></svg>`;
+}
+function pintarCripto() {
+  const el = q("criptoCuerpo"); if (!el) return;
+  const nC = q("nCripto");
+  if (!C) { el.innerHTML = '<div class="vacio">Cargando…</div>'; return; }
+  const ahora = Date.now(), R = C.registro || {}, e = C.estudio;
+  const act = (C.activas || []).filter(a => T(a.hasta) > ahora);
+  if (nC) nC.textContent = act.length ? act.length + " ya" : (R.n ? Math.round(R.pct) + "%" : "🧪");
+  const min = Math.round((ahora - T(C.generado)) / 60000);
+  let caja;
+  if (act.length) {
+    const a = act[0];
+    caja = `🌙 ${esc(a.moneda)} <span class="dir-${a.dir === "CALL" ? "call" : "put"}">${flecha(a.dir)}</span> 10 min · ENTRA YA
+      <div class="grande" data-t="${T(a.hasta)}" data-ya="ventana cerrada: ya no">—</div>a cualquier precio, vence a las <b>${hora(T(a.vela) + 600000)}</b>`;
+  } else {
+    const cer = (C.monedas || []).find(m => m.cerca);
+    caja = cer ? `⏳ ATENTA · ${esc(cer.nombre)} está cerca del ${cer.cerca} de 5 h<div class="grande" style="font-size:1.6rem">${cer.cerca === "techo" ? "si lo rompe → ⬇️ PUT" : "si lo rompe → ⬆️ CALL"}</div>la señal sale al cierre de la vela de 5 min`
+      : `👀 ESPERANDO · próxima revisión en<div class="grande" data-t="${Math.ceil((ahora + 1000) / 300000) * 300000 + 60000}" data-ya="en cualquier momento">—</div>unas ${e.por_dia} señales al día entre las dos, a cualquier hora`;
+  }
+  const mon = (C.monedas || []).map(m => m.error ? `<div class="vacio">${esc(m.nombre)}: sin datos ahora</div>` : `
+    <div class="caja"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(m.nombre)}</b><b style="font-variant-numeric:tabular-nums">${m.precio.toLocaleString("es-CO")}</b></div>
+      ${chispa(m)}<div class="sub" style="margin:4px 0 0">🔴 techo 5 h ${m.techo.toLocaleString("es-CO")} · 🟢 piso ${m.piso.toLocaleString("es-CO")}${m.cerca ? ` · <b style="color:var(--amarillo)">cerca del ${m.cerca}</b>` : ""}</div></div>`).join("");
+  const res = (R.ultimas || []).slice(0, 25).map(o => `<div class="item ${o.resultado === "gano" ? "i-call" : o.resultado ? "i-put" : "cerca"}" style="cursor:default">
+    <div class="izq"><div class="t1">${esc(o.moneda)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 10 min</div>
+    <div class="t2">${dia(T(o.vela))} ${hora(T(o.vela))} · entrada ${nf(o.entrada)}${o.salida != null ? " → " + nf(o.salida) : ""}</div></div>
+    <div class="der"><b>${o.resultado === "gano" ? "✅" : o.resultado ? "❌" : "⏳"}</b></div></div>`).join("");
+  const pr = R.n ? `${R.g} de ${R.n} = <b style="color:${R.pct >= C.equilibrio ? "var(--verde)" : "var(--rojo)"}">${R.pct}%</b> (equilibrio ${C.equilibrio}%)` : "todavía sin operaciones cerradas";
+  el.innerHTML = `<div class="reloj-caja"${act.length ? ` data-urge="${T(act[0].hasta)}"` : ""}>${caja}</div>
+    <div class="aviso-imp">🧪 <b>En prueba.</b> En el estudio: ${e.prueba}% en meses que no se usaron para elegirla (${e.n_prueba} casos), ${e.tarde1m}% entrando 1 min tarde, ${e.meses} meses ganando.
+      <b>En vivo:</b> ${pr}.</div>
+    ${mon}
+    <div class="caja"><h3>📋 La regla</h3>
+      <p style="margin:0">Cuando una vela de 5 min de Bitcoin o Ethereum <b>cierra por encima del techo</b> de las últimas 5 horas → <b>⬇️ PUT</b>.
+      Si <b>cierra por debajo del piso</b> → <b>⬆️ CALL</b>. Vence en <b>10 min</b>. Entra en cuanto llegue el aviso, al precio que haya: esperar un mejor precio no ayudó.</p>
+      <p style="margin:8px 0 0">En Exnova usa <b>Bitcoin</b> o <b>Ethereum</b> sin la etiqueta OTC (pago 86%). Si no hay vencimiento de 10 min, sáltala: no cambies el vencimiento.
+      Sirve de día, de noche y fines de semana (${esc(e.detalle)}).</p>
+      <p style="margin:8px 0 0">No dobles después de perder; 1% de tu cuenta por operación. El precio del bot viene de ${esc(C.fuente || "Binance")} y puede diferir un poco del de Exnova.</p></div>
+    <div class="seccion">Registro en vivo (público, en prueba)</div><div class="lista">${res || '<div class="vacio">Aún no hay señales desde el arranque.</div>'}</div>
+    <p class="nota">Revisado ${min <= 0 ? "ahora" : "hace " + min + " min"}. Solo análisis educativo, no es consejo financiero.</p>`;
+  tic();
+}
+
 // ---------- pintar ----------
 function pintar() {
   const gen = T(E.generado), min = Math.round((Date.now() - gen) / 60000);
@@ -644,7 +717,7 @@ function dibujar(cv, o, m) {
 }
 
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "impulso"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "impulso", "cripto"];
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
@@ -657,6 +730,7 @@ function mostrar() {
   if (E && p === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (E && p === "estrategia") pintarEstrategia(r[1]);
   if (p === "descubrimientos" && !desc) cargarDesc().then(pintarDesc);
+  if (p === "cripto") cargarCripto();
   if (p === "impulso" || (p === "senal" && (r[1] || "").startsWith("imp"))) cargarImp();
   window.scrollTo(0, 0);
   tic();
@@ -741,7 +815,7 @@ if (ONESIGNAL_APP_ID) {
       OS.Notifications.addEventListener("foregroundWillDisplay", ev => {
         const n = ev.notification || {}, tipo = (n.additionalData || {}).tipo || "senal";
         const ruta = (n.launchURL || "").split("#")[1] || null;
-        if (tipo === "ganada" || tipo === "perdida" || tipo === "senal") alarma(n.title || "", n.body || "", ruta, tipo);
+        if (["ganada", "perdida", "senal", "cripto"].includes(tipo)) alarma(n.title || "", n.body || "", ruta, tipo === "cripto" ? "senal" : tipo);
         else sonar(tipo === "prueba" ? "prueba" : "previo");
       });
       OS.User.PushSubscription.addEventListener("change", () => { pintarNoti(); pintarEstadoAvisos(); });
@@ -792,6 +866,8 @@ mostrar();
 cargar();
 if (sonidoImp) cargarImp();
 setInterval(() => { if (!document.hidden) cargar(); }, 60000);
+cargarCripto();
+setInterval(() => { if (!document.hidden && (quiere("cripto") || ruta()[0] === "cripto")) cargarCripto(); }, 60000);
 setInterval(() => { const p = ruta(); if (!document.hidden && (sonidoImp || p[0] === "impulso" || (p[0] === "senal" && (p[1] || "").startsWith("imp")))) cargarImp(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 // el registro de miembros avisa cuando se abre, para mostrar el % en vivo en Estrategias

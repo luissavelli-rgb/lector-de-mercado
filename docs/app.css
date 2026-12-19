@@ -188,3 +188,5 @@ body{color:var(--blanco);font-family:system-ui,-apple-system,"Segoe UI",Roboto,s
 
 .riesgo-caja{border-radius:14px;padding:10px 14px;margin:0 0 12px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);font-size:.92rem;line-height:1.45}
 .riesgo-caja.pausa{background:rgba(245,197,24,.12);border-color:var(--amarillo)}
+
+.chispa{width:100%;height:90px;display:block;margin-top:8px}
