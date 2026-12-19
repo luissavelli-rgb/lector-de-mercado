@@ -1,0 +1,36 @@
+name: Investigación cripto 24-7
+
+on:
+  push:
+    branches: [claude/project-thread-q750dm]
+    paths: [investigacion/cripto.py, .github/workflows/cripto.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  investigar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: dia
+        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: datos_cache
+          key: cripto1m-${{ steps.dia.outputs.hoy }}
+      - run: python investigacion/cripto.py 300
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/cripto_resultados.md investigacion/cripto_resultados.csv
+          git commit -q -m "Resultados: cripto 24-7" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
