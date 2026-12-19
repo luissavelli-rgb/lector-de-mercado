@@ -60,5 +60,15 @@ Aprende con la prueba (todas las medidas de segundos + marcos mayores + estrateg
 
 - Con segundos + marcos mayores: AUC **0.531**; el tercio que más le gusta gana **61.7%** (980) vs 57.8% todas (3190).
 - Solo marcos mayores (sin segundos): AUC 0.531; su tercio favorito gana 61.0% (1058).
+- Solo segundos: AUC 0.519; su tercio favorito gana 61.7% (1043).
 - Placebo (aprende con resultados barajados): AUC 0.507.
+
+Dentro de cada estrategia (lo que importa: ¿ayuda a elegir CUÁLES señales de una misma estrategia tomar?). Cada celda: AUC · acierto del tercio favorito (n) vs todas.
+
+| Estrategia | Solo segundos | Solo marcos mayores | Todo junto |
+|---|---|---|---|
+| ⏰ Horarios | 0.490 · 62.0% (297) vs 63.3% | 0.513 · 64.1% (290) vs 63.3% | 0.523 · 64.8% (287) vs 63.3% |
+| ⚡ Vela gigante | 0.460 · 60.4% (106) vs 59.0% | 0.496 · 59.2% (120) vs 59.0% | 0.438 · 53.4% (118) vs 59.0% |
+| 🔄 Rebote 15m | 0.499 · 56.8% (495) vs 54.6% | 0.508 · 55.1% (485) vs 54.6% | 0.518 · 55.4% (437) vs 54.6% |
+| 🧲 Rebote 30m | 0.512 · 59.5% (158) vs 56.2% | 0.532 · 60.4% (149) vs 56.2% | 0.550 · 63.2% (152) vs 56.2% |
 
