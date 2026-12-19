@@ -361,6 +361,52 @@ function pintarImpulso() {
 }
 
 
+// ---------- 📈 prueba de una operación: el gráfico de lo que pasó (entrada, color y cierre) ----------
+window.verOperacion = function (o) {
+  const gano = o.resultado === "gano", col = gano ? "#16c784" : "#ea3943", fmt = o.fmt || (v => nf(v));
+  const te = T(o.entrada), tv = T(o.vence);
+  q("poTit").innerHTML = `${gano ? "✅ Ganada" : "❌ Perdida"} · ${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min`;
+  q("poTxt").innerHTML = `${o.grupo ? esc(o.grupo) + " · " : ""}Entró ${dia(te)} a las <b>${hora(te)}</b> en <b>${fmt(o.pe)}</b> y cerró a las <b>${hora(tv)}</b> en <b>${fmt(o.ps)}</b>:
+    el precio ${o.ps > o.pe ? "subió" : o.ps < o.pe ? "bajó" : "quedó igual"}${o.ps === o.pe ? " (empate = pérdida)" : ""}, y la señal era ${o.dir === "CALL" ? "⬆️ CALL (que suba)" : "⬇️ PUT (que baje)"}.
+    ${o.velas && o.velas.length ? "Velas de 5 min reales de ese momento." : "Las velas de esta operación todavía no están guardadas: se ven solo la entrada y el cierre."}`;
+  q("pruebaOp").classList.add("on");
+  const cv = q("poLienzo"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext("2d"); c.scale(dpr, dpr); c.clearRect(0, 0, W, H);
+  const v = (o.velas || []).map(x => ({t: x[0] * 60000, o: x[1], h: x[2], l: x[3], c: x[4]}));
+  const t0 = v.length ? v[0].t : te - 15 * 60000, t1 = v.length ? v[v.length - 1].t + 300000 : tv + 5 * 60000;
+  let lo = Math.min(o.pe, o.ps, ...v.map(x => x.l)), hi = Math.max(o.pe, o.ps, ...v.map(x => x.h));
+  const pad = (hi - lo) * 0.15 || Math.abs(o.pe) * 0.0005; lo -= pad; hi += pad;
+  const L = 8, R = 66, A = 14, B = 34;
+  const X = t => L + (t - t0) / (t1 - t0) * (W - L - R), Y = p => A + (hi - p) / (hi - lo) * (H - A - B);
+  c.fillStyle = col + "26"; c.fillRect(X(te), A, X(tv) - X(te), H - A - B);   // la operación, del color del resultado
+  c.font = "11px system-ui"; c.fillStyle = "#9fb0cf";
+  for (let k = 0; k <= 3; k++) { const p = lo + (hi - lo) * k / 3; c.fillText(fmt(p), W - R + 4, Y(p) + 4); }
+  const ancho = Math.max(3, (X(t0 + 300000) - X(t0)) * 0.65);
+  for (const x of v) {   // velas: verde si subió, roja si bajó
+    const cx = X(x.t + 150000), s = x.c >= x.o;
+    c.strokeStyle = c.fillStyle = s ? "#16c784" : "#ea3943"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(cx, Y(x.h)); c.lineTo(cx, Y(x.l)); c.stroke();
+    c.fillRect(cx - ancho / 2, Y(Math.max(x.o, x.c)), ancho, Math.max(1.5, Math.abs(Y(x.o) - Y(x.c))));
+  }
+  c.setLineDash([6, 4]); c.strokeStyle = "#f5d77a"; c.lineWidth = 1.5;   // precio de entrada
+  c.beginPath(); c.moveTo(X(te), Y(o.pe)); c.lineTo(X(tv), Y(o.pe)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = "#f8fafc55"; c.lineWidth = 1;
+  [te, tv].forEach(t => { c.beginPath(); c.moveTo(X(t), A); c.lineTo(X(t), H - B); c.stroke(); });
+  c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(X(te), Y(o.pe)); c.lineTo(X(tv), Y(o.ps)); c.stroke();
+  const punto = (t, p, f) => { c.fillStyle = f; c.beginPath(); c.arc(X(t), Y(p), 6, 0, 7); c.fill(); c.strokeStyle = "#0a1630"; c.lineWidth = 2; c.stroke(); };
+  punto(te, o.pe, "#f5d77a"); punto(tv, o.ps, col);
+  const sube = o.dir === "CALL", ax = X(te) - 14, ay = Y(o.pe);   // flecha de la dirección
+  c.fillStyle = sube ? "#16c784" : "#ea3943"; c.beginPath();
+  c.moveTo(ax, ay + (sube ? -22 : 22)); c.lineTo(ax - 7, ay + (sube ? -10 : 10)); c.lineTo(ax + 7, ay + (sube ? -10 : 10)); c.closePath(); c.fill();
+  c.fillStyle = "#f8fafc"; c.font = "bold 11px system-ui";
+  const te_ = "▲ Entrada " + hora(te), tc = "▲ Cierre " + hora(tv);   // en dos renglones: no se pisan
+  c.fillStyle = "#f5d77a"; c.fillText(te_, Math.min(Math.max(2, X(te) - 6), W - c.measureText(te_).width - 2), H - 20);
+  c.fillStyle = col; c.fillText(tc, Math.min(Math.max(2, X(tv) - 6), W - c.measureText(tc).width - 2), H - 5);
+};
+q("poCerrar").onclick = () => q("pruebaOp").classList.remove("on");
+q("pruebaOp").onclick = ev => { if (ev.target === q("pruebaOp")) q("pruebaOp").classList.remove("on"); };
+
 // ---------- 🔔 "Avísame con alarma fuerte": la persona sigue un "prepárate" concreto ----------
 // Etiquetas en OneSignal: sigo = "estrategia|mercado", sigo_t = hora (s). El bot manda a quien la tenga un
 // aviso aparte "¡SE ACTIVÓ!" cuando sale el gatillo (vale 1 h). Cuántos lo reciben = cuántos lo pidieron.
@@ -448,10 +494,10 @@ function pintarCripto() {
   const mon = (C.monedas || []).map(m => m.error ? `<div class="vacio">${esc(m.nombre)}: sin datos ahora</div>` : `
     <div class="caja"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(m.nombre)}</b><b style="font-variant-numeric:tabular-nums">${m.precio.toLocaleString("es-CO")}</b></div>
       ${chispa(m)}<div class="sub" style="margin:4px 0 0">🔴 techo 5 h ${m.techo.toLocaleString("es-CO")} · 🟢 piso ${m.piso.toLocaleString("es-CO")}${m.cerca ? ` · <b style="color:var(--amarillo)">cerca del ${m.cerca}</b>` : ""}</div>${m.cerca ? botonSeguir("cri|" + m.nombre) : ""}</div>`).join("");
-  const res = (R.ultimas || []).slice(0, 25).map(o => `<div class="item ${o.resultado === "gano" ? "i-call" : o.resultado ? "i-put" : "cerca"}" style="cursor:default">
+  const res = (R.ultimas || []).slice(0, 25).map((o, i) => `<div class="item ${o.resultado === "gano" ? "i-call" : o.resultado ? "i-put" : "cerca"}"${o.resultado ? ` data-crop="${i}"` : ' style="cursor:default"'}>
     <div class="izq"><div class="t1">${esc(o.moneda)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 10 min</div>
     <div class="t2">${dia(T(o.vela))} ${hora(T(o.vela))} · entrada ${nf(o.entrada)}${o.salida != null ? " → " + nf(o.salida) : ""}</div></div>
-    <div class="der"><b>${o.resultado === "gano" ? "✅" : o.resultado ? "❌" : "⏳"}</b></div></div>`).join("");
+    <div class="der"><b>${o.resultado === "gano" ? "✅" : o.resultado ? "❌" : "⏳"}</b>${o.resultado ? "<small>📈 ver</small>" : ""}</div></div>`).join("");
   const pr = R.n ? `${R.g} de ${R.n} = <b style="color:${R.pct >= C.equilibrio ? "var(--verde)" : "var(--rojo)"}">${R.pct}%</b> (equilibrio ${C.equilibrio}%)` : "todavía sin operaciones cerradas";
   el.innerHTML = `<div class="reloj-caja"${act.length ? ` data-urge="${T(act[0].hasta)}"` : ""}>${caja}</div>
     <div class="aviso-imp">🧪 <b>En prueba.</b> En el estudio: ${e.prueba}% en meses que no se usaron para elegirla (${e.n_prueba} casos), ${e.tarde1m}% entrando 1 min tarde, ${e.meses} meses ganando.
@@ -465,6 +511,11 @@ function pintarCripto() {
       <p style="margin:8px 0 0">No dobles después de perder; 1% de tu cuenta por operación. El precio del bot viene de ${esc(C.fuente || "Binance")} y puede diferir un poco del de Exnova.</p></div>
     <div class="seccion">Registro en vivo (público, en prueba)</div><div class="lista">${res || '<div class="vacio">Aún no hay señales desde el arranque.</div>'}</div>
     <p class="nota">Revisado ${min <= 0 ? "ahora" : "hace " + min + " min"}. Solo análisis educativo, no es consejo financiero.</p>`;
+  el.querySelectorAll("[data-crop]").forEach(b => b.onclick = () => {
+    const o = R.ultimas[+b.dataset.crop];
+    window.verOperacion({mercado: o.moneda, dir: o.dir, min: 10, grupo: "🌙 Rebote cripto", entrada: o.vela, vence: o.vence,
+      pe: o.entrada, ps: o.salida, resultado: o.resultado, velas: o.velas});
+  });
   tic();
 }
 

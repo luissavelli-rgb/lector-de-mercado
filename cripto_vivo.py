@@ -64,8 +64,10 @@ def velas(nombre, ahora):
                 df.index = pd.to_datetime(df.t.astype("int64"), unit="ms", utc=True)
             df = df[["open", "high", "low", "close"]].astype(float).sort_index()
             df = df[~df.index.duplicated()]
-            df = df[df.index + pd.Timedelta(minutes=5) <= ahora]
+            vivo = float(df.close.iloc[-1])                     # precio de la vela de 5 min en curso
+            df = df[df.index + pd.Timedelta(minutes=5) <= ahora]   # las señales usan solo velas cerradas
             if len(df) > N + 5:
+                df.attrs["vivo"] = vivo
                 return df, fuente
         except Exception as x:
             print(f"  {nombre}: {fuente} falló: {x!r}"[:200])
@@ -114,6 +116,12 @@ def actualizar_registro(reg, nombre, df):
                 o["salida"] = float(p1)
                 sube = p1 > o["entrada"]
                 o["resultado"] = "gano" if (sube if o["dir"] == "CALL" else p1 < o["entrada"]) else "perdio"
+        if o["moneda"] == nombre and o["resultado"] and not o.get("velas"):   # prueba: velas de 5 min alrededor
+            v, d = pd.Timestamp(o["vela"]), MONEDAS[nombre][2]
+            x = df[(df.index >= v - pd.Timedelta(minutes=35)) & (df.index < pd.Timestamp(o["vence"]) + pd.Timedelta(minutes=10))]
+            if len(x) and x.index[-1] + pd.Timedelta(minutes=5) >= pd.Timestamp(o["vence"]) + pd.Timedelta(minutes=10):
+                o["velas"] = [[int(t.timestamp() // 60), *(round(float(y), d) for y in r)]
+                              for t, r in zip(x.index, x[["open", "high", "low", "close"]].values)]
     return nuevas
 
 
@@ -189,7 +197,7 @@ def main():
         fuentes.add(fuente)
         n = actualizar_registro(reg, nombre, df)
         u = df.iloc[-N:]
-        techo, piso, precio, atr = float(u.high.max()), float(u.low.min()), float(df.close.iloc[-1]), _atr(df)
+        techo, piso, precio, atr = float(u.high.max()), float(u.low.min()), float(df.attrs.get("vivo", df.close.iloc[-1])), _atr(df)
         cerca = "techo" if techo - precio < CERCA_ATR * atr else "piso" if precio - piso < CERCA_ATR * atr else None
         monedas.append({"nombre": nombre, "dec": dec, "precio": round(precio, dec), "techo": round(techo, dec),
                         "piso": round(piso, dec), "atr": round(atr, dec), "cerca": cerca, "ultima": _iso(df.index[-1] + pd.Timedelta(minutes=5)),

@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=20">
+<link rel="stylesheet" href="app.css?v=21">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -346,10 +346,15 @@ function pintar() {
      <span class="${o.dir === "CALL" ? "call" : "put"}">${o.dir} ${o.min} min</span> · entrada ${bog(o.entrada)} a ${precio(o.precio_entrada, o.mercado)} · vence ${bog(o.vence)}</div>`).join("");
 
   const lista = [...hechas.slice(-100)].reverse();
-  $("lista").innerHTML = "<tr><th>Entrada (Bogotá)</th><th>Señal</th><th>Precio</th><th></th></tr>" + (lista.length ? lista.map(o =>
-    `<tr><td>${bog(o.entrada)}</td><td>${o.mercado}<br><span class="${o.dir === "CALL" ? "call" : "put"}">${o.dir} ${o.min} min</span>
+  $("lista").innerHTML = "<tr><th>Entrada (Bogotá)</th><th>Señal</th><th>Precio</th><th></th></tr>" + (lista.length ? lista.map((o, i) =>
+    `<tr class="op-fila" data-op="${i}"><td>${bog(o.entrada)}</td><td>${o.mercado}<br><span class="${o.dir === "CALL" ? "call" : "put"}">${o.dir} ${o.min} min</span>
      <span class="suave">${o.grupo.split(" ")[0]}</span></td><td>${precio(o.precio_entrada, o.mercado)}<br>→ ${precio(o.precio_salida, o.mercado)}</td>
-     <td style="font-size:1.2rem">${o.resultado === "gano" ? "✅" : "❌"}</td></tr>`).join("") : `<tr><td colspan="4" class="suave">Sin operaciones cerradas todavía.</td></tr>`);
+     <td style="font-size:1.2rem">${o.resultado === "gano" ? "✅" : "❌"}<br><span class="suave" style="font-size:.7rem">📈 ver</span></td></tr>`).join("") : `<tr><td colspan="4" class="suave">Sin operaciones cerradas todavía.</td></tr>`);
+  $("lista").querySelectorAll("[data-op]").forEach(tr => tr.onclick = () => {
+    const o = lista[+tr.dataset.op];
+    if (window.verOperacion) window.verOperacion({mercado: o.mercado, dir: o.dir, min: o.min, grupo: o.grupo, entrada: o.entrada, vence: o.vence,
+      pe: o.precio_entrada, ps: o.precio_salida, resultado: o.resultado, velas: o.velas, fmt: v => precio(v, o.mercado)});
+  });
 }
 function curva(lista) {
   const p = pago() / 100; let s = 0; const ys = [0];
@@ -445,10 +450,14 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <div class="toast" id="toast"></div>
+<div class="prueba-op" id="pruebaOp" role="dialog" aria-modal="true">
+  <div class="po-caja"><div class="po-tit" id="poTit"></div><canvas id="poLienzo"></canvas>
+    <div class="po-txt" id="poTxt"></div><button class="btn-oro" id="poCerrar" type="button" style="width:100%">Cerrar</button></div>
+</div>
 <div class="alarma" id="alarma" role="alertdialog" aria-live="assertive">
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
