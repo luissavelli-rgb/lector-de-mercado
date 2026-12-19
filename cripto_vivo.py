@@ -128,9 +128,10 @@ def resumen(ops):
             "pendientes": sum(o["resultado"] is None for o in ops), "por_moneda": por}
 
 
-def avisar(activas, ruta_env, ahora):
+def avisar(activas, monedas, ruta_env, ahora):
     clave = os.environ.get("ONESIGNAL_KEY", "")
-    if not clave or not activas:
+    cercas = [m for m in monedas if m.get("cerca")]
+    if not clave or not (activas or cercas):
         return
     import notify   # mismo envío que el resto de avisos (filtro por etiqueta no_cripto)
     env = json.loads(ruta_env.read_text()) if ruta_env.exists() else {}
@@ -142,8 +143,35 @@ def avisar(activas, ruta_env, ahora):
                f"Acertó {ESTUDIO['prueba']:.0f}% en datos nuevos. Vale ~2 min. 🧪 En prueba.")
         if notify.enviar(clave, tit, txt, "cripto", ttl=240, tema=a["id"], tipo="cripto"):
             env[a["id"]] = ahora.isoformat()
+            notify.seguidores(clave, "cri|" + a["moneda"], f"{a['moneda']} {notify.flecha(a['dir'])} 10 min",
+                              "Rompió el nivel: entra ya, al precio que haya. 🧪 En prueba.", "cripto", ahora, tema=a["id"])
+    disparadas = {a["moneda"] for a in activas}
+    for k in [k for k in env if k.startswith("prep|")]:   # ✋ el precio se alejó sin romper: cancelar
+        _, mon, lado = k.split("|")
+        if mon in disparadas:
+            env.pop(k)
+            continue
+        if any(m["nombre"] == mon and m.get("cerca") == lado for m in monedas):
+            continue
+        if notify.enviar(clave, f"✋ Cancelada: {mon} ya no está cerca del {lado}",
+                         "El precio se alejó sin romperlo. Ignora esta y sigue con lo tuyo: te aviso cuando salga otra.",
+                         "cripto", ttl=600, tema=k, tipo=["cripto", "prepara"], dato="cancela"):
+            env.pop(k)
+    for m in cercas:   # 🚨 prepárate: una vez mientras siga cerca
+        k = f"prep|{m['nombre']}|{m['cerca']}"
+        if k in env:
+            continue
+        techo = m["cerca"] == "techo"
+        nivel = m["techo"] if techo else m["piso"]
+        tit = f"🚨 Prepárate: {m['nombre']} cerca del {m['cerca']} de 5 h"
+        txt = (f"Por qué: está a menos de un tercio de vela normal del {'máximo' if techo else 'mínimo'} de 5 horas. "
+               f"Gatillo: si la vela de 5 min CIERRA {'por encima' if techo else 'por debajo'} de {nivel:,} → "
+               f"{'⬇️ PUT' if techo else '⬆️ CALL'} 10 min. Si se aleja sin romperlo, se cancela y te aviso. 🧪 En prueba.")
+        if notify.enviar(clave, tit, txt, "cripto", ttl=900, tema=k, tipo=["cripto", "prepara"]):
+            env[k] = ahora.isoformat()
     limite = (ahora - timedelta(days=2)).isoformat()
-    ruta_env.write_text(json.dumps({k: v for k, v in env.items() if v >= limite}, indent=0))
+    viejo = (ahora - timedelta(hours=3)).isoformat()   # un "prepárate" no queda abierto más de 3 h
+    ruta_env.write_text(json.dumps({k: v for k, v in env.items() if v >= limite and not (k.startswith("prep|") and v < viejo)}, indent=0))
     notify.guardar_estado(ruta_env.with_name("avisos_estado.json"), ahora)
 
 
@@ -180,7 +208,7 @@ def main():
     ruta_reg.write_text(json.dumps(reg, ensure_ascii=False, separators=(",", ":")))
     ruta.write_text(json.dumps(estado, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"cripto.json: {len(activas)} activas · registro {res['g']}/{res['n']}")
-    avisar(activas, ruta.with_name("enviadas_cripto.json"), datetime.now(timezone.utc))
+    avisar(activas, monedas, ruta.with_name("enviadas_cripto.json"), datetime.now(timezone.utc))
 
 
 if __name__ == "__main__":
