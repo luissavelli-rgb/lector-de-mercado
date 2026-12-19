@@ -1,0 +1,27 @@
+name: Sonda ticks Dukascopy
+on:
+  push:
+    branches: [claude/project-thread-ya193z]
+    paths: [.github/workflows/sonda.yml]
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import time, requests
+          from concurrent.futures import ThreadPoolExecutor
+          def get(h):
+              u=f"https://datafeed.dukascopy.com/datafeed/EURUSD/2026/09/{(h//24)+1:02d}/{h%24:02d}h_ticks.bi5"
+              t=time.time()
+              try:
+                  r=requests.get(u,timeout=30,headers={"User-Agent":"Mozilla/5.0"}); return r.status_code,len(r.content),round(time.time()-t,2)
+              except Exception as e: return str(e)[:80],0,round(time.time()-t,2)
+          t=time.time(); print([get(h) for h in range(30,40)], "serie", round(time.time()-t,1))
+          t=time.time()
+          with ThreadPoolExecutor(16) as ex: res=list(ex.map(get, range(48,240)))
+          from collections import Counter
+          print(Counter(r[0] for r in res), "paralelo 192 en", round(time.time()-t,1), "s")
+          print(res[:20])
+          PY
