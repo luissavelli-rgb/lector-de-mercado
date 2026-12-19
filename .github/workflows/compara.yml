@@ -1,0 +1,36 @@
+name: Compara Exnova vs Binance
+
+on:
+  push:
+    branches: [claude/project-thread-q750dm]
+    paths: [investigacion/compara_exnova.py, .github/workflows/compara.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  investigar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: dia
+        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: datos_cache
+          key: compara-${{ steps.dia.outputs.hoy }}
+      - run: python investigacion/compara_exnova.py
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/compara_exnova.md
+          git commit -q -m "Resultados: Exnova vs Binance" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
