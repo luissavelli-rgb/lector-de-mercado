@@ -44,7 +44,9 @@ SIN_DATOS_TRAS = pd.Timedelta(hours=12)   # si a las 12 h de vencer aún no hay 
 # y son ~300 al día; su acierto ya se ve en la pestaña Historial de la app.
 GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🧲 Rebote 30m"]   # 🔄 en prueba desde el 17 dic, 🧲 desde el 18 dic; 🌊 tendencia se dejó (ganó 48% en 10 meses)
 COLUMNAS = ["id", "mercado", "grupo", "patron", "dir", "min", "vela", "entrada", "vence",
-            "precio_entrada", "precio_salida", "resultado", "registrado", "atraso_min", "reglas"]
+            "precio_entrada", "precio_salida", "resultado", "registrado", "atraso_min", "reglas", "velas"]
+# "velas": las velas de 5 min de 30 min antes de la entrada hasta 10 min después del vencimiento
+# ([minutos desde 1970, abre, máx, mín, cierra]); se guardan al cerrar la operación, como prueba de lo que pasó.
 
 
 def _clave(mercado, vela, patron, dirc, mins):
@@ -128,6 +130,7 @@ def _bajar(inst, intentos=3):
 def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: dict) -> tuple[pd.DataFrame, int, int]:
     """Agrega las señales nuevas y pone el resultado a las que vencieron. Devuelve (registro, nuevas, cerradas)."""
     registro = registro.copy()
+    registro["velas"] = registro["velas"].astype(object) if "velas" in registro else None
     ids = set(registro["id"])
     pos = {k: i for i, k in enumerate(registro["id"])}
     nuevas, cerradas = [], 0
@@ -157,6 +160,7 @@ def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: d
                 registro.at[pos[k], "precio_salida"] = float(r.precio_salida)
                 registro.at[pos[k], "resultado"] = res
                 cerradas += 1
+        poner_velas(registro, mercado, m5)
     # pendientes que nunca tuvieron vela de salida (hueco de datos, fin de semana)
     if len(registro):
         vence = pd.to_datetime(registro["vence"], utc=True)
@@ -170,6 +174,29 @@ def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: d
     registro["atraso_min"] = registro["atraso_min"].astype(int)
     registro["min"] = registro["min"].astype(int)
     return registro, len(nuevas), cerradas
+
+
+def recorte_velas(m5: pd.DataFrame, desde, hasta) -> list:
+    """Velas de 5 min entre dos horas, compactas para guardarlas en la fila."""
+    x = m5[(m5.index >= desde) & (m5.index < hasta)]
+    dec = 6 if len(x) and float(x.close.iloc[-1]) < 50 else 3
+    return [[int(t.timestamp() // 60), *(round(float(v), dec) for v in r)]
+            for t, r in zip(x.index, x[["open", "high", "low", "close"]].values)]
+
+
+def poner_velas(registro: pd.DataFrame, mercado: str, m5: pd.DataFrame) -> None:
+    """A las operaciones cerradas de este mercado que no tienen sus velas, se las pone (si están en los datos)."""
+    if not len(registro) or m5 is None or m5.empty:
+        return
+    for i in registro.index[(registro["mercado"] == mercado) & registro["resultado"].isin(["gano", "perdio"])]:
+        v = registro.at[i, "velas"]
+        if isinstance(v, list) and v:
+            continue
+        ent, ven = pd.Timestamp(registro.at[i, "entrada"]), pd.Timestamp(registro.at[i, "vence"])
+        desde, hasta = ent - pd.Timedelta(minutes=35), ven + pd.Timedelta(minutes=10)
+        if m5.index[0] > desde or m5.index[-1] + pd.Timedelta(minutes=5) < hasta:
+            continue   # todavía no (o ya no) están todas las velas
+        registro.at[i, "velas"] = recorte_velas(m5, desde, hasta)
 
 
 def anotar_resueltas(registro: pd.DataFrame, antes: dict, ahora) -> None:

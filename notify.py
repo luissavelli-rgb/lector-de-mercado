@@ -161,8 +161,9 @@ def seguidores(clave, k, que, cuerpo, ruta, ahora, tema=None):
     desde = int(ahora.timestamp()) - 3600
     f = [{"field": "tag", "key": "sigo", "relation": "=", "value": k},
          {"field": "tag", "key": "sigo_t", "relation": ">", "value": str(desde)}]
-    enviar(clave, f"🚨 ¡SE ACTIVÓ! {que}", f"Me pediste que te avisara. {cuerpo}".strip(), ruta, ttl=300,
-           tema=tema or ruta, tipo="senal", filtros=f)
+    if not enviar(clave, f"🚨 ¡SE ACTIVÓ! {que}", f"Me pediste que te avisara. {cuerpo}".strip(), ruta, ttl=300,
+                  tema=tema or ruta, tipo="senal", filtros=f) and "not subscribed" in (RESULTADOS[-1]["error"] or ""):
+        RESULTADOS.pop()   # nadie pidió alarma fuerte para esta: no es un error
 
 
 def cancelar(clave, enviadas, vivas, ahora):

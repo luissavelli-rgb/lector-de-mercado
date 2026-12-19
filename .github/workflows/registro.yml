@@ -88,9 +88,19 @@ jobs:
               fi
             )
             echo "::endgroup::"
-            # dormir hasta 40 s después del próximo múltiplo de 5 minutos (la vela de 5 min ya cerró)
+            # cada minuto, solo 🌙 cripto (precio en vivo, prepárate y cancelada); la vuelta completa vuelve
+            # 40 s después del próximo múltiplo de 5 min (las señales salen con velas de 5 min ya cerradas)
             ahora=$(date +%s); prox=$(( (ahora / 300 + 1) * 300 + 40 ))
-            sleep $(( prox - ahora ))
+            while [ $(( prox - $(date +%s) )) -gt 70 ]; do
+              sleep $(( 60 - $(date +%s) % 60 + 10 ))
+              python cripto_vivo.py est/cripto.json est/cripto_registro.json > /dev/null || true
+              (
+                cd est && rm -rf .git && git init -q -b estado && git add -A &&
+                git -c user.name=registro-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Cripto $(date -u +%H:%MZ)" &&
+                git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado
+              ) || echo "no se pudo subir cripto"
+            done
+            ahora=$(date +%s); [ $prox -gt $ahora ] && sleep $(( prox - ahora ))
           done
       - name: Relanzarse
         if: always()
