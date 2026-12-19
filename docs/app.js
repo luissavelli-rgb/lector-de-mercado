@@ -566,20 +566,24 @@ function pintarCripto() {
 function titilar() {
   const ahora = Date.now(), vivas = E ? E.alertas.filter(a => PROBADAS.includes(a.estrategia) && !a.bloqueo && (!a.hasta || T(a.hasta) > ahora) && !oculto(a.mercado)) : [];
   const cr = C ? (C.activas || []).filter(a => T(a.hasta) > ahora) : [], crCerca = C ? (C.monedas || []).filter(m => m.cerca) : [];
-  document.querySelectorAll(".titila").forEach(el => el.classList.remove("titila", "verde"));
-  const marca = (el, ya) => { if (el) { el.classList.add("titila"); if (ya) el.classList.add("verde"); } };
+  document.querySelectorAll(".titila").forEach(el => { el.classList.remove("titila", "verde"); delete el.dataset.irTitila; });
+  const marca = (el, ya, r) => { if (el) { el.classList.add("titila"); if (ya) el.classList.add("verde"); if (r && !el.dataset.irTitila) el.dataset.irTitila = r; } };
   const css = s => (window.CSS && CSS.escape) ? CSS.escape(s) : s.replace(/"/g, '\\"');
+  vivas.sort((x, y) => (x.tipo === "senal" ? 0 : 1) - (y.tipo === "senal" ? 0 : 1));   // primero las activas
   for (const a of vivas) {
-    const ya = a.tipo === "senal";
-    marca(document.querySelector(`[data-ir="estrategia/${css(a.estrategia)}"]`), ya);
-    marca(document.querySelector(`[data-merc="${css(a.mercado)}"]`), ya);
-    document.querySelectorAll(`[data-ir="senal/${css(encodeURIComponent(a.id))}"]`).forEach(el => marca(el, ya));
+    const ya = a.tipo === "senal", r = "senal/" + encodeURIComponent(a.id);
+    marca(document.querySelector(`[data-ir="estrategia/${css(a.estrategia)}"]`), ya, r);
+    marca(document.querySelector(`[data-merc="${css(a.mercado)}"]`), ya, r);
+    document.querySelectorAll(`[data-ir="${css(r)}"]`).forEach(el => marca(el, ya, r));
   }
   const algoYa = vivas.some(a => a.tipo === "senal");
-  if (vivas.length) ["proximas", "estrategias", "mercados", "impulso"].forEach(r => marca(document.querySelector(`.menu [data-ir="${r}"], [data-ir="${r}"].op`), algoYa));
-  for (const m of crCerca) marca(document.querySelector(`[data-moneda="${css(m.nombre)}"]`), false);
-  for (const a of cr) marca(document.querySelector(`[data-moneda="${css(a.moneda)}"]`), true);
-  if (cr.length || crCerca.length) marca(document.querySelector('[data-ir="cripto"].op'), cr.length > 0);
+  if (vivas.length) ["proximas", "estrategias", "mercados", "impulso"].forEach(x =>
+    marca(document.querySelector(`.menu [data-ir="${x}"], [data-ir="${x}"].op`), algoYa, "senal/" + encodeURIComponent(vivas[0].id)));
+  for (const a of cr) marca(document.querySelector(`[data-moneda="${css(a.moneda)}"]`), true, "cripto#arriba");
+  for (const m of crCerca) marca(document.querySelector(`[data-moneda="${css(m.nombre)}"]`), false, "cripto#arriba");
+  if (cr.length || crCerca.length) marca(document.querySelector('[data-ir="cripto"].op'), cr.length > 0, "cripto#arriba");
+  const hero = q("hero");   // la tarjeta grande de inicio también lleva a la operación
+  if (hero && vivas.length) marca(hero, algoYa, "senal/" + encodeURIComponent(vivas[0].id));
 }
 
 // ---------- pintar ----------
@@ -900,6 +904,15 @@ function mostrar() {
 window.addEventListener("hashchange", mostrar);
 q("atras").onclick = () => { if (history.length > 1) history.back(); else ir("inicio"); };
 document.addEventListener("click", ev => {
+  // lo que titila lleva directo a la operación del aviso, desde donde sea (los botones de adentro siguen funcionando)
+  const t = ev.target.closest("[data-ir-titila]");
+  if (t && !ev.target.closest("button:not([data-ir-titila]), [data-noesta], [data-seguir], [data-mostrar], [data-crop]")) {
+    ev.preventDefault();
+    const r = t.dataset.irTitila;
+    if (r === "cripto#arriba") { if (ruta()[0] !== "cripto") ir("cripto"); window.scrollTo({top: 0, behavior: "smooth"}); }
+    else ir(r);
+    return;
+  }
   const b = ev.target.closest("[data-ir]");
   if (b) { ev.preventDefault(); ir(b.dataset.ir); }
 });
