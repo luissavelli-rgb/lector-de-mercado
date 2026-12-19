@@ -541,7 +541,7 @@ function pintarCripto() {
     <div class="t2">${dia(T(o.vela))} ${hora(T(o.vela))} · entrada ${nf(o.entrada)}${o.salida != null ? " → " + nf(o.salida) : ""}</div></div>
     <div class="der"><b>${o.resultado === "gano" ? "✅" : o.resultado ? "❌" : "⏳"}</b>${o.resultado ? "<small>📈 ver</small>" : ""}</div></div>`).join("");
   const pr = R.n ? `${R.g} de ${R.n} = <b style="color:${R.pct >= C.equilibrio ? "var(--verde)" : "var(--rojo)"}">${R.pct}%</b> (equilibrio ${C.equilibrio}%)` : "todavía sin operaciones cerradas";
-  el.innerHTML = `<div class="reloj-caja"${act.length ? ` data-urge="${T(act[0].hasta)}"` : ""}>${caja}</div>
+  el.innerHTML = `<div class="lista" id="criptoAhora" style="margin:12px 0"></div><div class="reloj-caja"${act.length ? ` data-urge="${T(act[0].hasta)}"` : ""}>${caja}</div>
     <div class="aviso-imp">🧪 <b>En prueba.</b> En el estudio: ${e.prueba}% en meses que no se usaron para elegirla (${e.n_prueba} casos), ${e.tarde1m}% entrando 1 min tarde, ${e.meses} meses ganando.
       <b>En vivo:</b> ${pr}.</div>
     ${mon}
@@ -558,9 +558,126 @@ function pintarCripto() {
     window.verOperacion({mercado: o.moneda, dir: o.dir, min: 10, grupo: "🌙 Rebote cripto", entrada: o.vela, vence: o.vence,
       pe: o.entrada, ps: o.salida, resultado: o.resultado, velas: o.velas});
   });
-  titilar();
+  pintarAhora(); titilar();
   tic();
 }
+
+// ---------- 📡 Ahora mismo: todas las señales de todos los modos, con su cuenta regresiva y cómo van ----------
+const distPrev = {};
+function ahoraItems() {
+  const ahora = Date.now(), out = [];
+  if (C) {
+    const precioDe = n => ((C.monedas || []).find(m => m.nombre === n) || {}).precio;
+    const vistos = new Set(), ops = [...(C.activas || []), ...((C.registro || {}).ultimas || []).filter(o => !o.resultado)];
+    for (const o of ops) {
+      if (vistos.has(o.id)) continue; vistos.add(o.id);
+      const t0 = T(o.vela), tv = t0 + 600000, th = t0 + 180000;
+      if (!(ahora >= t0 && ahora < tv)) continue;
+      const p = precioDe(o.moneda), va = p == null || o.entrada == null ? null : o.dir === "CALL" ? p > o.entrada : p < o.entrada;
+      out.push({modo: "🌙 Fuera de horario · Rebote cripto", t1: `${o.moneda} ${flecha(o.dir)} 10 min`, dir: o.dir, ruta: "cripto",
+        estado: ahora < th ? "ya" : "curso", hasta: ahora < th ? th : tv, vence: tv,
+        va, detalle: p == null ? "" : `precio ${nf(p)} · entrada ${nf(o.entrada)}`});
+    }
+    for (const m of C.monedas || []) {
+      if (!m.cerca || out.some(x => x.t1.startsWith(m.nombre))) continue;
+      const techo = m.cerca === "techo", nivel = techo ? m.techo : m.piso, dist = Math.abs(nivel - m.precio) / m.precio * 100;
+      const prev = distPrev[m.nombre]; if (prev == null || Math.abs(prev.d - dist) > 1e-9) distPrev[m.nombre] = {d: dist, antes: prev ? prev.d : null};
+      const antes = distPrev[m.nombre].antes;
+      out.push({modo: "🌙 Fuera de horario · Rebote cripto", t1: `${m.nombre} ${techo ? "⬇️ PUT" : "⬆️ CALL"} 10 min`, dir: techo ? "PUT" : "CALL", ruta: "cripto",
+        estado: "cerca", hasta: Math.ceil((ahora + 1000) / 300000) * 300000,
+        gatillo: `cierre ${techo ? "por encima de" : "por debajo de"} ${nf(nivel)}`, dist,
+        tendencia: antes == null ? null : dist < antes ? "acerca" : "aleja"});
+    }
+  }
+  if (E) {
+    for (const a of E.alertas) {
+      if (!PROBADAS.includes(a.estrategia) || a.bloqueo || (a.hasta && T(a.hasta) < ahora) || oculto(a.mercado)) continue;
+      const e = estrategia(a.estrategia), m = merc(a.mercado), p = m && m.precio;
+      const it = {modo: `${e.icono} ${e.nombre}`, t1: `${a.mercado} ${flecha(a.dir)} ${a.min} min`, dir: a.dir, ruta: "senal/" + encodeURIComponent(a.id),
+        estado: a.tipo === "cerca" ? "cerca" : "ya", hasta: T(a.hasta)};
+      if (a.tipo === "cerca") {
+        it.gatillo = a.regla || "se confirme";
+        if (a.nivel && p) { it.dist = Math.abs(a.nivel - p) / p * 100; }
+      } else if (p && a.precio) { it.va = a.dir === "CALL" ? p > a.precio : p < a.precio; it.detalle = `precio ${fmtP(p, a.mercado)} (hasta 5 min atrás)`; }
+      out.push(it);
+    }
+    for (const h of E.proximas) {
+      const s = T(h.entrada) - ahora;
+      if (s < -30000 || s > 3600000 || h.exnova_cerrado || h.bloqueo || oculto(h.mercado)) continue;
+      out.push({modo: "⏰ Horarios", t1: `${h.mercado} ${flecha(h.dir)} ${h.min} min`, dir: h.dir, ruta: "senal/" + encodeURIComponent(h.id),
+        estado: "pronto", hasta: T(h.entrada), pct: h.pct});
+    }
+  }
+  const orden = {ya: 0, curso: 1, cerca: 2, pronto: 3};
+  return out.sort((x, y) => orden[x.estado] - orden[y.estado] || x.hasta - y.hasta);
+}
+function lineaAhora(it) {
+  let t2, der, cls = it.dir === "CALL" ? "i-call" : "i-put", va = "";
+  if (it.va != null) va = it.va ? ` · ahora va <b style="color:var(--verde)">✅ ganando</b>` : ` · ahora va <b style="color:var(--rojo)">❌ perdiendo</b>`;
+  if (it.estado === "ya") {
+    t2 = `🟢 <b>ENTRA YA</b>, al precio que haya${va}`;
+    der = `<b data-t="${it.hasta}" data-ya="ya no">—</b><small>para entrar</small>`;
+  } else if (it.estado === "curso") {
+    t2 = `⏱ <b>En curso</b>${va}${it.detalle ? ` · ${it.detalle}` : ""}`;
+    der = `<b data-t="${it.hasta}" data-ya="venció">—</b><small>para vencer</small>`;
+  } else if (it.estado === "cerca") {
+    cls = "cerca";
+    const tend = it.tendencia === "acerca" ? ` · <b style="color:var(--verde)">se acerca</b>` : it.tendencia === "aleja" ? ` · <b style="color:#f59e0b">se aleja: puede cancelarse</b>` : "";
+    t2 = `🚨 <b>Prepárate</b> · gatillo: ${esc(it.gatillo)}${it.dist != null ? ` · a ${it.dist.toFixed(2)}%` : ""}${tend}. Si no pasa, se cancela.`;
+    der = `<b data-t="${it.hasta}" data-ya="revisando…">—</b><small>cierra la vela</small>`;
+  } else {
+    t2 = `⏰ Horario${it.pct ? ` · ${Math.round(it.pct)}%` : ""} · entra a las ${hora(it.hasta)}`;
+    der = `<b data-t="${it.hasta}">—</b><small>para entrar</small>`;
+  }
+  return `<button class="item ${cls}${it.estado === "ya" ? " titila verde" : it.estado === "cerca" ? " titila" : ""}" data-ir="${it.ruta}">
+    <div class="izq"><div class="modo-tag">${esc(it.modo)}</div><div class="t1">${esc(it.t1.split(" ")[0] === "Oro" ? it.t1 : it.t1)}</div><div class="t2">${t2}</div></div>
+    <div class="der">${der}</div></button>`;
+}
+// por qué no hay señal en cada modo y cuándo puede haber
+function porModo(L) {
+  const ahora = Date.now(), filas = [], tiene = t => L.some(x => x.modo.startsWith(t));
+  const bog = new Date(ahora).toLocaleString("en-US", {timeZone: "America/Bogota", hour: "numeric", hour12: false});
+  const hB = +bog % 24;   // hora de Bogotá
+  const proxCierre = Math.ceil((ahora + 1000) / 300000) * 300000;
+  // 🌙 cripto
+  if (!tiene("🌙")) {
+    const ms = (C && C.monedas || []).filter(m => m.precio && m.techo);
+    const d = ms.map(m => `${m.nombre} a ${((m.techo - m.precio) / m.precio * 100).toFixed(2)}% del techo y ${((m.precio - m.piso) / m.precio * 100).toFixed(2)}% del piso`).join(" · ");
+    filas.push(["🌙 Fuera de horario", `Ninguna moneda rompió su techo o piso de 5 h${d ? ": " + d : ""}. La señal sale al cierre de una vela de 5 min fuera de esos niveles (en promedio ~1 por hora, a cualquier hora).`, proxCierre, "próxima revisión"]);
+  }
+  if (E) {
+    const abierto = E.mercado_abierto;
+    const abre = !abierto ? Math.min(...E.sesiones.map(x => T(x.abre)).filter(t => t > ahora)) : null;
+    const cerrado = `El mercado real de forex y oro está cerrado (fin de semana). Abre ${abre && isFinite(abre) ? dia(abre) + " a las " + hora(abre) : "el domingo en la tarde"}.`;
+    if (!abierto && !tiene("⏰") && !tiene("⚡") && !tiene("🧲") && !tiene("🔄")) {
+      filas.push(["⏰ ⚡ 🧲 🔄 Forex y oro", cerrado + " Las 4 estrategias vuelven a dar señales en cuanto abra.", abre && isFinite(abre) ? abre : null, "para que abra"]);
+    } else {
+    if (!tiene("⏰")) {
+      const h = E.proximas.find(p => T(p.entrada) > ahora && !p.exnova_cerrado && !p.bloqueo && !oculto(p.mercado));
+      filas.push(["⏰ Horarios", h ? `No hay horario en la próxima hora. El siguiente: ${h.mercado} ${flecha(h.dir)} ${h.min} min, ${dia(T(h.entrada))} a las ${hora(T(h.entrada))}.` : (abierto ? "No quedan horarios hoy." : cerrado), h ? T(h.entrada) : null, "para el próximo"]);
+    }
+    for (const [ico, nom, txt] of [["⚡", "Vela gigante", "sale cuando una vela de 5 min se mueve más de 2.5 veces lo normal (1 a.m.–3 p.m. Bogotá)"],
+                                   ["🧲", "Rebote 30m", "solo de 7 a 11 a.m. Bogotá, cuando una vela de 15 min se estira más de 1.5 veces lo normal"],
+                                   ["🔄", "Rebote 15m", "solo de 7 a 11 a.m. Bogotá, después de un salto fuerte en 15 min"]]) {
+      if (tiene(ico)) continue;
+      const fuera = (ico !== "⚡" && (hB < 7 || hB >= 11)) || (ico === "⚡" && (hB < 1 || hB >= 15));
+      filas.push([`${ico} ${nom}`, !abierto ? cerrado : fuera ? `Fuera de su horario: ${txt}.` : `Ningún mercado se ha movido lo suficiente: ${txt}.`, null, ""]);
+    }
+    }
+  }
+  if (!filas.length) return "";
+  return `<div class="caja por-modo"><h3>🔎 Por qué no hay señal (por modo)</h3>${filas.map(([m, t, cuando, et]) =>
+    `<div class="pm-fila"><b>${esc(m)}</b><div class="sub" style="margin:2px 0 0">${t}${cuando ? ` · <span data-t="${cuando}">—</span> ${et}` : ""}</div></div>`).join("")}</div>`;
+}
+function pintarAhora() {
+  const el = q("ahoraLista"); if (!el) return;
+  const L = ahoraItems();
+  el.innerHTML = (L.length ? L.map(lineaAhora).join("") : `<div class="vacio" style="padding:10px">Ninguna señal en este momento. Abajo, por qué y cuándo puede haber.</div>`) + porModo(L);
+  const cr = q("criptoAhora");
+  if (cr) { const Lc = L.filter(x => x.ruta === "cripto"); cr.innerHTML = Lc.map(lineaAhora).join(""); cr.hidden = !Lc.length; }
+  tic();
+}
+setInterval(() => { if (!document.hidden) pintarAhora(); }, 5000);
 
 // ---------- ✨ titilar: todo lo que tiene que ver con una señal que se acerca (amarillo) o activa (verde) ----------
 function titilar() {
@@ -599,7 +716,7 @@ function pintar() {
   // número en el ícono de la app: señales activas + horarios en los próximos 15 min
   const pronto = hor.filter(p => T(p.entrada) - Date.now() < 15 * 60000).length;
   ponerInsignia(al.filter(a => a.tipo !== "cerca").length + pronto);
-  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso(); titilar();
+  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso(); pintarAhora(); titilar();
   const r = ruta();
   if (r[0] === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (r[0] === "estrategia") pintarEstrategia(r[1]);
@@ -1044,7 +1161,7 @@ cargar();
 if (sonidoImp) cargarImp();
 setInterval(() => { if (!document.hidden) cargar(); }, 60000);
 cargarCripto();
-setInterval(() => { if (!document.hidden && (quiere("cripto") || ruta()[0] === "cripto")) cargarCripto(); }, 20000);
+setInterval(() => { if (!document.hidden) cargarCripto(); }, 20000);
 setInterval(() => { const p = ruta(); if (!document.hidden && (sonidoImp || p[0] === "impulso" || (p[0] === "senal" && (p[1] || "").startsWith("imp")))) cargarImp(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 // el registro de miembros avisa cuando se abre, para mostrar el % en vivo en Estrategias
