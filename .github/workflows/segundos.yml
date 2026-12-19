@@ -1,0 +1,43 @@
+name: Investigación segundos antes de la señal
+
+on:
+  push:
+    branches: [claude/project-thread-ya193z]
+    paths: [investigacion/segundos.py, .github/workflows/segundos.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  investigar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt scikit-learn
+      - id: dia
+        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: datos_cache
+          key: segundos-${{ steps.dia.outputs.hoy }}-${{ github.run_id }}
+          restore-keys: |
+            segundos-${{ steps.dia.outputs.hoy }}-
+      - run: python investigacion/segundos.py 300
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: datos_cache
+          key: segundos-${{ steps.dia.outputs.hoy }}-${{ github.run_id }}
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/segundos_resultados.md investigacion/segundos_filtros.csv
+          git commit -q -m "Resultados: segundos antes de la señal" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
