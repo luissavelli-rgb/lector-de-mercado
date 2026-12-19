@@ -197,3 +197,9 @@ body{color:var(--blanco);font-family:system-ui,-apple-system,"Segoe UI",Roboto,s
 .riesgo-caja.pausa{background:rgba(245,197,24,.12);border-color:var(--amarillo)}
 
 .chispa{width:100%;height:90px;display:block;margin-top:8px}
+
+/* ✨ titila: lo que tiene que ver con una señal que se acerca (amarillo) o ya activa (verde) */
+@keyframes titila{50%{border-color:var(--amarillo);box-shadow:0 0 0 3px rgba(245,197,24,.75),0 0 26px rgba(245,197,24,.55);transform:scale(1.015)}}
+@keyframes titilaV{50%{border-color:var(--verde);box-shadow:0 0 0 3px rgba(22,199,132,.8),0 0 30px rgba(22,199,132,.6);transform:scale(1.02)}}
+.titila{animation:titila .9s ease-in-out infinite!important;border:1px solid var(--amarillo)}
+.titila.verde{animation:titilaV .7s ease-in-out infinite!important;border-color:var(--verde)}

@@ -437,9 +437,51 @@ function alarmaFuerte(tit, cuerpo, r) {   // la que pidió la persona: suena 3 v
 let C = null;
 const nf = x => Number(x).toLocaleString("es-CO", {maximumFractionDigits: 2});
 const vistasC = new Set(JSON.parse(localStorage.getItem("vistasCripto") || "[]"));
+// El archivo del bot (registro, estudio) puede llegar hasta 5 min tarde por la caché de GitHub; por eso la app
+// lee el precio en vivo directo de Binance cada 20 s y aplica la misma regla (techo/piso de 60 velas de 5 min cerradas).
+let ultArchivo = 0;
+const SIMB = {Bitcoin: ["BTCUSDT", "BTC-USD", 1], Ethereum: ["ETHUSDT", "ETH-USD", 2]};
+async function velasVivo(nombre) {
+  const [b, cb] = SIMB[nombre];
+  try {
+    const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${b}&interval=5m&limit=80`, {cache: "no-store"});
+    if (r.ok) return (await r.json()).map(x => [Math.floor(x[0] / 60000), +x[1], +x[2], +x[3], +x[4]]);
+  } catch (x) {}
+  try {   // respaldo: Coinbase ([t, low, high, open, close], del más nuevo al más viejo)
+    const r = await fetch(`https://api.exchange.coinbase.com/products/${cb}/candles?granularity=300`, {cache: "no-store"});
+    if (r.ok) return (await r.json()).slice(0, 80).reverse().map(x => [Math.floor(x[0] / 60), x[3], x[2], x[1], x[4]]);
+  } catch (x) {}
+  return null;
+}
+async function criptoVivo() {
+  const ahora = Date.now();
+  for (const m of C.monedas || []) {
+    if (!SIMB[m.nombre]) continue;
+    const v = await velasVivo(m.nombre);
+    if (!v || v.length < 65) continue;
+    const cerradas = v.filter(x => (x[0] + 5) * 60000 <= ahora), u = cerradas.slice(-60), ult = cerradas[cerradas.length - 1];
+    const previas = cerradas.slice(-61, -1), d = SIMB[m.nombre][2];
+    const techo = Math.max(...u.map(x => x[2])), piso = Math.min(...u.map(x => x[3]));
+    const atr = cerradas.slice(-14).reduce((s, x, i, arr) => s + Math.max(x[2] - x[3], i ? Math.abs(x[2] - arr[i - 1][4]) : 0, i ? Math.abs(x[3] - arr[i - 1][4]) : 0), 0) / 14;
+    const precio = v[v.length - 1][4];
+    Object.assign(m, {precio: +precio.toFixed(d), techo: +techo.toFixed(d), piso: +piso.toFixed(d), vivo: true,
+      cerca: techo - precio < 0.3 * atr ? "techo" : precio - piso < 0.3 * atr ? "piso" : null,
+      velas: cerradas.slice(-72).map(x => [new Date(x[0] * 60000).toISOString(), x[1], x[2], x[3], x[4]])});
+    // ¿la última vela cerrada rompió el techo/piso de las 60 anteriores? (misma regla del bot)
+    const tc = Math.max(...previas.map(x => x[2])), pc = Math.min(...previas.map(x => x[3]));
+    const dir = ult[4] > tc ? "PUT" : ult[4] < pc ? "CALL" : null, cierre = (ult[0] + 5) * 60000;
+    const id = `cri|${m.nombre}|${new Date(cierre).toISOString().replace(".000", "")}`;
+    if (dir && ahora - cierre <= 3 * 60000 && !(C.activas || []).some(a => a.id === id))
+      (C.activas = C.activas || []).push({id, moneda: m.nombre, dir, vela: new Date(cierre).toISOString(), entrada: ult[4], hasta: new Date(cierre + 3 * 60000).toISOString(), vivo: true});
+  }
+  C.vivo = Date.now();
+}
 async function cargarCripto() {
-  try { const r = await fetch(URL_CRIPTO + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"}); if (r.ok) C = await r.json(); } catch (x) {}
+  if (!C || Date.now() - ultArchivo > 55000) {
+    try { const r = await fetch(URL_CRIPTO + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"}); if (r.ok) { C = await r.json(); ultArchivo = Date.now(); } } catch (x) {}
+  }
   if (!C) return;
+  await criptoVivo();
   const ahora = Date.now();
   for (const a of C.activas || []) {
     if (vistasC.has(a.id)) continue;
@@ -480,7 +522,7 @@ function pintarCripto() {
   const ahora = Date.now(), R = C.registro || {}, e = C.estudio;
   const act = (C.activas || []).filter(a => T(a.hasta) > ahora);
   if (nC) nC.textContent = act.length ? act.length + " ya" : (R.n ? Math.round(R.pct) + "%" : "🧪");
-  const min = Math.round((ahora - T(C.generado)) / 60000);
+  const min = C.vivo ? 0 : Math.round((ahora - T(C.generado)) / 60000);
   let caja;
   if (act.length) {
     const a = act[0];
@@ -492,7 +534,7 @@ function pintarCripto() {
       : `👀 ESPERANDO · próxima revisión en<div class="grande" data-t="${Math.ceil((ahora + 1000) / 300000) * 300000 + 60000}" data-ya="en cualquier momento">—</div>unas ${e.por_dia} señales al día entre las dos, a cualquier hora`;
   }
   const mon = (C.monedas || []).map(m => m.error ? `<div class="vacio">${esc(m.nombre)}: sin datos ahora</div>` : `
-    <div class="caja"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(m.nombre)}</b><b style="font-variant-numeric:tabular-nums">${m.precio.toLocaleString("es-CO")}</b></div>
+    <div class="caja" data-moneda="${esc(m.nombre)}"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(m.nombre)}</b><b style="font-variant-numeric:tabular-nums">${m.precio.toLocaleString("es-CO")}</b></div>
       ${chispa(m)}<div class="sub" style="margin:4px 0 0">🔴 techo 5 h ${m.techo.toLocaleString("es-CO")} · 🟢 piso ${m.piso.toLocaleString("es-CO")}${m.cerca ? ` · <b style="color:var(--amarillo)">cerca del ${m.cerca}</b>` : ""}</div>${m.cerca ? botonSeguir("cri|" + m.nombre) : ""}</div>`).join("");
   const res = (R.ultimas || []).slice(0, 25).map((o, i) => `<div class="item ${o.resultado === "gano" ? "i-call" : o.resultado ? "i-put" : "cerca"}"${o.resultado ? ` data-crop="${i}"` : ' style="cursor:default"'}>
     <div class="izq"><div class="t1">${esc(o.moneda)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 10 min</div>
@@ -510,13 +552,34 @@ function pintarCripto() {
       Sirve de día, de noche y fines de semana (${esc(e.detalle)}).</p>
       <p style="margin:8px 0 0">No dobles después de perder; 1% de tu cuenta por operación. El precio del bot viene de ${esc(C.fuente || "Binance")} y puede diferir un poco del de Exnova.</p></div>
     <div class="seccion">Registro en vivo (público, en prueba)</div><div class="lista">${res || '<div class="vacio">Aún no hay señales desde el arranque.</div>'}</div>
-    <p class="nota">Revisado ${min <= 0 ? "ahora" : "hace " + min + " min"}. Solo análisis educativo, no es consejo financiero.</p>`;
+    <p class="nota">${C.vivo ? "🟢 Precio en vivo, se actualiza cada 20 s" : "Revisado " + (min <= 0 ? "ahora" : "hace " + min + " min")}. Solo análisis educativo, no es consejo financiero.</p>`;
   el.querySelectorAll("[data-crop]").forEach(b => b.onclick = () => {
     const o = R.ultimas[+b.dataset.crop];
     window.verOperacion({mercado: o.moneda, dir: o.dir, min: 10, grupo: "🌙 Rebote cripto", entrada: o.vela, vence: o.vence,
       pe: o.entrada, ps: o.salida, resultado: o.resultado, velas: o.velas});
   });
+  titilar();
   tic();
+}
+
+// ---------- ✨ titilar: todo lo que tiene que ver con una señal que se acerca (amarillo) o activa (verde) ----------
+function titilar() {
+  const ahora = Date.now(), vivas = E ? E.alertas.filter(a => PROBADAS.includes(a.estrategia) && !a.bloqueo && (!a.hasta || T(a.hasta) > ahora) && !oculto(a.mercado)) : [];
+  const cr = C ? (C.activas || []).filter(a => T(a.hasta) > ahora) : [], crCerca = C ? (C.monedas || []).filter(m => m.cerca) : [];
+  document.querySelectorAll(".titila").forEach(el => el.classList.remove("titila", "verde"));
+  const marca = (el, ya) => { if (el) { el.classList.add("titila"); if (ya) el.classList.add("verde"); } };
+  const css = s => (window.CSS && CSS.escape) ? CSS.escape(s) : s.replace(/"/g, '\\"');
+  for (const a of vivas) {
+    const ya = a.tipo === "senal";
+    marca(document.querySelector(`[data-ir="estrategia/${css(a.estrategia)}"]`), ya);
+    marca(document.querySelector(`[data-merc="${css(a.mercado)}"]`), ya);
+    document.querySelectorAll(`[data-ir="senal/${css(encodeURIComponent(a.id))}"]`).forEach(el => marca(el, ya));
+  }
+  const algoYa = vivas.some(a => a.tipo === "senal");
+  if (vivas.length) ["proximas", "estrategias", "mercados", "impulso"].forEach(r => marca(document.querySelector(`.menu [data-ir="${r}"], [data-ir="${r}"].op`), algoYa));
+  for (const m of crCerca) marca(document.querySelector(`[data-moneda="${css(m.nombre)}"]`), false);
+  for (const a of cr) marca(document.querySelector(`[data-moneda="${css(a.moneda)}"]`), true);
+  if (cr.length || crCerca.length) marca(document.querySelector('[data-ir="cripto"].op'), cr.length > 0);
 }
 
 // ---------- pintar ----------
@@ -532,7 +595,7 @@ function pintar() {
   // número en el ícono de la app: señales activas + horarios en los próximos 15 min
   const pronto = hor.filter(p => T(p.entrada) - Date.now() < 15 * 60000).length;
   ponerInsignia(al.filter(a => a.tipo !== "cerca").length + pronto);
-  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso();
+  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso(); titilar();
   const r = ruta();
   if (r[0] === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (r[0] === "estrategia") pintarEstrategia(r[1]);
@@ -604,7 +667,7 @@ function pintarMercados() {
   const html = E.mercados.slice().sort((a, b) => (exAb(b) - exAb(a)) || (b.se_mueve - a.se_mueve)).map(m => {
     const c = m.cambio_hoy;
     const oc = oculto(m.nombre), cer = !exAb(m);
-    return `<div class="merc ${m.se_mueve && !oc && !cer ? "" : "dormido"}"><div class="n">${oc ? "🚫" : cer ? "🔒" : m.se_mueve ? "🟢" : "⚪"} ${esc(m.nombre)}</div>
+    return `<div class="merc ${m.se_mueve && !oc && !cer ? "" : "dormido"}" data-merc="${esc(m.nombre)}"><div class="n">${oc ? "🚫" : cer ? "🔒" : m.se_mueve ? "🟢" : "⚪"} ${esc(m.nombre)}</div>
       <div class="p">${fmtP(m.precio, m.nombre)}</div>
       <div class="s">${cer ? `En Exnova solo OTC ahora · el real abre ${dia(T(m.exnova.abre))} a las ${hora(T(m.exnova.abre))}${m.exnova.confirmado ? "" : " (sin confirmar)"}` : oc ? `No está en Exnova: oculto hasta las ${hora(ocultos[m.nombre])}` : (m.se_mueve ? "Se mueve ahora" : "Fuera de su sesión: poco movimiento") + " · " + m.sesiones.join(", ")}</div>
       <div class="c ${c > 0 ? "sube" : c < 0 ? "baja" : ""}">${c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + Math.abs(c).toFixed(2) + "% hoy"}</div>
@@ -865,6 +928,7 @@ function tic() {
   }
 }
 setInterval(tic, 500);
+setInterval(() => { if (!document.hidden) titilar(); }, 5000);
 
 // ---------- notificaciones ----------
 const enAppInstalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -967,7 +1031,7 @@ cargar();
 if (sonidoImp) cargarImp();
 setInterval(() => { if (!document.hidden) cargar(); }, 60000);
 cargarCripto();
-setInterval(() => { if (!document.hidden && (quiere("cripto") || ruta()[0] === "cripto")) cargarCripto(); }, 60000);
+setInterval(() => { if (!document.hidden && (quiere("cripto") || ruta()[0] === "cripto")) cargarCripto(); }, 20000);
 setInterval(() => { const p = ruta(); if (!document.hidden && (sonidoImp || p[0] === "impulso" || (p[0] === "senal" && (p[1] || "").startsWith("imp")))) cargarImp(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 // el registro de miembros avisa cuando se abre, para mostrar el % en vivo en Estrategias
