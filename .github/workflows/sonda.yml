@@ -8,20 +8,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - run: pip install -q "dukascopy-python>=7.0" pandas
       - run: |
           python3 - <<'PY'
-          import time, requests
+          import time
+          from datetime import datetime, timedelta, timezone
           from concurrent.futures import ThreadPoolExecutor
-          def get(h):
-              u=f"https://datafeed.dukascopy.com/datafeed/EURUSD/2026/09/{(h//24)+1:02d}/{h%24:02d}h_ticks.bi5"
-              t=time.time()
+          import dukascopy_python as duka
+          def get(k, inst="EUR/USD"):
+              s=datetime(2026,9,1,tzinfo=timezone.utc)+timedelta(hours=k); t=time.time()
               try:
-                  r=requests.get(u,timeout=30,headers={"User-Agent":"Mozilla/5.0"}); return r.status_code,len(r.content),round(time.time()-t,2)
-              except Exception as e: return str(e)[:80],0,round(time.time()-t,2)
-          t=time.time(); print([get(h) for h in range(30,40)], "serie", round(time.time()-t,1))
+                  v=list(duka.fetch_ticks(inst, s, s+timedelta(minutes=59), validate_instrument_name=False))
+                  return len(v), round(time.time()-t,2), (v[0].timestamp.isoformat(), v[0].bid) if v else None
+              except Exception as e: return str(e)[:100], round(time.time()-t,2), None
+          t=time.time(); print([get(k) for k in range(30,36)], "serie", round(time.time()-t,1), flush=True)
+          print(get(40,"XAU/USD"), get(41,"USD/JPY"), flush=True)
           t=time.time()
-          with ThreadPoolExecutor(16) as ex: res=list(ex.map(get, range(48,240)))
+          with ThreadPoolExecutor(8) as ex: res=list(ex.map(get, range(48,208)))
           from collections import Counter
-          print(Counter(r[0] for r in res), "paralelo 192 en", round(time.time()-t,1), "s")
-          print(res[:20])
+          print(Counter(type(r[0]).__name__ for r in res), "paralelo 160 en", round(time.time()-t,1), "s", res[:5], [r for r in res if isinstance(r[0],str)][:3])
           PY
