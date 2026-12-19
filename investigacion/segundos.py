@@ -16,7 +16,8 @@ o quitar ese grupo. Método honesto, igual que antes:
 Además, un modelo (gradient boosting) que mira todas las medidas juntas, para ver si una máquina encuentra algo
 que las reglas simples no.
 
-    python investigacion/segundos.py 300
+    python investigacion/segundos.py medir EUR/USD 300   (uno por mercado)
+    python investigacion/segundos.py analizar 300
 """
 import lzma
 import struct
@@ -48,44 +49,65 @@ MS = 1000
 
 
 # ---------------------------------------------------------------- ticks
-def _baja_hora(sym, hora):
+def _bi5(sym, hora):
+    """Archivo de ticks de una hora en datafeed.dukascopy.com (un intento: ese servidor limita mucho)."""
+    url = URL.format(sym=sym, y=hora.year, m=hora.month - 1, d=hora.day, h=hora.hour)
+    r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
+    if r.status_code == 404:
+        return np.zeros(0, np.int64), np.zeros(0), np.zeros(0)
+    r.raise_for_status()
+    if not r.content:
+        return np.zeros(0, np.int64), np.zeros(0), np.zeros(0)
+    crudo = lzma.decompress(r.content)
+    n = len(crudo) // 20
+    arr = np.frombuffer(crudo[:n * 20], dtype=">i4,>i4,>i4,>f4,>f4")
+    t = int(hora.timestamp() * MS) + arr["f0"].astype(np.int64)
+    return t, arr["f1"].astype(np.float64), arr["f2"].astype(np.float64)   # puntos enteros; se reescala luego
+
+
+def _api(inst, hora, version):
+    import dukascopy_python as duka
+    kw = {"validate_instrument_name": False}
+    if version:
+        kw["version"] = version
+    v = list(duka.fetch_ticks(inst, hora, hora + pd.Timedelta(minutes=59, seconds=59), **kw))
+    t = np.array([int(x.timestamp.timestamp() * MS) for x in v], dtype=np.int64)
+    return t, np.array([x.ask for x in v], float), np.array([x.bid for x in v], float)
+
+
+def _baja_hora(inst, hora):
+    sym = inst.replace("/", "")
     f = CACHE / sym / f"{hora:%Y%m%d%H}.npz"
     if f.exists():
-        return
+        return True
     f.parent.mkdir(parents=True, exist_ok=True)
-    url = URL.format(sym=sym, y=hora.year, m=hora.month - 1, d=hora.day, h=hora.hour)
-    datos = None
-    for intento in range(6):
-        try:
-            r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
-            if r.status_code == 404:
-                datos = b""
-                break
-            r.raise_for_status()
-            datos = r.content
-            break
-        except Exception as e:
-            print("  reintento", sym, hora, e, flush=True)
-            time.sleep(3 * (intento + 1))
-    if datos is None:
-        return          # no se guarda: se intentará otra vez en la próxima corrida
-    base = int(hora.timestamp() * MS)
-    if datos:
-        crudo = lzma.decompress(datos)
-        n = len(crudo) // 20
-        arr = np.frombuffer(crudo[:n * 20], dtype=">i4,>i4,>i4,>f4,>f4")
-        t = base + arr["f0"].astype(np.int64)
-        ask = arr["f1"].astype(np.float64)
-        bid = arr["f2"].astype(np.float64)
-    else:
-        t, ask, bid = (np.zeros(0, np.int64), np.zeros(0), np.zeros(0))
-    np.savez(f, t=t, ask=ask, bid=bid)
+    fuentes = [lambda: _api(inst, hora, None), lambda: _bi5(sym, hora), lambda: _api(inst, hora, 2)]
+    for intento in range(3):
+        for fuente in fuentes:
+            try:
+                t, ask, bid = fuente()
+                np.savez(f, t=t, ask=ask, bid=bid)
+                return True
+            except Exception:
+                pass
+        time.sleep(5 * (intento + 1))
+    print("  sin ticks:", sym, hora, flush=True)
+    return False
 
 
-def ticks_de(sym, horas):
+def ticks_de(inst, horas):
+    sym = inst.replace("/", "")
     horas = sorted(set(horas))
-    with ThreadPoolExecutor(16) as ex:
-        list(ex.map(lambda h: _baja_hora(sym, h), horas))
+    hechas = [0]
+    t0 = time.time()
+
+    def una(h):
+        _baja_hora(inst, h)
+        hechas[0] += 1
+        if hechas[0] % 200 == 0:
+            print(f"  {sym}: {hechas[0]}/{len(horas)} horas ({time.time() - t0:.0f} s)", flush=True)
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(una, horas))
     ts, asks, bids = [], [], []
     for h in horas:
         f = CACHE / sym / f"{h:%Y%m%d%H}.npz"
@@ -121,18 +143,19 @@ def medidas_mercado(mercado, inst, dias):
     sym = inst.replace("/", "")
     horas = set()
     for r in s.itertuples():
-        for t in (r.entrada - pd.Timedelta(minutes=6), r.entrada, r.entrada + pd.Timedelta(seconds=70),
-                  r.vence, r.vence + pd.Timedelta(seconds=70)):
+        for t in (r.entrada - pd.Timedelta(minutes=6), r.entrada, r.entrada + pd.Timedelta(seconds=15)):
             horas.add(t.floor("h").to_pydatetime())
     t0 = time.time()
-    tt, ask, bid = ticks_de(sym, horas)
+    m1o, m1c = m1.open, m1.close
+    tt, ask, bid = ticks_de(inst, horas)
     print(f"{mercado}: {len(s)} señales, {len(horas)} horas de ticks, {len(tt):,} ticks ({time.time() - t0:.0f} s)", flush=True)
     if not len(tt):
         return []
     # escala de precio: los ticks vienen en puntos enteros
     ref = float(m1.close.median())
-    esc = 10 ** round(np.log10(np.median(bid) / ref))
-    bid, ask = bid / esc, ask / esc
+    # bi5 viene en puntos enteros y la API ya en precio: cada hora puede venir de una fuente distinta: se reescala tick a tick según su magnitud
+    esc_tick = 10.0 ** np.round(np.log10(np.maximum(bid, 1e-12) / ref))
+    bid, ask = bid / esc_tick, ask / esc_tick
 
     def ultimo(tms, max_viejo=60 * MS):
         """Índice del último tick ANTES de tms (o -1 si no hay uno reciente)."""
@@ -143,7 +166,6 @@ def medidas_mercado(mercado, inst, dias):
         i = ultimo(tms)
         return bid[i] if i >= 0 else np.nan
 
-    m1o, m1c = m1.open, m1.close
     filas = []
     for r in s.itertuples():
         a = atr5.get(r.vela, np.nan)
@@ -151,13 +173,13 @@ def medidas_mercado(mercado, inst, dias):
             continue
         d = 1 if r.dir == "CALL" else -1
         te = int(r.entrada.timestamp() * MS)
-        tv = int(r.vence.timestamp() * MS)
         p0 = precio(te)
         if p0 != p0:
             continue
         f = {"mercado": mercado, "grupo": r.grupo, "entrada": r.entrada, "gano_1m": r.gano}
-        for k, nom in ((0, "gano"), (10, "gano_10s"), (60, "gano_60s")):
-            pe, ps = precio(te + k * MS), precio(tv + k * MS)
+        # salida: apertura de la vela de 1 min al vencer (= precio en ese instante, como en las otras pruebas)
+        for k, nom, sal in ((0, "gano", r.vence), (10, "gano_10s", r.vence), (60, "gano_60s", r.vence + pd.Timedelta(minutes=1))):
+            pe, ps = precio(te + k * MS), m1o.get(sal, np.nan)
             f[nom] = np.nan if (pe != pe or ps != ps) else float((ps - pe) * d > 0)
         # velas de 5 s: cierres cada 5 s durante los 5 min anteriores (61 puntos, del más reciente al más viejo)
         cierres = np.array([precio(te - k * 5 * MS) for k in range(61)])
@@ -296,18 +318,26 @@ def modelo(df, entreno, prueba, cols, barajar=None):
 
 
 # ---------------------------------------------------------------- principal
+def medir(mercado, dias):
+    """Paso 1 (un mercado por máquina, en paralelo): guarda las medidas de cada señal."""
+    filas = medidas_mercado(mercado, MERCADOS[mercado], dias)
+    Path("medidas").mkdir(exist_ok=True)
+    pd.DataFrame(filas).to_pickle(f"medidas/{MERCADOS[mercado].replace('/', '')}.pkl")
+    print(mercado, len(filas), "señales medidas")
+
+
 def main():
-    dias = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+    if len(sys.argv) > 2 and sys.argv[1] == "medir":
+        return medir(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 300)
+    dias = int(sys.argv[2]) if len(sys.argv) > 2 else 300
     filas = []
-    for m, inst in MERCADOS.items():
-        try:
-            filas += medidas_mercado(m, inst, dias)
-        except Exception as e:
-            print("ERROR", m, e, flush=True)
+    for f in sorted(Path("medidas").glob("*.pkl")):
+        x = pd.read_pickle(f)
+        print(f.name, len(x), "señales")
+        filas += x.to_dict("records")
     if not filas:
         raise SystemExit("No llegaron ticks de ningún mercado (¿Dukascopy bloqueado?)")
     df = pd.DataFrame(filas).sort_values("entrada").reset_index(drop=True)
-    df.to_pickle("datos_cache/segundos_medidas.pkl")
     corte = df.entrada.min() + (df.entrada.max() - df.entrada.min()) * 2 / 3
     entreno, prueba = df.entrada < corte, df.entrada >= corte
     filtros = construir_filtros(df, entreno)
@@ -356,9 +386,9 @@ def main():
 
     # ------------------------------------------------ informe
     out = ["# ¿Los segundos antes de la señal dicen cuáles ganan? · 4 estrategias probadas", "",
-           f"{dias} días, 7 mercados, ticks reales de Dukascopy (BID). {len(df):,} señales con ticks completos "
+           f"{dias} días, {df.mercado.nunique()} mercados, ticks reales de Dukascopy (BID). {len(df):,} señales con ticks completos "
            f"(prueba: {int(entreno.sum()):,} hasta {corte:%d %b %Y}, comprobación: {int(prueba.sum()):,} después). "
-           f"Pago {int(PAGO * 100)}% → equilibrio {100 * EQUILIBRIO:.1f}%. Empate = pérdida.", "",
+           f"Salida = apertura de la vela de 1 min al vencer (en +10 s se usa la misma salida). Pago {int(PAGO * 100)}% → equilibrio {100 * EQUILIBRIO:.1f}%. Empate = pérdida.", "",
            "## Sin filtro (punto de partida)", "",
            "| Estrategia | Prueba | Comprobación | Comprob. +10 s | Comprob. +60 s | Comprob. (velas 1 min, como el registro) |",
            "|---|---|---|---|---|---|"]

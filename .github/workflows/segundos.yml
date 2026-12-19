@@ -10,29 +10,56 @@ permissions:
   contents: write
 
 jobs:
-  investigar:
+  medir:
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        mercado: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/JPY", "Oro (XAU/USD)"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt
+      - id: k
+        run: echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Z')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: datos_cache
+          key: seg-${{ steps.k.outputs.sym }}-${{ github.run_id }}
+          restore-keys: |
+            seg-${{ steps.k.outputs.sym }}-
+            segundos-
+      - run: python investigacion/segundos.py medir "${{ matrix.mercado }}" 300
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: datos_cache
+          key: seg-${{ steps.k.outputs.sym }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medidas-${{ steps.k.outputs.sym }}
+          path: medidas/
+
+  analizar:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements-registro.txt scikit-learn
-      - id: dia
-        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: datos_cache
-          key: segundos-${{ steps.dia.outputs.hoy }}-${{ github.run_id }}
-          restore-keys: |
-            segundos-${{ steps.dia.outputs.hoy }}-
-      - run: python investigacion/segundos.py 300
-      - uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: datos_cache
-          key: segundos-${{ steps.dia.outputs.hoy }}-${{ github.run_id }}
+          pattern: medidas-*
+          path: medidas
+          merge-multiple: true
+      - run: python investigacion/segundos.py analizar 300
       - name: Guardar resultados
         run: |
           git config user.name "investigacion-bot"
