@@ -44,8 +44,9 @@ function pintarSonido() { q("btnSonido").textContent = sonido ? "🔔" : "🔕";
 // interruptores de avisos (se guardan en el teléfono y, para las notificaciones con la app cerrada, en OneSignal)
 const TIPOS_AV = [
   ["senal", "🔔 Señales (entra ahora y en 1 min)"],
-  ["h15", "⏰ Aviso 15 min antes"],
-  ["h5", "⏳ Aviso 5 min antes y \"se acerca\""],
+  ["prepara", "🚨 Prepárate: se acerca una señal (alarma)"],
+  ["h15", "⏰ Horarios: aviso 15 min antes"],
+  ["h5", "⏳ Horarios: aviso 5 min antes"],
   ["ganada", "🏆 Operaciones ganadas (miembros)"],
   ["perdida", "❌ Operaciones perdidas (miembros)"],
   ["cripto", "🌙 Cripto 24/7 (en prueba)"],
@@ -120,7 +121,9 @@ function sonar(tipo = "senal") {
       for (let i = 0; i < 6; i++) campanita(2600 + Math.random() * 1600, t + 0.55 + i * 0.07, 0.05, comp, 0.4);
     } else if (tipo === "perdida") {  // suave, sin drama
       marimba(N.A4, t, 0.3, comp); marimba(N.E4, t + 0.3, 0.3, comp);
-    } else if (tipo === "cerca" || tipo === "previo") {   // aviso previo: dos notas de marimba
+    } else if (tipo === "cerca") {    // 🚨 prepárate: tres notas que suben, dos veces (urgente pero distinto de la señal)
+      for (let v = 0; v < 2; v++) [N.E5, N.A4 * 2, N.E6].forEach((f, i) => marimba(f, t + v * 0.7 + i * 0.13, 0.5, comp));
+    } else if (tipo === "previo") {   // aviso previo: dos notas de marimba
       marimba(N.G5, t, 0.35, comp); marimba(N.C6, t + 0.2, 0.35, comp);
     } else {                          // señal: melodía cálida de marimba (do-mi-sol-la-sol), se repite
       const veces = tipo === "prueba" ? 1 : 2;
@@ -145,7 +148,7 @@ function alarma(titulo, texto, ruta, tipo = "aviso") {
   sonar(tipo);
   const a = q("alarma");
   a.className = "alarma on " + ({cerca: "amarilla", previo: "amarilla", ganada: "oro", perdida: "roja"}[tipo] || "verde");
-  a.querySelector(".al-ico").textContent = {ganada: "🏆", perdida: "📉", cerca: "⏳", previo: "⏰"}[tipo] || "🔔";
+  a.querySelector(".al-ico").textContent = {ganada: "🏆", perdida: "📉", cerca: "🚨", previo: "⏰"}[tipo] || "🔔";
   a.querySelector(".al-t").textContent = titulo;
   a.querySelector(".al-x").textContent = texto || "";
   q("alVer").textContent = ruta === "eficiencia" ? "Ver registro" : "Ver señal"; q("alVer").hidden = !ruta;
@@ -207,11 +210,18 @@ function avisarNuevas() {
     if (vistas.has(a.id) || oculto(a.mercado)) continue;
     vistas.add(a.id);
     if (a.hasta && T(a.hasta) < Date.now()) continue;   // ya venció: no despertar a nadie
-    if (a.bloqueo || !PROBADAS.includes(a.estrategia) || !quiere(a.tipo === "cerca" ? "h5" : "senal")) continue;
-    const txt = `${a.tipo === "cerca" ? "⏳ Atenta" : "🔔 Ahora"}: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
-    if (a.tipo === "cerca") { sonar("cerca"); toast(txt + " · toca para ver", "senal/" + encodeURIComponent(a.id)); }
-    else alarma(txt, a.texto || "Vale solo unos minutos.", "senal/" + encodeURIComponent(a.id), "senal");
-    notificar(txt, a.tipo === "cerca" ? `Se acerca: espera a que ${a.regla || "se confirme"}.` : a.texto, "senal/" + encodeURIComponent(a.id), a.id);
+    if (a.bloqueo || !PROBADAS.includes(a.estrategia) || !quiere(a.tipo === "cerca" ? "prepara" : "senal")) continue;
+    const e = estrategia(a.estrategia), r = "senal/" + encodeURIComponent(a.id);
+    if (a.tipo === "cerca") {
+      const tit = `🚨 Prepárate: ${a.mercado} · ${e.icono} ${e.nombre}`;
+      const cuerpo = `Por qué: ${a.texto || ""} Gatillo: ${flecha(a.dir)} ${a.min} min SOLO si ${a.regla || "se confirma"}. Si no pasa, no entres: se cancela. ${Math.round(a.pct)}% en casos parecidos. Abre Exnova ya.`;
+      alarma(tit, cuerpo, r, "cerca"); notificar(tit, cuerpo, r, a.id);
+    } else {
+      const txt = `🔔 Ahora: ${a.mercado} ${flecha(a.dir)} ${a.min} min · ${Math.round(a.pct)}%`;
+      if (sigo() === a.estrategia + "|" + a.mercado) alarmaFuerte(`${a.mercado} ${flecha(a.dir)} ${a.min} min`, a.texto || "Entra ya.", r);
+      else alarma(txt, a.texto || "Vale solo unos minutos.", r, "senal");
+      notificar(txt, a.texto, r, a.id);
+    }
   }
   localStorage.setItem("alertasVistas", JSON.stringify([...vistas].slice(-300)));
 }
@@ -351,6 +361,32 @@ function pintarImpulso() {
 }
 
 
+// ---------- 🔔 "Avísame con alarma fuerte": la persona sigue un "prepárate" concreto ----------
+// Etiquetas en OneSignal: sigo = "estrategia|mercado", sigo_t = hora (s). El bot manda a quien la tenga un
+// aviso aparte "¡SE ACTIVÓ!" cuando sale el gatillo (vale 1 h). Cuántos lo reciben = cuántos lo pidieron.
+const SIGUE_MS = 3600 * 1000;
+const sigo = () => { try { const s = JSON.parse(localStorage.getItem("sigo") || "null"); return s && Date.now() - s.t < SIGUE_MS ? s.k : null; } catch (x) { return null; } };
+function botonSeguir(k) {
+  const ya = sigo() === k;
+  return `<button class="${ya ? "btn-linea" : "btn-oro"} seguir" data-seguir="${esc(k)}" style="width:100%;margin:8px 0">${ya
+    ? "✅ Listo: te aviso con alarma fuerte cuando se active" : "🔔 ¿Te aviso con alarma fuerte cuando se active?"}</button>`;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-seguir]"); if (!b) return;
+  ev.preventDefault();
+  const k = b.dataset.seguir;
+  localStorage.setItem("sigo", JSON.stringify({k, t: Date.now()}));
+  try { if (window.OneSignal) OneSignal.User.addTags({sigo: k, sigo_t: String(Math.floor(Date.now() / 1000))}); } catch (x) {}
+  if (!sonido) { sonido = true; localStorage.setItem("sonido", "1"); pintarSonido(); }
+  sonar("cerca");
+  b.outerHTML = botonSeguir(k);
+  toast("✅ Te aviso con alarma fuerte si se activa (por 1 hora). Deja el volumen arriba.", null);
+});
+function alarmaFuerte(tit, cuerpo, r) {   // la que pidió la persona: suena 3 veces
+  alarma("🚨 ¡SE ACTIVÓ! " + tit, "Me pediste que te avisara. " + cuerpo, r, "senal");
+  setTimeout(() => sonar("senal"), 3000); setTimeout(() => sonar("senal"), 6000);
+}
+
 // ---------- 🌙 Fuera de horario: cripto real 24/7 (en prueba) ----------
 let C = null;
 const nf = x => Number(x).toLocaleString("es-CO", {maximumFractionDigits: 2});
@@ -364,8 +400,19 @@ async function cargarCripto() {
     vistasC.add(a.id);
     if (T(a.hasta) < ahora || !quiere("cripto")) continue;
     const txt = `🌙 Ahora: ${a.moneda} ${flecha(a.dir)} 10 min`;
-    alarma(txt, `Rompió el ${a.dir === "PUT" ? "techo" : "piso"} de 5 h. ${Math.round(C.estudio.prueba)}% en datos nuevos. 🧪 En prueba.`, "cripto", "senal");
+    if (sigo() === "cri|" + a.moneda) alarmaFuerte(`${a.moneda} ${flecha(a.dir)} 10 min`, "Entra ya, al precio que haya.", "cripto");
+    else alarma(txt, `Rompió el ${a.dir === "PUT" ? "techo" : "piso"} de 5 h. ${Math.round(C.estudio.prueba)}% en datos nuevos. 🧪 En prueba.`, "cripto", "senal");
     notificar(txt, "Vale ~2 min. 🧪 En prueba.", "cripto", a.id);
+  }
+  const media = Math.floor(ahora / 1800000);   // 🚨 prepárate: una vez por moneda y lado cada 30 min
+  for (const m of C.monedas || []) {
+    if (!m.cerca || !quiere("cripto") || !quiere("prepara")) continue;
+    const k = `prep|${m.nombre}|${m.cerca}|${media}`;
+    if (vistasC.has(k)) continue;
+    vistasC.add(k);
+    const techo = m.cerca === "techo", tit = `🚨 Prepárate: ${m.nombre} cerca del ${m.cerca} de 5 h`;
+    const cuerpo = `Gatillo: si la vela de 5 min CIERRA ${techo ? "por encima de " + nf(m.techo) : "por debajo de " + nf(m.piso)} → ${techo ? "⬇️ PUT" : "⬆️ CALL"} 10 min. Si se aleja sin romperlo, no entres: se cancela. 🧪 En prueba.`;
+    alarma(tit, cuerpo, "cripto", "cerca"); notificar(tit, cuerpo, "cripto", k);
   }
   localStorage.setItem("vistasCripto", JSON.stringify([...vistasC].slice(-200)));
   pintarCripto();
@@ -395,12 +442,12 @@ function pintarCripto() {
       <div class="grande" data-t="${T(a.hasta)}" data-ya="ventana cerrada: ya no">—</div>a cualquier precio, vence a las <b>${hora(T(a.vela) + 600000)}</b>`;
   } else {
     const cer = (C.monedas || []).find(m => m.cerca);
-    caja = cer ? `⏳ ATENTA · ${esc(cer.nombre)} está cerca del ${cer.cerca} de 5 h<div class="grande" style="font-size:1.6rem">${cer.cerca === "techo" ? "si lo rompe → ⬇️ PUT" : "si lo rompe → ⬆️ CALL"}</div>la señal sale al cierre de la vela de 5 min`
+    caja = cer ? `⏳ ATENTA · ${esc(cer.nombre)} está cerca del ${cer.cerca} de 5 h<div class="grande" style="font-size:1.6rem">${cer.cerca === "techo" ? "si lo rompe → ⬇️ PUT" : "si lo rompe → ⬆️ CALL"}</div>la señal sale al cierre de la vela de 5 min. Si se aleja sin romperlo, se cancela: no entres.`
       : `👀 ESPERANDO · próxima revisión en<div class="grande" data-t="${Math.ceil((ahora + 1000) / 300000) * 300000 + 60000}" data-ya="en cualquier momento">—</div>unas ${e.por_dia} señales al día entre las dos, a cualquier hora`;
   }
   const mon = (C.monedas || []).map(m => m.error ? `<div class="vacio">${esc(m.nombre)}: sin datos ahora</div>` : `
     <div class="caja"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(m.nombre)}</b><b style="font-variant-numeric:tabular-nums">${m.precio.toLocaleString("es-CO")}</b></div>
-      ${chispa(m)}<div class="sub" style="margin:4px 0 0">🔴 techo 5 h ${m.techo.toLocaleString("es-CO")} · 🟢 piso ${m.piso.toLocaleString("es-CO")}${m.cerca ? ` · <b style="color:var(--amarillo)">cerca del ${m.cerca}</b>` : ""}</div></div>`).join("");
+      ${chispa(m)}<div class="sub" style="margin:4px 0 0">🔴 techo 5 h ${m.techo.toLocaleString("es-CO")} · 🟢 piso ${m.piso.toLocaleString("es-CO")}${m.cerca ? ` · <b style="color:var(--amarillo)">cerca del ${m.cerca}</b>` : ""}</div>${m.cerca ? botonSeguir("cri|" + m.nombre) : ""}</div>`).join("");
   const res = (R.ultimas || []).slice(0, 25).map(o => `<div class="item ${o.resultado === "gano" ? "i-call" : o.resultado ? "i-put" : "cerca"}" style="cursor:default">
     <div class="izq"><div class="t1">${esc(o.moneda)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> 10 min</div>
     <div class="t2">${dia(T(o.vela))} ${hora(T(o.vela))} · entrada ${nf(o.entrada)}${o.salida != null ? " → " + nf(o.salida) : ""}</div></div>
@@ -593,7 +640,8 @@ function guia(o, m) {
   } else if (o.tipo === "cerca") {
     filas.push(["esp", "Ahora mismo", `Abre ${esc(o.mercado)} en Exnova con vencimiento ${o.min} min y espera. Todavía no toques nada.`]);
     filas.push(["ok", `se cumple: ${esc(o.regla || "se confirma la vela")}`, `La app suena y la señal pasa a 🟢. Ahí entras ${D}.`]);
-    filas.push(["no", "no se cumple", "No hay operación. Entrar antes de que cierre la vela es otra apuesta, que no está probada."]);
+    filas.push(["no", "la vela cierra sin cumplirlo, o el precio se va para el otro lado", "Se cancela: no entres. Te llega \"✋ Cancelada\": ignórala y sigue con lo tuyo. No es 100% seguro, por eso solo se entra con el gatillo."]);
+    filas.push(["no", "quieres entrar antes de que cierre la vela", "No. Eso es otra apuesta, que no está probada."]);
   } else {                  // señal activa (⚡ 🧲 🔄): precio de entrada y ventana
     // probado con velas de 1 min en 300 días (investigacion/entrada_resultados.md): entrar YA es lo mejor;
     // esperar "mejor precio" bajó la ganancia en las 4, y filtrar por rango no mejoró nada.
@@ -635,7 +683,7 @@ function pintarSenal(id) {
       <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%</div></div>
     ${o.estrategia === "imp" && I ? `<div class="aviso-imp${textoAviso().col === "r" ? " malo" : ""}">${textoAviso().html}</div>` : ""}
     ${o.bloqueo ? `<div class="riesgo-caja pausa"><b>${esc(o.bloqueo_txt)}</b><br>Se muestra solo para que veas qué pasa; el bot no la cuenta como operación tuya.</div>` : ""}
-    ${caja}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}
+    ${caja}${o.tipo === "cerca" && o.estrategia !== "imp" ? botonSeguir(o.estrategia + "|" + o.mercado) : ""}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}
     <button class="btn-linea noesta" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova ahora</button>
     <div class="grafico"><canvas id="lienzo"></canvas></div>
     <div class="sub" style="margin:0 2px">Velas de 5 min · <span style="color:var(--verde)">— piso</span> · <span style="color:var(--rojo)">— techo</span> ·
@@ -815,7 +863,8 @@ if (ONESIGNAL_APP_ID) {
       OS.Notifications.addEventListener("foregroundWillDisplay", ev => {
         const n = ev.notification || {}, tipo = (n.additionalData || {}).tipo || "senal";
         const ruta = (n.launchURL || "").split("#")[1] || null;
-        if (["ganada", "perdida", "senal", "cripto"].includes(tipo)) alarma(n.title || "", n.body || "", ruta, tipo === "cripto" ? "senal" : tipo);
+        if (tipo === "cancela") { sonar("perdida"); toast("✋ " + (n.title || "Cancelada") + " · " + (n.body || ""), null); }
+        else if (["ganada", "perdida", "senal", "cripto", "prepara"].includes(tipo)) alarma(n.title || "", n.body || "", ruta, tipo === "cripto" ? ((n.title || "").includes("Prepárate") ? "cerca" : "senal") : tipo === "prepara" ? "cerca" : tipo);
         else sonar(tipo === "prueba" ? "prueba" : "previo");
       });
       OS.User.PushSubscription.addEventListener("change", () => { pintarNoti(); pintarEstadoAvisos(); });
