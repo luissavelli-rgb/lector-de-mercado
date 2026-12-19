@@ -310,6 +310,19 @@ def modelo(df, entreno, prueba, cols, barajar=None):
     p = clf.predict_proba(X[te])[:, 1]
     yte = y[te].to_numpy()
     auc = roc_auc_score(yte, p)
+    # dentro de cada estrategia (así no cuenta que la máquina solo "aprenda" que ⏰ gana más)
+    por = {}
+    gte = df.loc[te, "grupo"].to_numpy()
+    gtr = df.loc[tr, "grupo"].to_numpy()
+    ptr = clf.predict_proba(X[tr])[:, 1]
+    for g in GRUPOS:
+        mg = gte == g
+        if mg.sum() < 50 or len(set(yte[mg])) < 2:
+            continue
+        cg = np.quantile(ptr[gtr == g], 2 / 3)
+        sg = mg & (p > cg)
+        por[g] = (roc_auc_score(yte[mg], p[mg]), yte[mg].mean(), yte[sg].mean() if sg.any() else np.nan, int(sg.sum()))
+    modelo.por_grupo = por
     # el tercio de señales con más probabilidad, dentro de cada estrategia (umbral fijado en entreno)
     pt = clf.predict_proba(X[tr])[:, 1]
     corte = np.quantile(pt, 2 / 3)
@@ -376,10 +389,14 @@ def main():
     # modelo
     cols = [c for c in df.columns if c.startswith(("s_", "c_"))]
     try:
-        auc, base_m, top_m, n_top, n_te = modelo(df, entreno, prueba, cols)
+        auc_s, _, top_s, n_top_s, _ = modelo(df, entreno, prueba, [c for c in cols if c.startswith("s_")])
+        por_s = modelo.por_grupo
         auc_c, _, top_c, n_top_c, _ = modelo(df, entreno, prueba, [c for c in cols if c.startswith("c_")])
+        por_c = modelo.por_grupo
+        auc, base_m, top_m, n_top, n_te = modelo(df, entreno, prueba, cols)
+        por_t = modelo.por_grupo
         auc_p = np.mean([modelo(df, entreno, prueba, cols, barajar=np.random.default_rng(i))[0] for i in range(5)])
-        ml = (auc, base_m, top_m, n_top, n_te, auc_c, top_c, n_top_c, auc_p)
+        ml = (auc, base_m, top_m, n_top, n_te, auc_c, top_c, n_top_c, auc_p, auc_s, top_s, n_top_s, por_s, por_c, por_t)
     except Exception as e:
         print("modelo falló:", e)
         ml = None
@@ -423,13 +440,24 @@ def main():
                    f"{r.acierto_prueba:.1f}% ({r.n_prueba}) ({r.base_prueba:.1f}) | {r.prueba_10s:.1f}% ({r.base_prueba_10s:.1f}) | "
                    f"{r.prueba_60s:.1f}% | {r.gan100_prueba:+.1f} ({r.gan100_base_prueba:+.1f}) | {'✅' if r.pasa_todo else '—'} |")
     if ml:
-        auc, base_m, top_m, n_top, n_te, auc_c, top_c, n_top_c, auc_p = ml
+        auc, base_m, top_m, n_top, n_te, auc_c, top_c, n_top_c, auc_p, auc_s, top_s, n_top_s, por_s, por_c, por_t = ml
         out += ["", "## Una máquina mirando todo junto (gradient boosting)", "",
                 "Aprende con la prueba (todas las medidas de segundos + marcos mayores + estrategia) y se juzga en comprobación. "
                 "AUC 0.50 = no distingue ganadoras de perdedoras; 0.55 ya sería algo; 0.60+ sería fuerte.", "",
                 f"- Con segundos + marcos mayores: AUC **{auc:.3f}**; el tercio que más le gusta gana **{100 * top_m:.1f}%** ({n_top}) vs {100 * base_m:.1f}% todas ({n_te}).",
                 f"- Solo marcos mayores (sin segundos): AUC {auc_c:.3f}; su tercio favorito gana {100 * top_c:.1f}% ({n_top_c}).",
-                f"- Placebo (aprende con resultados barajados): AUC {auc_p:.3f}."]
+                f"- Solo segundos: AUC {auc_s:.3f}; su tercio favorito gana {100 * top_s:.1f}% ({n_top_s}).",
+                f"- Placebo (aprende con resultados barajados): AUC {auc_p:.3f}.", "",
+                "Dentro de cada estrategia (lo que importa: ¿ayuda a elegir CUÁLES señales de una misma estrategia tomar?). "
+                "Cada celda: AUC · acierto del tercio favorito (n) vs todas.", "",
+                "| Estrategia | Solo segundos | Solo marcos mayores | Todo junto |", "|---|---|---|---|"]
+        for g in GRUPOS:
+            def celda(por):
+                if g not in por:
+                    return "—"
+                a_, b_, t_, n_ = por[g]
+                return f"{a_:.3f} · {100 * t_:.1f}% ({n_}) vs {100 * b_:.1f}%"
+            out.append(f"| {g} | {celda(por_s)} | {celda(por_c)} | {celda(por_t)} |")
     out.append("")
     SALIDA.write_text("\n".join(out) + "\n", encoding="utf-8")
     res.drop(columns=["_mask", "_eng"]).sort_values("z", ascending=False).round(3).to_csv(SALIDA_CSV, index=False)
