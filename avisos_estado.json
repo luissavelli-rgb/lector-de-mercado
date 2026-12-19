@@ -1,0 +1,227 @@
+{
+"revisado": "2026-12-19T15:05:59+00:00",
+"ultimos": [
+{
+"t": "2026-12-18T16:40:11+00:00",
+"titulo": "⏰ En 5 min: Oro (XAU/USD)",
+"ok": true,
+"programado": "2026-12-18T16:50:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:11+00:00",
+"titulo": "🟢 Entra en 1 min: Oro (XAU/USD)",
+"ok": true,
+"programado": "2026-12-18T16:54:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:11+00:00",
+"titulo": "⏰ En 15 min: AUD/USD",
+"ok": true,
+"programado": "2026-12-18T17:15:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:11+00:00",
+"titulo": "⏰ En 5 min: AUD/USD",
+"ok": true,
+"programado": "2026-12-18T17:25:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:11+00:00",
+"titulo": "🟢 Entra en 1 min: AUD/USD",
+"ok": true,
+"programado": "2026-12-18T17:29:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:12+00:00",
+"titulo": "⏰ En 15 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-18T17:20:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:12+00:00",
+"titulo": "⏰ En 5 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-18T17:30:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T16:40:12+00:00",
+"titulo": "🟢 Entra en 1 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-18T17:34:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T17:00:51+00:00",
+"titulo": "🏆 ¡Ganada! USD/CAD ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-18T17:45:53+00:00",
+"titulo": "❌ Perdida: AUD/USD ⬇️ PUT 15 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-18T17:55:49+00:00",
+"titulo": "❌ Perdida: Oro (XAU/USD) ⬇️ PUT 60 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-18T18:36:00+00:00",
+"titulo": "❌ Perdida: USD/JPY ⬆️ CALL 60 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-18T19:40:51+00:00",
+"titulo": "⏰ En 15 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-18T19:45:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T19:50:51+00:00",
+"titulo": "⏰ En 5 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-18T19:55:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T19:55:49+00:00",
+"titulo": "🟢 Entra en 1 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-18T19:59:00+00:00",
+"error": null
+},
+{
+"t": "2026-12-18T21:00:51+00:00",
+"titulo": "🏆 ¡Ganada! USD/JPY ⬆️ CALL 60 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-19T00:35:52+00:00",
+"titulo": "🌙 Ahora: Bitcoin ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-19T00:35:52+00:00",
+"titulo": "🌙 Ahora: Ethereum ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-19T01:30:53+00:00",
+"titulo": "🌙 Ahora: Bitcoin ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null
+},
+{
+"t": "2026-12-19T01:40:53+00:00",
+"titulo": "🌙 Ahora: Bitcoin ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T01:40:53+00:00",
+"titulo": "🚨 ¡SE ACTIVÓ! Bitcoin ⬇️ PUT 10 min",
+"ok": false,
+"programado": null,
+"error": "200 ['All included players are not subscribed']",
+"recibieron": null
+},
+{
+"t": "2026-12-19T01:40:53+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T07:35:11+00:00",
+"titulo": "🚨 Prepárate: Bitcoin cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T07:51:12+00:00",
+"titulo": "✋ Cancelada: Bitcoin ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T07:51:13+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T08:10:13+00:00",
+"titulo": "🌙 Ahora: Bitcoin ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T08:10:13+00:00",
+"titulo": "🌙 Ahora: Ethereum ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T08:17:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T12:41:41+00:00",
+"titulo": "✋ Cancelada: Ethereum ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-19T12:41:41+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del piso de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+}
+],
+"ultimo_ok": "2026-12-19T12:41:41+00:00"
+}
