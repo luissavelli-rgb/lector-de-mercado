@@ -356,7 +356,11 @@ class Robot:
                     op = c
                     break
                 if f["estado"] == "sin_confirmar" and int(c.get("expired", c.get("exp", 0)) or 0) == int(pd.Timestamp(f["vence"]).timestamp()) \
-                        and str(c.get("direction", "")).lower() == f["dir"].lower():
+                        and str(c.get("direction", f["dir"])).lower() == f["dir"].lower() \
+                        and str(c.get("active", f["activo"])).split("-")[0] == f["activo"] \
+                        and abs(float(c.get("amount", f["monto"]) or 0) - f["monto"]) < 1e-6:
+                    # sin número de orden: se reconoce por vencimiento, mercado, dirección y monto
+                    # (para no confundirla con una operación hecha a mano en la misma cuenta)
                     op = c
                     break
             if op is None:
