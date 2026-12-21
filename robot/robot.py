@@ -76,9 +76,11 @@ def leer_config(ruta: Path) -> dict:
     cfg = {
         "correo": g("exnova", "correo", ""), "clave": g("exnova", "clave", ""),
         "modo": g("robot", "modo", "PRACTICE").upper(),
-        "monto": float(g("robot", "monto", "1")),
+        "monto": float(g("robot", "monto", "2000")),
         "max_dia": int(g("robot", "max_operaciones_dia", "20")),
-        "perdida_max": float(g("robot", "perdida_max_dia", "6")),
+        "perdida_max": float(g("robot", "perdida_max_dia", "50000")),
+        "perdida_total": float(g("robot", "perdida_max_total", "0") or 0),   # opcional, apagado por defecto
+        "moneda": g("robot", "moneda", "").upper(),
         "pago_min": float(g("robot", "pago_minimo", "80")) / 100,
         "atraso_max": int(g("robot", "atraso_max_segundos", "30")),
         "estrategias": [x.strip() for x in g("robot", "estrategias", "hor,gig,reb,r30").split(",") if x.strip()],
@@ -93,8 +95,10 @@ def leer_config(ruta: Path) -> dict:
         raise ErrorConfig("Falta correo o clave de Exnova en config.ini.")
     if cfg["modo"] not in ("PRACTICE", "REAL"):
         raise ErrorConfig("modo debe ser PRACTICE (práctica) o REAL.")
-    if cfg["monto"] < 1:
-        raise ErrorConfig("El monto mínimo de Exnova es 1.")
+    if cfg["monto"] <= 0:
+        raise ErrorConfig("El monto tiene que ser mayor que 0.")
+    if not cfg["moneda"]:
+        raise ErrorConfig("Falta 'moneda' en config.ini (COP o USD): el robot no opera si la cuenta está en otra moneda.")
     return cfg
 
 
@@ -160,6 +164,26 @@ class Robot:
     def hoy(self, ahora_ts):
         d = dia_bogota(iso(ahora_ts))
         return [f for f in self.filas if f["modo"] == self.cfg["modo"] and f["estado"] in CONTADAS and dia_bogota(f["solicitada"]) == d]
+
+    # ---------- saldo del día (el límite se mide contra el saldo con que empezó el día, hora de Bogotá) ----------
+    def saldo_fresco(self):
+        self.saldo = self.ex.saldo()
+        return float(self.saldo)
+
+    def piso_del_dia(self, ahora_ts):
+        """Saldo mínimo de hoy = saldo con que empezó el día − perdida_max_dia. Se guarda en la PC (si el robot se
+        reinicia a mitad del día, sigue usando el de la mañana, no el de ese momento)."""
+        dia = f"{self.cfg['modo']}|{dia_bogota(iso(ahora_ts))}"
+        if getattr(self, "saldo_dia", (None,))[0] != dia:
+            ruta = self.datos / "saldo_del_dia.json"
+            guardado = json.loads(ruta.read_text()) if ruta.exists() else {}
+            if dia not in guardado:
+                guardado[dia] = self.saldo_fresco()
+                ruta.write_text(json.dumps(guardado, indent=1))
+                log.info("Saldo al empezar el día: %s %s · límite: no bajar de %s", guardado[dia], self.moneda,
+                         guardado[dia] - self.cfg["perdida_max"])
+            self.saldo_dia = (dia, float(guardado[dia]))
+        return self.saldo_dia[1] - self.cfg["perdida_max"]
 
     # ---------- apagado ----------
     def apagado(self) -> str:
@@ -244,6 +268,9 @@ class Robot:
         # pérdida del día contando lo que ya está en juego: si todas las abiertas salieran mal, ¿pasaría el límite?
         perdido = -sum(x.get("ganancia") or 0 for x in hoy if x["estado"] in ("gano", "perdio", "empate"))
         en_juego = sum(x["monto"] for x in hoy if x["estado"] in ABIERTOS)
+        todas = [x for x in self.filas if x["modo"] == self.cfg["modo"]]
+        perdido_total = -sum(x.get("ganancia") or 0 for x in todas if x["estado"] in ("gano", "perdio", "empate"))
+        en_juego_total = sum(x["monto"] for x in todas if x["estado"] in ABIERTOS)
         v = elegir(ahora, vence)
         opcion = v[0] if v else None
         pago = (pagos.get(activo) or {}).get(opcion) if opcion else None
@@ -257,6 +284,12 @@ class Robot:
             f["motivo"] = f"{activo} cerrado en Exnova para {mins} min ({opcion})"
         elif pago is None or pago < self.cfg["pago_min"]:
             f["motivo"] = f"pago {'desconocido' if pago is None else f'{pago:.0%}'} (< {self.cfg['pago_min']:.0%})"
+        elif (piso := self.piso_del_dia(ahora)) is not None and self.saldo_fresco() - self.cfg["monto"] < piso - 1e-9:
+            f["motivo"] = (f"el saldo bajaría de {piso:,.0f} (saldo al empezar el día {self.saldo_dia[1]:,.0f}"
+                           f" − {self.cfg['perdida_max']:,.0f}): no opero más hoy")
+        elif self.cfg["perdida_total"] and perdido_total + en_juego_total + self.cfg["monto"] > self.cfg["perdida_total"] + 1e-9:
+            f["motivo"] = (f"presupuesto total de la prueba ({self.cfg['perdida_total']:g}): perdido {perdido_total:.0f}"
+                           f" + en juego {en_juego_total:.0f}")
         elif len(hoy) >= self.cfg["max_dia"]:
             f["motivo"] = f"límite del día ({self.cfg['max_dia']} operaciones)"
         elif perdido + en_juego + self.cfg["monto"] > self.cfg["perdida_max"] + 1e-9:
@@ -348,6 +381,7 @@ class Robot:
             self._llave = _llave(self.cfg["clave_registro"], base64.b64decode(sal))
         estado = {"modo": self.cfg["modo"], "saldo": self.saldo, "moneda": self.moneda, "pausa": self.pausa,
                   "monto": self.cfg["monto"], "max_dia": self.cfg["max_dia"], "perdida_max": self.cfg["perdida_max"],
+                  "perdida_total": self.cfg["perdida_total"], "saldo_inicio_dia": getattr(self, "saldo_dia", (None, None))[1],
                   "estrategias": [ESTRATEGIAS[x] for x in self.cfg["estrategias"]] + ([GRUPO_CRIPTO] if self.cfg["cripto"] else []),
                   "version": VERSION}
         cab = {"v": 2, "iter": ITERACIONES, "sal": sal, "tipo": "real", "actualizado": iso(time.time()),
@@ -379,6 +413,9 @@ class Robot:
         self.ex.conectar()
         self.moneda = self.ex.moneda()
         self.saldo = self.ex.saldo()
+        if str(self.moneda).upper() != self.cfg["moneda"]:
+            raise ErrorConfig(f"Tu saldo {self.cfg['modo']} está en {self.moneda} y config.ini dice {self.cfg['moneda']}. "
+                              f"No opero para no poner un monto equivocado. Corrige 'moneda' y 'monto' en config.ini.")
         log.info("Modo %s · %s %s por operación · máx %s al día · pérdida máx %s · estrategias %s%s",
                  self.cfg["modo"], self.cfg["monto"], self.moneda, self.cfg["max_dia"], self.cfg["perdida_max"],
                  ",".join(self.cfg["estrategias"]), " + cripto" if self.cfg["cripto"] else "")
@@ -393,6 +430,12 @@ class Robot:
             if T != self.ultima_ronda and ahora - T >= ESPERA_CIERRE_S:
                 self.ultima_ronda = T
                 self.pausa = self.apagado()
+                try:
+                    self.piso_del_dia(ahora)
+                except TiempoAgotado:
+                    raise
+                except Exception as e:
+                    log.warning("No pude leer el saldo: %r", e)
                 try:
                     self.ronda(T)
                 except TiempoAgotado:
@@ -413,7 +456,7 @@ class Robot:
 
 def revisar(robot: Robot, comprar=False):
     """Revisión sin operar: entra, muestra saldo, qué mercados están abiertos y cuánto pagan.
-    Con --compra-de-prueba (solo en PRACTICE) abre UNA operación de 1 en EUR/USD (u Oro) a 5 min y espera el resultado."""
+    Con --compra-de-prueba (solo en PRACTICE) abre UNA operación del monto de config.ini en EUR/USD (u Oro) a 5 min y espera el resultado."""
     ex = robot.ex
     ex.conectar()
     print(f"\nSaldo {ex.modo_actual()}: {ex.saldo()} {ex.moneda()}")
@@ -438,8 +481,8 @@ def revisar(robot: Robot, comprar=False):
         print("No hay mercado real abierto para la compra de prueba.")
         return
     vence, opcion = disponibles(ex.hora())[4]          # el turbo de 5 min
-    ok, ident, resp = ex.comprar(1, activo, "CALL", opcion, vence)
-    print(f"Compra de prueba {activo} CALL 1 ({opcion}, vence {iso(vence)}): ok={ok} id={ident}\n  respuesta: {_simple(resp)}")
+    ok, ident, resp = ex.comprar(robot.cfg["monto"], activo, "CALL", opcion, vence)
+    print(f"Compra de prueba {activo} CALL {robot.cfg['monto']:g} ({opcion}, vence {iso(vence)}): ok={ok} id={ident}\n  respuesta: {_simple(resp)}")
     if not ok:
         return
     print("Esperando el resultado (~5 min)...")
