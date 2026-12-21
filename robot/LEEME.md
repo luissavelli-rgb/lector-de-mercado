@@ -12,14 +12,14 @@ Opera **solo** en Exnova cada señal probada del Lector: ⏰ Horarios, ⚡ Vela 
   Entra en los primeros segundos (entrar a tiempo es lo que más importa).
 - Solo entra si Exnova tiene el **vencimiento exacto** (1–5 min, o una hora fija :00 :15 :30 :45). Si no, la anota
   como "omitida" y por qué.
-- **Límites del día** (hora de Bogotá): máximo de operaciones, y no deja que el saldo baje más de `perdida_max_dia` del saldo con que empezó el día.
+- **Límites del día** (hora de Bogotá): máximo de operaciones, y pérdida máxima del día contando **solo sus propias operaciones** (las que hagas a mano en la misma cuenta no cuentan).
 - No opera si el pago es menor que `pago_minimo`, si llega tarde (> 30 s) o si el mercado real está cerrado (nunca OTC).
 - Anota todo en `datos\operaciones.jsonl` (y `datos\robot.log`). Si pones código y token, lo sube **cifrado** a GitHub y
   la app lo muestra en **Eficiencia → 💵 Prueba real** (contador a 100 vs. equilibrio).
 
 ## Instalar (una vez)
 1. Doble clic en `instalar_robot.bat`.
-2. Abre `config.ini` con el Bloc de notas: tu correo y contraseña de Exnova. Deja `modo = PRACTICE`. Revisa `moneda` (COP), `monto` (2000) y el límite del día (no bajar más de 50.000 del saldo con que empezó el día). Guarda.
+2. Abre `config.ini` con el Bloc de notas: tu correo y contraseña de Exnova. Deja `modo = PRACTICE`. Revisa `moneda` (COP), `monto` (2000) y el límite del día (50.000 de pérdida, solo con las operaciones del robot). Guarda.
    Este archivo se queda en tu PC: no lo mandes a nadie.
 3. (Para verlo en la app) crea un token de GitHub que solo pueda escribir en este repositorio:
    github.com → foto → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
