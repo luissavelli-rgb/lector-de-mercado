@@ -31,6 +31,7 @@ import requests
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent))   # para usar las reglas del Lector (historial.py, cripto_vivo.py…)
 sys.path.insert(0, str(AQUI))
+sys.path.insert(0, str(AQUI / "vendor"))   # exnovaapi fijada y revisada (ver vendor/exnovaapi/ORIGEN.md)
 
 from conexion import Exnova, TiempoAgotado          # noqa: E402
 from vencimientos import disponibles, elegir                       # noqa: E402
@@ -363,10 +364,11 @@ class Robot:
                 f["estado"], f["ganancia"] = "perdio", -monto
             f["id_exnova"] = f.get("id_exnova") or (op.get("id")[0] if isinstance(op.get("id"), list) else op.get("id"))
             f["cierre"] = _simple(op)
-            for k, dest in (("value", "precio_apertura"), ("open_quote", "precio_apertura"), ("close_quote", "precio_cierre"),
-                            ("exp_value", "precio_cierre"), ("close_value", "precio_cierre")):
-                if isinstance(op.get(k), (int, float)) and op[k] > 0 and dest not in f:
-                    f[dest] = op[k]
+            # Exnova da el precio de cierre en exp_value multiplicado por 1.000.000 (3619920000 = 3619.92)
+            if isinstance(op.get("exp_value"), (int, float)) and op["exp_value"] > 0:
+                f["precio_cierre"] = op["exp_value"] / 1e6
+            if not f.get("precio_apertura") and isinstance(op.get("value"), (int, float)) and op["value"] > 0:
+                f["precio_apertura"] = op["value"]
             log.info("%s %s %s %s → %s (%+.2f)", "🟢" if f["estado"] == "gano" else "🔴", f["grupo"], f["mercado"], f["dir"],
                      f["estado"], f["ganancia"])
             self.guardar()

@@ -27,8 +27,8 @@ Opera **solo** en Exnova cada señal probada del Lector: ⏰ Horarios, ⚡ Vela 
    Cópialo en `github_token =` y pon el código de miembros (u otro propio) en `codigo =`.
 
 ## Probar en PRÁCTICA (antes de dinero real)
-1. `py robot.py --revisar` → entra, muestra saldo, qué está abierto y cuánto paga. No opera.
-2. `py robot.py --compra-de-prueba` → abre UNA operación de 1 en práctica a 5 min y muestra el resultado.
+1. `..\.venv-robot\Scripts\python.exe robot.py --revisar` → entra, muestra saldo, qué está abierto y cuánto paga. No opera.
+2. `..\.venv-robot\Scripts\python.exe robot.py --compra-de-prueba` → abre UNA operación de 1 en práctica a 5 min y muestra el resultado.
 3. `iniciar_robot.bat` con `modo = PRACTICE` uno o dos días: mira que las órdenes salgan a tiempo (columna "Entró: +X s").
 
 ## Pasar a REAL
