@@ -79,7 +79,7 @@ def leer_config(ruta: Path) -> dict:
         "monto": float(g("robot", "monto", "2000")),
         "max_dia": int(g("robot", "max_operaciones_dia", "20")),
         "perdida_max": float(g("robot", "perdida_max_dia", "50000")),
-        "perdida_total": float(g("robot", "perdida_max_total", "0") or 0),
+        "perdida_total": float(g("robot", "perdida_max_total", "0") or 0),   # opcional, apagado por defecto
         "moneda": g("robot", "moneda", "").upper(),
         "pago_min": float(g("robot", "pago_minimo", "80")) / 100,
         "atraso_max": int(g("robot", "atraso_max_segundos", "30")),
@@ -164,6 +164,26 @@ class Robot:
     def hoy(self, ahora_ts):
         d = dia_bogota(iso(ahora_ts))
         return [f for f in self.filas if f["modo"] == self.cfg["modo"] and f["estado"] in CONTADAS and dia_bogota(f["solicitada"]) == d]
+
+    # ---------- saldo del día (el límite se mide contra el saldo con que empezó el día, hora de Bogotá) ----------
+    def saldo_fresco(self):
+        self.saldo = self.ex.saldo()
+        return float(self.saldo)
+
+    def piso_del_dia(self, ahora_ts):
+        """Saldo mínimo de hoy = saldo con que empezó el día − perdida_max_dia. Se guarda en la PC (si el robot se
+        reinicia a mitad del día, sigue usando el de la mañana, no el de ese momento)."""
+        dia = f"{self.cfg['modo']}|{dia_bogota(iso(ahora_ts))}"
+        if getattr(self, "saldo_dia", (None,))[0] != dia:
+            ruta = self.datos / "saldo_del_dia.json"
+            guardado = json.loads(ruta.read_text()) if ruta.exists() else {}
+            if dia not in guardado:
+                guardado[dia] = self.saldo_fresco()
+                ruta.write_text(json.dumps(guardado, indent=1))
+                log.info("Saldo al empezar el día: %s %s · límite: no bajar de %s", guardado[dia], self.moneda,
+                         guardado[dia] - self.cfg["perdida_max"])
+            self.saldo_dia = (dia, float(guardado[dia]))
+        return self.saldo_dia[1] - self.cfg["perdida_max"]
 
     # ---------- apagado ----------
     def apagado(self) -> str:
@@ -264,6 +284,9 @@ class Robot:
             f["motivo"] = f"{activo} cerrado en Exnova para {mins} min ({opcion})"
         elif pago is None or pago < self.cfg["pago_min"]:
             f["motivo"] = f"pago {'desconocido' if pago is None else f'{pago:.0%}'} (< {self.cfg['pago_min']:.0%})"
+        elif (piso := self.piso_del_dia(ahora)) is not None and self.saldo_fresco() - self.cfg["monto"] < piso - 1e-9:
+            f["motivo"] = (f"el saldo bajaría de {piso:,.0f} (saldo al empezar el día {self.saldo_dia[1]:,.0f}"
+                           f" − {self.cfg['perdida_max']:,.0f}): no opero más hoy")
         elif self.cfg["perdida_total"] and perdido_total + en_juego_total + self.cfg["monto"] > self.cfg["perdida_total"] + 1e-9:
             f["motivo"] = (f"presupuesto total de la prueba ({self.cfg['perdida_total']:g}): perdido {perdido_total:.0f}"
                            f" + en juego {en_juego_total:.0f}")
@@ -358,7 +381,7 @@ class Robot:
             self._llave = _llave(self.cfg["clave_registro"], base64.b64decode(sal))
         estado = {"modo": self.cfg["modo"], "saldo": self.saldo, "moneda": self.moneda, "pausa": self.pausa,
                   "monto": self.cfg["monto"], "max_dia": self.cfg["max_dia"], "perdida_max": self.cfg["perdida_max"],
-                  "perdida_total": self.cfg["perdida_total"],
+                  "perdida_total": self.cfg["perdida_total"], "saldo_inicio_dia": getattr(self, "saldo_dia", (None, None))[1],
                   "estrategias": [ESTRATEGIAS[x] for x in self.cfg["estrategias"]] + ([GRUPO_CRIPTO] if self.cfg["cripto"] else []),
                   "version": VERSION}
         cab = {"v": 2, "iter": ITERACIONES, "sal": sal, "tipo": "real", "actualizado": iso(time.time()),
@@ -407,6 +430,12 @@ class Robot:
             if T != self.ultima_ronda and ahora - T >= ESPERA_CIERRE_S:
                 self.ultima_ronda = T
                 self.pausa = self.apagado()
+                try:
+                    self.piso_del_dia(ahora)
+                except TiempoAgotado:
+                    raise
+                except Exception as e:
+                    log.warning("No pude leer el saldo: %r", e)
                 try:
                     self.ronda(T)
                 except TiempoAgotado:
