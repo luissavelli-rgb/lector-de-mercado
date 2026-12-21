@@ -70,7 +70,7 @@ class ErrorConfig(SystemExit):
 def leer_config(ruta: Path) -> dict:
     if not ruta.exists():
         raise ErrorConfig(f"Falta {ruta.name}. Copia config.ejemplo.ini como config.ini y llénalo (ver LEEME.md).")
-    c = configparser.ConfigParser()
+    c = configparser.ConfigParser(interpolation=None)   # que una contraseña con % se lea tal cual
     c.read(ruta, encoding="utf-8")
     g = lambda s, k, d=None: c.get(s, k, fallback=d).strip()   # noqa: E731
     cfg = {
@@ -88,6 +88,11 @@ def leer_config(ruta: Path) -> dict:
         "clave_registro": g("registro", "codigo", ""),
         "token": g("registro", "github_token", ""),
     }
+    if cfg["modo"] == "PRACTICE" and c.has_section("practica"):
+        # el saldo de práctica puede estar en otra moneda (p. ej. USD) que el real (COP)
+        cfg["moneda"] = g("practica", "moneda", cfg["moneda"]).upper()
+        cfg["monto"] = float(g("practica", "monto", str(cfg["monto"])))
+        cfg["perdida_max"] = float(g("practica", "perdida_max_dia", str(cfg["perdida_max"])))
     malos = [x for x in cfg["estrategias"] if x not in ESTRATEGIAS]
     if malos:
         raise ErrorConfig(f"Estrategias desconocidas en config.ini: {malos}. Usa: {', '.join(ESTRATEGIAS)}")
@@ -459,7 +464,11 @@ def revisar(robot: Robot, comprar=False):
     Con --compra-de-prueba (solo en PRACTICE) abre UNA operación del monto de config.ini en EUR/USD (u Oro) a 5 min y espera el resultado."""
     ex = robot.ex
     ex.conectar()
-    print(f"\nSaldo {ex.modo_actual()}: {ex.saldo()} {ex.moneda()}")
+    moneda = ex.moneda()
+    print(f"\nSaldo {ex.modo_actual()}: {ex.saldo()} {moneda} · config.ini: {robot.cfg['monto']:g} {robot.cfg['moneda']} por operación")
+    if str(moneda).upper() != robot.cfg["moneda"]:
+        print(f"⚠️ El saldo está en {moneda} y config.ini dice {robot.cfg['moneda']}: el robot NO operaría así. Corrige config.ini.")
+        comprar = False
     abiertos, pagos = ex.info(forzar=True)
     for mercado, nombres in {**ACTIVOS, **CRIPTO}.items():
         for n in nombres:
