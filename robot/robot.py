@@ -31,6 +31,7 @@ import requests
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent))   # para usar las reglas del Lector (historial.py, cripto_vivo.py…)
 sys.path.insert(0, str(AQUI))
+sys.path.insert(0, str(AQUI / "vendor"))   # exnovaapi fijada y revisada (ver vendor/exnovaapi/ORIGEN.md)
 
 from conexion import Exnova, TiempoAgotado          # noqa: E402
 from vencimientos import disponibles, elegir                       # noqa: E402
@@ -81,6 +82,9 @@ def leer_config(ruta: Path) -> dict:
         "perdida_max": float(g("robot", "perdida_max_dia", "50000")),
         "perdida_total": float(g("robot", "perdida_max_total", "0") or 0),   # opcional, apagado por defecto
         "moneda": g("robot", "moneda", "").upper(),
+        # no = el límite del día cuenta SOLO las operaciones del robot (las que hagas a mano no lo frenan).
+        # si = además mira el saldo de la cuenta (ahí sí cuentan tus operaciones a mano).
+        "limite_saldo": g("robot", "limite_por_saldo", "no").lower() in ("si", "sí", "yes", "1", "true"),
         "pago_min": float(g("robot", "pago_minimo", "80")) / 100,
         "atraso_max": int(g("robot", "atraso_max_segundos", "30")),
         "estrategias": [x.strip() for x in g("robot", "estrategias", "hor,gig,reb,r30").split(",") if x.strip()],
@@ -165,6 +169,13 @@ class Robot:
         icono = {"abierta": "✅ ABIERTA", "omitida": "⏭️ omitida", "rechazada": "⛔ rechazada", "sin_confirmar": "❓ sin confirmar"}
         log.info("%s · %s %s %s %s min · %s", icono.get(fila["estado"], fila["estado"]), fila["grupo"], fila["mercado"],
                  fila["dir"], fila["min"], fila.get("motivo") or f"id {fila.get('id_exnova')}")
+
+    def perdido_hoy(self):
+        """Lo que el ROBOT lleva perdido hoy (solo sus operaciones cerradas; negativo = va ganando)."""
+        try:
+            return round(-sum(x.get("ganancia") or 0 for x in self.hoy(time.time()) if x["estado"] in ("gano", "perdio", "empate")), 2)
+        except Exception:
+            return None
 
     def hoy(self, ahora_ts):
         d = dia_bogota(iso(ahora_ts))
@@ -289,7 +300,8 @@ class Robot:
             f["motivo"] = f"{activo} cerrado en Exnova para {mins} min ({opcion})"
         elif pago is None or pago < self.cfg["pago_min"]:
             f["motivo"] = f"pago {'desconocido' if pago is None else f'{pago:.0%}'} (< {self.cfg['pago_min']:.0%})"
-        elif (piso := self.piso_del_dia(ahora)) is not None and self.saldo_fresco() - self.cfg["monto"] < piso - 1e-9:
+        elif self.cfg["limite_saldo"] and (piso := self.piso_del_dia(ahora)) is not None \
+                and self.saldo_fresco() - self.cfg["monto"] < piso - 1e-9:
             f["motivo"] = (f"el saldo bajaría de {piso:,.0f} (saldo al empezar el día {self.saldo_dia[1]:,.0f}"
                            f" − {self.cfg['perdida_max']:,.0f}): no opero más hoy")
         elif self.cfg["perdida_total"] and perdido_total + en_juego_total + self.cfg["monto"] > self.cfg["perdida_total"] + 1e-9:
@@ -344,7 +356,11 @@ class Robot:
                     op = c
                     break
                 if f["estado"] == "sin_confirmar" and int(c.get("expired", c.get("exp", 0)) or 0) == int(pd.Timestamp(f["vence"]).timestamp()) \
-                        and str(c.get("direction", "")).lower() == f["dir"].lower():
+                        and str(c.get("direction", f["dir"])).lower() == f["dir"].lower() \
+                        and str(c.get("active", f["activo"])).split("-")[0] == f["activo"] \
+                        and abs(float(c.get("amount", f["monto"]) or 0) - f["monto"]) < 1e-6:
+                    # sin número de orden: se reconoce por vencimiento, mercado, dirección y monto
+                    # (para no confundirla con una operación hecha a mano en la misma cuenta)
                     op = c
                     break
             if op is None:
@@ -363,10 +379,11 @@ class Robot:
                 f["estado"], f["ganancia"] = "perdio", -monto
             f["id_exnova"] = f.get("id_exnova") or (op.get("id")[0] if isinstance(op.get("id"), list) else op.get("id"))
             f["cierre"] = _simple(op)
-            for k, dest in (("value", "precio_apertura"), ("open_quote", "precio_apertura"), ("close_quote", "precio_cierre"),
-                            ("exp_value", "precio_cierre"), ("close_value", "precio_cierre")):
-                if isinstance(op.get(k), (int, float)) and op[k] > 0 and dest not in f:
-                    f[dest] = op[k]
+            # Exnova da el precio de cierre en exp_value multiplicado por 1.000.000 (3619920000 = 3619.92)
+            if isinstance(op.get("exp_value"), (int, float)) and op["exp_value"] > 0:
+                f["precio_cierre"] = op["exp_value"] / 1e6
+            if not f.get("precio_apertura") and isinstance(op.get("value"), (int, float)) and op["value"] > 0:
+                f["precio_apertura"] = op["value"]
             log.info("%s %s %s %s → %s (%+.2f)", "🟢" if f["estado"] == "gano" else "🔴", f["grupo"], f["mercado"], f["dir"],
                      f["estado"], f["ganancia"])
             self.guardar()
@@ -386,7 +403,8 @@ class Robot:
             self._llave = _llave(self.cfg["clave_registro"], base64.b64decode(sal))
         estado = {"modo": self.cfg["modo"], "saldo": self.saldo, "moneda": self.moneda, "pausa": self.pausa,
                   "monto": self.cfg["monto"], "max_dia": self.cfg["max_dia"], "perdida_max": self.cfg["perdida_max"],
-                  "perdida_total": self.cfg["perdida_total"], "saldo_inicio_dia": getattr(self, "saldo_dia", (None, None))[1],
+                  "perdida_total": self.cfg["perdida_total"], "saldo_inicio_dia": getattr(self, "saldo_dia", (None, None))[1] if self.cfg["limite_saldo"] else None,
+                  "perdido_hoy_robot": self.perdido_hoy(),
                   "estrategias": [ESTRATEGIAS[x] for x in self.cfg["estrategias"]] + ([GRUPO_CRIPTO] if self.cfg["cripto"] else []),
                   "version": VERSION}
         cab = {"v": 2, "iter": ITERACIONES, "sal": sal, "tipo": "real", "actualizado": iso(time.time()),
@@ -436,7 +454,8 @@ class Robot:
                 self.ultima_ronda = T
                 self.pausa = self.apagado()
                 try:
-                    self.piso_del_dia(ahora)
+                    if self.cfg["limite_saldo"]:
+                        self.piso_del_dia(ahora)
                 except TiempoAgotado:
                     raise
                 except Exception as e:

@@ -1,8 +1,8 @@
-# Robot de Prueba real (Windows). Instalar con: instalar_robot.bat
+# Robot de Prueba real (Windows). Instalar con: instalar_robot.bat (crea su propio Python en ..\.venv-robot)
 pandas>=2.0
 numpy>=1.26
 requests>=2.31
+certifi
 cryptography>=42
-# Librería NO oficial de Exnova, fijada a una versión revisada (solo habla con *.trade.exnova.com).
-# No cambies esta línea sin revisar el código nuevo: maneja tu contraseña.
-exnovaapi @ https://github.com/CassDs/exnovaapi/archive/c51251f7b901b5c19c5f247dfcb5c651df938ce8.zip
+# Para la copia fijada de exnovaapi que está en robot/vendor (no oficial; ver ORIGEN.md)
+websocket-client==1.8.0

@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=27">
+<link rel="stylesheet" href="app.css?v=28">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -346,7 +346,7 @@ function pintarReal(d) {
   $("realCuerpo").innerHTML = `
     <div>${vivo ? "🟢 Robot vivo" : "🔴 El robot no reporta desde " + bog(d.cab.actualizado)} · modo <b>${e.modo === "REAL" ? "💵 REAL" : "🧪 PRÁCTICA"}</b>
       ${e.pausa ? ` · <b style="color:var(--amarillo)">⏸️ ${escR(e.pausa)}</b>` : ""}</div>
-    <div>Saldo: <b>${e.saldo != null ? cifra(e.saldo) : "—"} ${escR(mon)}</b> · ${e.monto != null ? cifra(e.monto) : "—"} por operación · máx ${e.max_dia ?? "—"} al día · hoy no baja de ${e.saldo_inicio_dia != null && e.perdida_max != null ? cifra(e.saldo_inicio_dia - e.perdida_max) : "—"} (empezó el día con ${e.saldo_inicio_dia != null ? cifra(e.saldo_inicio_dia) : "—"})${e.perdida_total ? ` · presupuesto total ${cifra(e.perdida_total)} (perdido ${cifra(Math.max(0, -neto))})` : ""}</div>
+    <div>Saldo: <b>${e.saldo != null ? cifra(e.saldo) : "—"} ${escR(mon)}</b> · ${e.monto != null ? cifra(e.monto) : "—"} por operación · máx ${e.max_dia ?? "—"} al día · hoy el robot lleva ${e.perdido_hoy_robot != null ? (e.perdido_hoy_robot > 0 ? "perdido " + cifra(e.perdido_hoy_robot) : "ganado " + cifra(-e.perdido_hoy_robot)) : "—"} de un máximo de ${e.perdida_max != null ? cifra(e.perdida_max) : "—"} (solo sus operaciones)${e.perdida_total ? ` · presupuesto total ${cifra(e.perdida_total)} (perdido ${cifra(Math.max(0, -neto))})` : ""}</div>
     <div class="grande" style="margin-top:10px;color:${!n ? "inherit" : pct > eq ? "var(--verde)" : "var(--rojo)"}">${n ? pct.toFixed(1) + "%" : "—"}</div>
     <div>${g} ganadas · ${n - g} perdidas/empates · resultado <b>${n ? dinero(neto) : "—"}</b> · equilibrio ${eq.toFixed(1)}% (pago medio ${(100 * pagoMedio).toFixed(0)}%)</div>
     <div class="barra" style="margin-top:8px"><div style="width:${Math.min(100, n)}%"></div></div>
@@ -546,6 +546,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

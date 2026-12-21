@@ -9,7 +9,7 @@ if exist PARAR.txt (
   exit /b
 )
 :otra
-py robot.py
+if exist "..\.venv-robot\Scripts\python.exe" ("..\.venv-robot\Scripts\python.exe" robot.py) else (py robot.py)
 if %errorlevel%==9 goto fin
 echo El robot se detuvo ^(codigo %errorlevel%^). Lo vuelvo a arrancar en 20 segundos... ^(cierra esta ventana para no seguir^)
 timeout /t 20 /nobreak >nul
