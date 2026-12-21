@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=24">
+<link rel="stylesheet" href="app.css?v=25">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,6 +179,11 @@ a{color:var(--azul)}
   </section>
 
   <section id="contenido" hidden>
+    <div class="tarjeta" id="real" style="border:2px solid #d4af37">
+      <b>💵 Prueba real</b> <span class="suave">· el robot opera en Exnova con dinero</span>
+      <div id="realCuerpo" class="suave" style="margin-top:6px">Cargando…</div>
+    </div>
+    <h2 style="margin-top:18px">📒 Registro de papel</h2>
     <div class="chips" id="filtros"></div>
     <div class="suave" id="actualizado" style="margin-top:4px"></div>
 
@@ -275,7 +280,86 @@ async function entrar(codigo, recordar) {
   sessionStorage.setItem("codigo", codigo);
   $("bloqueo").hidden = true; $("contenido").hidden = false;
   pintar();
+  cargarReal(codigo);
   return true;
+}
+
+// ---------- 💵 Prueba real (lo que el robot operó en Exnova; rama "real", cifrado) ----------
+const URL_REAL = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/real/operaciones_reales.enc";
+const META_REAL = 100;
+const escR = t => String(t ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+async function abrirReal(texto, codigo) {
+  const d = await descifrar(texto, codigo);           // mismo formato que el registro de papel
+  let estado = {};
+  if (d.cab.estado) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(codigo), "PBKDF2", false, ["deriveKey"]);
+    const llave = await crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt: b64(d.cab.sal), iterations: d.cab.iter},
+      base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+    const [iv, datos] = d.cab.estado.split(".");
+    estado = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(iv)}, llave, b64(datos))));
+  }
+  return {cab: d.cab, filas: d.filas, estado};
+}
+async function cargarReal(codigo) {
+  const caja = $("realCuerpo");
+  let texto;
+  try {
+    const r = await fetch(URL_REAL + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"});
+    if (!r.ok) throw 0;
+    texto = await r.text();
+  } catch (e) { caja.innerHTML = "El robot todavía no ha subido nada. Cuando arranque en la PC, aquí se ve cada operación."; return; }
+  for (const c of [localStorage.getItem("codigoReal"), codigo].filter(Boolean)) {
+    try { pintarReal(await abrirReal(texto, c)); return; } catch (e) {}
+  }
+  caja.innerHTML = `Esta prueba usa otro código.<form id="formReal" style="margin-top:8px"><input id="codReal" type="password" placeholder="Código de la prueba real">
+    <button class="prim" type="submit">Ver</button></form>`;
+  $("formReal").onsubmit = async e => {
+    e.preventDefault();
+    try { const d = await abrirReal(texto, $("codReal").value.trim()); localStorage.setItem("codigoReal", $("codReal").value.trim()); pintarReal(d); }
+    catch (x) { $("codReal").value = ""; $("codReal").placeholder = "Código incorrecto"; }
+  };
+}
+function pintarReal(d) {
+  const e = d.estado || {}, todas = d.filas.sort((a, b) => a.solicitada < b.solicitada ? -1 : 1);
+  const mon = e.moneda || "USD", dinero = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + " " + mon;
+  const real = todas.filter(f => f.modo === "REAL"), prac = todas.filter(f => f.modo === "PRACTICE");
+  const hechas = l => l.filter(f => ["gano", "perdio", "empate"].includes(f.estado));
+  const rh = hechas(real), g = rh.filter(f => f.estado === "gano").length, n = rh.length;
+  const pagoMedio = n ? rh.reduce((s, f) => s + (f.pago || 0.83), 0) / n : 0.83;
+  const eq = 100 / (1 + pagoMedio), pct = n ? 100 * g / n : NaN, lb = wilsonBajo(g, n);
+  const neto = rh.reduce((s, f) => s + (f.ganancia || 0), 0);
+  const vivo = Date.now() - new Date(d.cab.actualizado) < 15 * 60e3;
+  const abiertas = todas.filter(f => f.modo === e.modo && ["abierta", "sin_confirmar"].includes(f.estado));
+  let v;
+  if (!n) v = `<div class="veredicto v-medio">Todavía no hay operaciones reales cerradas${e.modo === "PRACTICE" ? " (el robot está en PRÁCTICA)" : ""}.</div>`;
+  else if (n >= 30 && lb > eq) v = `<div class="veredicto v-ok">✅ Supera el equilibrio (${eq.toFixed(1)}%) incluso en el peor caso probable (${lb.toFixed(0)}%).</div>`;
+  else if (pct > eq) v = `<div class="veredicto v-medio">🟡 Por encima del equilibrio (${eq.toFixed(1)}%), pero con ${n} operaciones aún puede ser suerte (peor caso probable ${lb.toFixed(0)}%).</div>`;
+  else v = `<div class="veredicto v-mal">❌ Por debajo del equilibrio (${eq.toFixed(1)}%): así se pierde dinero.</div>`;
+  const ph = hechas(prac), pg = ph.filter(f => f.estado === "gano").length;
+  const omit = todas.filter(f => f.estado === "omitida" && f.modo === e.modo);
+  const motivos = {};
+  omit.forEach(f => { const k = (f.motivo || "").replace(/\(.*\)|\d+(\.\d+)?/g, "").trim(); motivos[k] = (motivos[k] || 0) + 1; });
+  const icono = f => ({gano: "✅", perdio: "❌", empate: "➖", abierta: "⏳", sin_confirmar: "❓", omitida: "⏭️", rechazada: "⛔", sin_resultado: "❓", no_abierta: "⏭️"}[f.estado] || "•");
+  const filas = [...todas].reverse().filter(f => f.modo === e.modo || f.modo === "REAL").slice(0, 40);
+  $("realCuerpo").innerHTML = `
+    <div>${vivo ? "🟢 Robot vivo" : "🔴 El robot no reporta desde " + bog(d.cab.actualizado)} · modo <b>${e.modo === "REAL" ? "💵 REAL" : "🧪 PRÁCTICA"}</b>
+      ${e.pausa ? ` · <b style="color:var(--amarillo)">⏸️ ${escR(e.pausa)}</b>` : ""}</div>
+    <div>Saldo: <b>${e.saldo ?? "—"} ${escR(mon)}</b> · ${e.monto ?? "—"} por operación · máx ${e.max_dia ?? "—"} al día · pérdida máx ${e.perdida_max ?? "—"}</div>
+    <div class="grande" style="margin-top:10px;color:${!n ? "inherit" : pct > eq ? "var(--verde)" : "var(--rojo)"}">${n ? pct.toFixed(1) + "%" : "—"}</div>
+    <div>${g} ganadas · ${n - g} perdidas/empates · resultado <b>${n ? dinero(neto) : "—"}</b> · equilibrio ${eq.toFixed(1)}% (pago medio ${(100 * pagoMedio).toFixed(0)}%)</div>
+    <div class="barra" style="margin-top:8px"><div style="width:${Math.min(100, n)}%"></div></div>
+    <div>${n} de ${META_REAL} operaciones reales${n < META_REAL ? ` · faltan ${META_REAL - n}` : " · meta cumplida"}</div>${v}
+    ${abiertas.length ? `<div style="margin-top:8px">⏳ En curso: ${abiertas.map(f => `${escR(f.mercado)} <span class="${f.dir === "CALL" ? "call" : "put"}">${f.dir}</span> vence ${bog(f.vence)}`).join(" · ")}</div>` : ""}
+    ${ph.length ? `<div style="margin-top:8px">🧪 Práctica (no cuenta): ${pg}/${ph.length} ganadas</div>` : ""}
+    ${omit.length ? `<details style="margin-top:8px"><summary>⏭️ ${omit.length} señales no operadas, y por qué</summary>${Object.entries(motivos).sort((a, b) => b[1] - a[1]).map(([k, c]) => `<div>${c} · ${escR(k)}</div>`).join("")}</details>` : ""}
+    <details style="margin-top:8px"><summary>Cada orden (pedida vs. abierta)</summary>
+    <table style="font-size:.85rem"><tr><th>Señal (Bogotá)</th><th>Orden</th><th>Entró</th><th></th></tr>${filas.map(f => `<tr>
+      <td>${bog(f.solicitada)}<br><span class="suave">${escR(f.grupo.split(" ")[0])} ${f.modo === "PRACTICE" ? "🧪" : "💵"}</span></td>
+      <td>${escR(f.mercado)} <span class="${f.dir === "CALL" ? "call" : "put"}">${f.dir}</span> ${f.min} min<br><span class="suave">${f.pago ? Math.round(100 * f.pago) + "% · " : ""}${f.opcion || ""}</span></td>
+      <td>${f.atraso_s != null ? "+" + f.atraso_s + " s" : "—"}<br><span class="suave">${f.precio_apertura ?? ""}</span></td>
+      <td>${icono(f)}${f.ganancia != null ? "<br>" + dinero(f.ganancia) : ""}${f.motivo && !["gano", "perdio"].includes(f.estado) ? `<br><span class="suave" style="font-size:.75rem">${escR(f.motivo)}</span>` : ""}</td></tr>`).join("")}</table></details>
+    <p style="margin-top:8px">Una operación por señal, monto fijo, nunca se dobla. Solo entra si Exnova tiene el vencimiento exacto.
+      Para apagarlo: <b>detener_robot.bat</b> en la PC, o pon <b>APAGADO</b> en robot/interruptor.txt en GitHub.</p>`;
 }
 
 // ---------- números ----------
@@ -379,7 +463,7 @@ $("pago").oninput = () => { localStorage.setItem("pago", $("pago").value); if (o
 $("salir").onclick = e => { e.preventDefault(); localStorage.removeItem("codigo"); sessionStorage.removeItem("codigo"); location.reload(); };
 const guardado = localStorage.getItem("codigo") || sessionStorage.getItem("codigo");
 if (guardado) entrar(guardado, true);
-setInterval(() => { const c = sessionStorage.getItem("codigo"); if (c && !document.hidden) entrar(c, !!localStorage.getItem("codigo")); }, 120000);
+setInterval(() => { const c = sessionStorage.getItem("codigo"); if (c && !document.hidden) entrar(c, !!localStorage.getItem("codigo")); }, 120000);   // también recarga la Prueba real
 
 // ---------- banner para instalar ----------
 // Se muestra solo si hace falta: nunca dentro de la app instalada, y en Android con un solo toque.
@@ -460,6 +544,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

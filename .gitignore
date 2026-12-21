@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 datos_cache/
+
+# robot de Prueba real: datos privados que se quedan en la PC
+robot/config.ini
+robot/datos/
+robot/PARAR.txt
