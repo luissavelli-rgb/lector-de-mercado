@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=25">
+<link rel="stylesheet" href="app.css?v=26">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -321,7 +321,9 @@ async function cargarReal(codigo) {
 }
 function pintarReal(d) {
   const e = d.estado || {}, todas = d.filas.sort((a, b) => a.solicitada < b.solicitada ? -1 : 1);
-  const mon = e.moneda || "USD", dinero = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + " " + mon;
+  const mon = e.moneda || "USD", dec = mon === "USD" ? 2 : 0;
+  const cifra = v => Number(v).toLocaleString("es-CO", {minimumFractionDigits: dec, maximumFractionDigits: dec});
+  const dinero = v => (v >= 0 ? "+" : "−") + cifra(Math.abs(v)) + " " + mon;
   const real = todas.filter(f => f.modo === "REAL"), prac = todas.filter(f => f.modo === "PRACTICE");
   const hechas = l => l.filter(f => ["gano", "perdio", "empate"].includes(f.estado));
   const rh = hechas(real), g = rh.filter(f => f.estado === "gano").length, n = rh.length;
@@ -344,7 +346,7 @@ function pintarReal(d) {
   $("realCuerpo").innerHTML = `
     <div>${vivo ? "🟢 Robot vivo" : "🔴 El robot no reporta desde " + bog(d.cab.actualizado)} · modo <b>${e.modo === "REAL" ? "💵 REAL" : "🧪 PRÁCTICA"}</b>
       ${e.pausa ? ` · <b style="color:var(--amarillo)">⏸️ ${escR(e.pausa)}</b>` : ""}</div>
-    <div>Saldo: <b>${e.saldo ?? "—"} ${escR(mon)}</b> · ${e.monto ?? "—"} por operación · máx ${e.max_dia ?? "—"} al día · pérdida máx ${e.perdida_max ?? "—"}</div>
+    <div>Saldo: <b>${e.saldo != null ? cifra(e.saldo) : "—"} ${escR(mon)}</b> · ${e.monto != null ? cifra(e.monto) : "—"} por operación · máx ${e.max_dia ?? "—"} al día · pérdida máx del día ${e.perdida_max != null ? cifra(e.perdida_max) : "—"}${e.perdida_total ? ` · presupuesto total ${cifra(e.perdida_total)} (perdido ${cifra(Math.max(0, -neto))})` : ""}</div>
     <div class="grande" style="margin-top:10px;color:${!n ? "inherit" : pct > eq ? "var(--verde)" : "var(--rojo)"}">${n ? pct.toFixed(1) + "%" : "—"}</div>
     <div>${g} ganadas · ${n - g} perdidas/empates · resultado <b>${n ? dinero(neto) : "—"}</b> · equilibrio ${eq.toFixed(1)}% (pago medio ${(100 * pagoMedio).toFixed(0)}%)</div>
     <div class="barra" style="margin-top:8px"><div style="width:${Math.min(100, n)}%"></div></div>
@@ -544,6 +546,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

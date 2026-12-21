@@ -19,7 +19,7 @@ Opera **solo** en Exnova cada señal probada del Lector: ⏰ Horarios, ⚡ Vela 
 
 ## Instalar (una vez)
 1. Doble clic en `instalar_robot.bat`.
-2. Abre `config.ini` con el Bloc de notas: tu correo y contraseña de Exnova. Deja `modo = PRACTICE`. Guarda.
+2. Abre `config.ini` con el Bloc de notas: tu correo y contraseña de Exnova. Deja `modo = PRACTICE`. Revisa `moneda` (COP), `monto` (2000) y los límites (50.000 por día y 50.000 en total). Guarda.
    Este archivo se queda en tu PC: no lo mandes a nadie.
 3. (Para verlo en la app) crea un token de GitHub que solo pueda escribir en este repositorio:
    github.com → foto → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
