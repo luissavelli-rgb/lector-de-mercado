@@ -4,7 +4,7 @@ name: Investigación línea amarilla a 5 segundos
 on:
   push:
     branches: [claude/project-thread-ydyi9q]
-    paths: [investigacion/amarilla_5s.py, investigacion/mejor_5s.py, .github/workflows/amarilla_5s.yml]
+    paths: [investigacion/amarilla_5s.py, investigacion/mejor_5s.py, investigacion/al_tocar.py, .github/workflows/amarilla_5s.yml]
   workflow_dispatch:
 
 concurrency:
@@ -61,12 +61,16 @@ jobs:
           pattern: ticks-*
           path: ticks
           merge-multiple: true
-      - run: python investigacion/amarilla_5s.py & python investigacion/mejor_5s.py && wait
+      - run: |
+          python investigacion/amarilla_5s.py & a=$!
+          python investigacion/al_tocar.py & b=$!
+          python investigacion/mejor_5s.py
+          wait $a && wait $b
       - name: Guardar resultados
         run: |
           git config user.name "investigacion-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir /tmp/r && cp investigacion/mejor_5s_*.md investigacion/amarilla_5s_*.md investigacion/amarilla_5s_*.csv /tmp/r/
+          mkdir /tmp/r && cp investigacion/al_tocar_*.md investigacion/mejor_5s_*.md investigacion/amarilla_5s_*.md investigacion/amarilla_5s_*.csv /tmp/r/
           git fetch -q origin ${GITHUB_REF_NAME} && git reset -q --hard FETCH_HEAD   # sobre lo último de la rama, sin choques
           cp /tmp/r/* investigacion/ && git add investigacion
           git commit -q -m "Resultados: estrategias a 5 segundos" || exit 0
