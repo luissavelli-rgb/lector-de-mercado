@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from amarilla_5s import BITCOIN, EMPATA, MEDIAS, TICKS, TODO_EL_DIA, V, clave, leer_otc, precio_en, prev, racha, velas
-from linea_amarilla import MERCADOS
+from linea_amarilla import MERCADOS, bandas_fractal, psar
 
 SALIDA = Path(__file__).resolve().parent
 
@@ -43,6 +43,13 @@ def medidas(merc, t, p):
         sube, baja = (q.ewm(alpha=1 / 14, adjust=False).mean() for q in (dif.clip(lower=0), -dif.clip(upper=0)))
         x["RSI"] = (100 * sube / (sube + baja)).to_numpy()
         x["volatilidad"] = atr / pd.Series(atr).rolling(360).mean().to_numpy()
+    techo, piso = bandas_fractal(h, l)
+    lado = psar(h, l).astype(float)                                     # +1 = puntos abajo (sube), -1 = arriba (baja)
+    cambio = np.r_[True, lado[1:] != lado[:-1]]
+    pos = np.arange(len(c))
+    with np.errstate(all="ignore"):
+        x["distancia al techo fractal"], x["distancia al piso fractal"] = (c - techo) / atr, (c - piso) / atr
+        x["velas desde que cambiaron los puntos"] = lado * (pos - np.maximum.accumulate(np.where(cambio, pos, 0)) + 1)
     x["segundo del minuto"] = (v * V // 1000 % 60).astype(float)
     X = pd.DataFrame(x)
     hora = (v * V // 3600000) % 24
@@ -52,8 +59,20 @@ def medidas(merc, t, p):
     r = np.where(sig, np.r_[c[1:], np.nan] - c, np.nan)
     fin = (v + 1) * V - 1
     tarde = precio_en(t, p, fin + 1000 + 5000) - precio_en(t, p, fin + 1000)
+    # lo que se ve en la pantalla: cada indicador como piso o techo, con el valor que tenía ANTES de esta vela
+    toques = {}
+    lineas = {n: d.c.ewm(span=k, adjust=False).mean().to_numpy() for n, k in MEDIAS.items()}
+    lineas |= {"banda verde o roja (techo fractal)": techo, "banda verde o roja (piso fractal)": piso}
+    for n, L in lineas.items():
+        for s, nom in ((1, "llega subiendo (techo)"), (-1, "llega bajando (piso)")):
+            q = prev(L)
+            vino = (s * (prev(c) - q) < 0) & (s * (np.where(s > 0, h, l) - q) >= 0)
+            toques[f"{n}: {nom} y rebota"] = (vino & (s * (c - q) < 0), -s)
+            toques[f"{n}: {nom} y la cruza"] = (vino & (s * (c - q) >= 0), -s)
+    toques["puntos celestes (SAR): pasan de abajo a arriba"] = (cambio & (lado < 0), 1)
+    toques["puntos celestes (SAR): pasan de arriba a abajo"] = (cambio & (lado > 0), -1)
     ok &= ~np.isnan(r) & ~np.isnan(tarde) & X.notna().all(axis=1).to_numpy()
-    return X[ok].astype(np.float32).reset_index(drop=True), np.sign(r[ok]).astype(np.int8), np.sign(tarde[ok]).astype(np.int8), v[ok]
+    return X[ok].astype(np.float32).reset_index(drop=True), np.sign(r[ok]).astype(np.int8), np.sign(tarde[ok]).astype(np.int8), v[ok], {n: (q[ok], s) for n, (q, s) in toques.items()}
 
 
 def pct(g, q):
@@ -87,6 +106,15 @@ def reglas(X, y, tarde, tren):
     return pd.DataFrame(filas, columns=["cuando", "apuesta", "n_busca", "busca %", "n_prueba", "prueba %", "prueba 1 s tarde %"])
 
 
+def tabla_toques(toques, y, tren):
+    """De cada toque: % de veces que la vela siguiente va EN CONTRA de como llegó (menos de 50% = sigue de largo)."""
+    r = []
+    for n, (q, s) in toques.items():
+        w = [((y[q & z] * s > 0).sum(), (y[q & z] * s < 0).sum()) for z in (tren, ~tren)]
+        r.append((n, int(q.sum()), *(pct(*k) for k in w)))
+    return pd.DataFrame(r, columns=["indicador", "veces", "devuelve % (primeros 2/3)", "devuelve % (último 1/3)"])
+
+
 def modelo(X, y, tarde, tren):
     """Aprende de los primeros 2/3 y opera en el último 1/3 solo cuando está más seguro."""
     from sklearn.ensemble import HistGradientBoostingClassifier
@@ -107,7 +135,7 @@ def analizar(datos, salida):
     tab = lambda x: x.to_markdown(index=False, floatfmt=".1f")
     out = [f"# La mejor estrategia posible a 5 segundos\nBúsqueda en los primeros 2/3, prueba en el último 1/3. Pago 82%: hace falta más de {EMPATA}%. Los empates no cuentan."]
     for merc, (t, p) in datos.items():
-        X, y, tarde, v = medidas(merc, t, p)
+        X, y, tarde, v, toques = medidas(merc, t, p)
         tren = v < v[0] + (v[-1] - v[0]) * 2 // 3
         R = reglas(X, y, tarde, tren)
         azar = np.random.default_rng(0).permutation(len(y))
@@ -122,8 +150,9 @@ def analizar(datos, salida):
                 f"Las 20 mejores de la búsqueda acertaron {g20:.1f}% en la prueba.\n",
                 tab(ganan(R).assign(peor=lambda q: q[["busca %", "prueba %"]].min(axis=1)).sort_values("peor", ascending=False).drop(columns="peor").head(12))
                 if len(ganan(R)) else "Ninguna regla las supera en las dos partes.",
+                "\nCada indicador como piso o techo: ¿la vela siguiente devuelve?\n", tab(tabla_toques(toques, y, tren)),
                 "\nModelo que aprende, en el último 1/3:\n", tab(modelo(X, y, tarde, tren))]
-        print("\n".join(out[-5:]), flush=True)
+        print("\n".join(out[-7:]), flush=True)
     (SALIDA / f"{salida}.md").write_text("\n".join(out) + "\n", encoding="utf-8")
 
 

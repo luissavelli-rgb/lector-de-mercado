@@ -321,12 +321,13 @@ def analizar(datos, salida="amarilla_5s_resultados"):
 
 
 def leer_otc(carpeta):
-    """Velas bajadas con otc_exnova.py: apertura y cierre de cada una."""
+    """Velas bajadas con otc_exnova.py."""
     datos = {}
     for f in sorted(Path(carpeta).glob("*_OTC.npz")):
         z = np.load(f)
         t, v, tam = z["t"] * 1000, z["v"], int(z["tam"])
-        datos[f"{f.stem[:3]}/{f.stem[3:6]} (OTC)"] = (np.c_[t, t + tam * 1000 - 1].ravel(), v[:, [0, 3]].ravel())
+        # cada vela aporta apertura, máximo, mínimo y cierre; el orden del máximo y el mínimo dentro del segundo no se sabe
+        datos[f"{f.stem[:3]}/{f.stem[3:6]} (OTC)"] = (np.c_[t, t + tam * 300, t + tam * 600, t + tam * 1000 - 1].ravel(), v.ravel())
     return datos
 
 
