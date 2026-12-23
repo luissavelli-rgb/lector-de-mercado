@@ -66,7 +66,8 @@ jobs:
         run: |
           git config user.name "investigacion-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add investigacion/mejor_5s_*.md investigacion/amarilla_5s_*.md investigacion/amarilla_5s_*.csv
-          git commit -q -m "Resultados: línea amarilla a 5 segundos" || exit 0
-          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          mkdir /tmp/r && cp investigacion/mejor_5s_*.md investigacion/amarilla_5s_*.md investigacion/amarilla_5s_*.csv /tmp/r/
+          git fetch -q origin ${GITHUB_REF_NAME} && git reset -q --hard FETCH_HEAD   # sobre lo último de la rama, sin choques
+          cp /tmp/r/* investigacion/ && git add investigacion
+          git commit -q -m "Resultados: estrategias a 5 segundos" || exit 0
           git push origin HEAD:${GITHUB_REF_NAME}
