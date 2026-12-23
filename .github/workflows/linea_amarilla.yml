@@ -1,0 +1,86 @@
+name: Investigación línea amarilla (EMA 50)
+
+# Prueba la EMA 50 y los otros indicadores del gráfico en los servidores de GitHub (ahí sí llegan los precios de
+# Dukascopy) y guarda los resultados en la misma rama.
+on:
+  push:
+    branches: [claude/project-thread-ydyi9q]
+    paths: [investigacion/linea_amarilla.py, .github/workflows/linea_amarilla.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  minutos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: dia
+        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: datos_cache
+          key: velas1m-4a-medio-${{ steps.dia.outputs.hoy }}
+          restore-keys: velas1m-4a-
+      - run: python investigacion/linea_amarilla.py 1460
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/linea_amarilla_resultados.*
+          git commit -q -m "Resultados: línea amarilla" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
+
+  ticks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mercado: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/JPY", "Oro (XAU/USD)"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: k
+        run: echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Z')" >> "$GITHUB_OUTPUT"
+      - run: python investigacion/linea_amarilla.py ticks "${{ matrix.mercado }}" 120
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medidas-${{ steps.k.outputs.sym }}
+          path: medidas/
+
+  segundos:
+    needs: ticks
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: medidas-*
+          path: medidas
+          merge-multiple: true
+      - run: python investigacion/linea_amarilla.py segundos
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/linea_amarilla_segundos.*
+          git commit -q -m "Resultados: línea amarilla en segundos" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
