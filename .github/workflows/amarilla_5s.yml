@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mercado: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/JPY", "Oro (XAU/USD)"]
+        mercado: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/JPY", "Oro (XAU/USD)", "Bitcoin"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,7 +26,7 @@ jobs:
       - run: pip install -r requirements-registro.txt tabulate
       - id: k
         run: |
-          echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Z')" >> "$GITHUB_OUTPUT"
+          echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Za-z')" >> "$GITHUB_OUTPUT"
           echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - id: c
         uses: actions/cache@v4
@@ -62,7 +62,7 @@ jobs:
         run: |
           git config user.name "investigacion-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add investigacion/amarilla_5s_resultados.*
+          git add investigacion/amarilla_5s_*.md investigacion/amarilla_5s_*.csv
           git commit -q -m "Resultados: línea amarilla a 5 segundos" || exit 0
           git pull -q --rebase origin ${GITHUB_REF_NAME} || true
           git push origin HEAD:${GITHUB_REF_NAME}
