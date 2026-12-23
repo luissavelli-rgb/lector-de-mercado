@@ -1,0 +1,166 @@
+mercado,linea,evento,vela,vence,sesion,apuesta,mejor_busqueda,n_busqueda,mejor_comprueba,n_comprueba,mejor_tarde,confirmada
+USD/JPY,Precio lejos de la EMA 50,pasa de 6 ATR,10 s,2 min,8-11 a. m. Bogotá,en contra,55.55,1163,55.93,413,56.90,False
+USD/JPY,Precio lejos de la EMA 50,pasa de 4 ATR,15 s,90 s,8-11 a. m. Bogotá,en contra,53.44,1974,55.63,888,53.85,False
+USD/JPY,Fractal: piso,cierra por debajo,15 s,3 min,8-11 a. m. Bogotá,en contra,54.34,3042,55.35,1543,55.88,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 6 ATR,5 s,15 s,8-11 a. m. Bogotá,en contra,55.55,1217,54.45,775,53.16,False
+Oro (XAU/USD),FALSA: EMA 50 +2 ATR,toque limpio (10 velas lejos),5 s,15 s,8-11 a. m. Bogotá,en contra,53.62,3273,53.88,1650,53.82,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 6 ATR,5 s,1 min,8-11 a. m. Bogotá,en contra,56.45,1217,53.81,775,52.65,False
+USD/JPY,Precio lejos de la EMA 50,pasa de 4 ATR,15 s,45 s,8-11 a. m. Bogotá,en contra,52.80,1979,53.65,891,51.96,False
+Oro (XAU/USD),FALSA: EMA 50 +2 ATR,toque limpio (10 velas lejos),5 s,30 s,8-11 a. m. Bogotá,en contra,53.68,3273,53.52,1650,52.24,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,10 s,1 min,8-11 a. m. Bogotá,en contra,54.79,2141,53.32,1296,51.62,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,10 s,30 s,8-11 a. m. Bogotá,en contra,54.60,2141,53.01,1296,53.63,False
+Oro (XAU/USD),Parabolic SAR,el punto cambia de lado,10 s,30 s,8-11 a. m. Bogotá,en contra,52.25,7653,53.00,3894,52.03,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,5 s,10 s,8-11 a. m. Bogotá,en contra,52.45,5163,52.92,2891,50.64,True
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 3 ATR,5 s,30 s,8-11 a. m. Bogotá,en contra,52.70,8337,52.82,4532,50.86,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,5 s,15 s,8-11 a. m. Bogotá,en contra,52.86,5163,52.65,2891,51.85,False
+USD/JPY,Precio lejos de la EMA 50,pasa de 6 ATR,5 s,1 min,8-11 a. m. Bogotá,en contra,52.99,3799,52.54,1494,52.01,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,5 s,30 s,8-11 a. m. Bogotá,en contra,53.36,5163,52.49,2890,51.28,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,30 s,3 min,8-11 a. m. Bogotá,en contra,52.54,8966,52.46,4571,52.34,False
+Oro (XAU/USD),Fractal: techo,cierra por encima,10 s,10 s,8-11 a. m. Bogotá,en contra,52.59,5043,52.39,2487,50.86,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,30 s,6 min,8-11 a. m. Bogotá,en contra,53.22,5094,52.24,2674,52.25,False
+Oro (XAU/USD),Cruce EMA 5 / EMA 15,acaba de cruzar,10 s,20 s,8-11 a. m. Bogotá,en contra,52.77,6216,52.04,3163,51.91,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,51.07,27449,52.04,13855,50.26,True
+Oro (XAU/USD),FALSA: EMA 50 +1 ATR,la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,51.52,14245,51.96,7036,50.47,False
+EUR/JPY,Precio lejos de la EMA 50,pasa de 3 ATR,5 s,30 s,8-11 a. m. Bogotá,en contra,51.71,9144,51.95,4504,52.22,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 3 ATR,5 s,15 s,8-11 a. m. Bogotá,en contra,52.02,8337,51.95,4533,51.47,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,30 s,6 min,8-11 a. m. Bogotá,en contra,53.11,8821,51.94,4476,51.87,False
+EUR/JPY,Precio lejos de la EMA 50,pasa de 6 ATR,5 s,1 min,8-11 a. m. Bogotá,en contra,53.73,2142,51.92,965,51.19,False
+Oro (XAU/USD),Fractal: techo,cierra por encima,10 s,20 s,8-11 a. m. Bogotá,en contra,53.36,5043,51.87,2487,53.04,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,10 s,20 s,8-11 a. m. Bogotá,en contra,54.32,2141,51.85,1296,52.39,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,15 s,30 s,8-11 a. m. Bogotá,en contra,55.62,1316,51.77,792,53.03,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,30 s,30 s,8-11 a. m. Bogotá,en contra,52.33,7608,51.76,3887,50.99,False
+Oro (XAU/USD),Fractal: techo,cierra por encima,5 s,15 s,8-11 a. m. Bogotá,en contra,52.23,10072,51.76,5031,51.44,False
+Oro (XAU/USD),FALSA: EMA 50 -2 ATR,la cruza y cierra del otro lado,10 s,20 s,8-11 a. m. Bogotá,en contra,52.34,5774,51.75,3235,50.39,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 2 ATR,5 s,5 s,8-11 a. m. Bogotá,en contra,51.61,11724,51.67,5912,50.19,False
+USD/JPY,Precio lejos de la EMA 50,pasa de 4 ATR,5 s,30 s,8-11 a. m. Bogotá,en contra,50.55,7856,51.64,3497,51.02,False
+USD/JPY,Precio lejos de la EMA 50,pasa de 6 ATR,5 s,30 s,8-11 a. m. Bogotá,en contra,52.91,3799,51.61,1494,51.41,False
+Oro (XAU/USD),Fractal: techo,cierra por encima,5 s,5 s,8-11 a. m. Bogotá,en contra,52.17,10072,51.59,5032,50.79,False
+Oro (XAU/USD),Parabolic SAR,el punto cambia de lado,5 s,10 s,8-11 a. m. Bogotá,en contra,51.44,15283,51.58,7700,50.04,False
+Oro (XAU/USD),FALSA: EMA 50 +2 ATR,la cruza y cierra del otro lado,5 s,15 s,8-11 a. m. Bogotá,en contra,51.69,11763,51.57,5524,50.04,False
+EUR/JPY,Precio lejos de la EMA 50,pasa de 4 ATR,5 s,30 s,8-11 a. m. Bogotá,en contra,51.69,6316,51.57,2971,51.97,False
+Oro (XAU/USD),FALSA: EMA 50 +1 ATR,la cruza y cierra del otro lado,10 s,30 s,8-11 a. m. Bogotá,en contra,52.31,7308,51.54,3413,49.82,False
+Oro (XAU/USD),Fractal: techo,cierra por encima,5 s,10 s,8-11 a. m. Bogotá,en contra,52.04,10072,51.53,5032,51.40,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 2 ATR,30 s,30 s,8-11 a. m. Bogotá,en contra,54.62,1840,51.51,996,50.80,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,15 s,30 s,8-11 a. m. Bogotá,en contra,51.72,9057,51.44,4588,50.92,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 4 ATR,5 s,1 min,8-11 a. m. Bogotá,en contra,53.13,5163,51.35,2890,50.85,False
+Oro (XAU/USD),EMA 50 (amarilla),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,51.32,15118,51.33,7407,50.43,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,30 s,90 s,8-11 a. m. Bogotá,en contra,52.14,9024,51.33,4598,51.22,False
+Oro (XAU/USD),FALSA: EMA 50 +1 ATR,la cruza y cierra del otro lado,5 s,15 s,8-11 a. m. Bogotá,en contra,51.47,14245,51.31,7036,51.07,False
+Oro (XAU/USD),FALSA: EMA 50 +2 ATR,la cruza y cierra del otro lado,5 s,30 s,8-11 a. m. Bogotá,en contra,51.94,11763,51.30,5524,49.73,False
+Oro (XAU/USD),Fractal: techo,cierra por encima,5 s,30 s,8-11 a. m. Bogotá,en contra,52.35,10072,51.29,5030,51.37,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,5 s,15 s,8-11 a. m. Bogotá,en contra,51.27,27449,51.29,13855,49.97,False
+Oro (XAU/USD),FALSA: EMA 50 +1 ATR,cualquier toque,5 s,5 s,8-11 a. m. Bogotá,en contra,50.72,24005,51.25,11608,50.13,False
+Oro (XAU/USD),Cruce EMA 5 / EMA 15,acaba de cruzar,5 s,5 s,8-11 a. m. Bogotá,en contra,51.74,12551,51.17,6252,50.05,False
+Oro (XAU/USD),FALSA: EMA 50 +2 ATR,cualquier toque,5 s,30 s,8-11 a. m. Bogotá,en contra,51.32,19796,51.17,9227,50.18,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,15 s,90 s,8-11 a. m. Bogotá,en contra,52.31,12750,51.15,6125,50.80,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,15 s,45 s,8-11 a. m. Bogotá,en contra,50.79,12763,51.11,6136,50.52,False
+Oro (XAU/USD),Cruce EMA 5 / EMA 15,acaba de cruzar,5 s,15 s,8-11 a. m. Bogotá,en contra,51.80,12551,51.10,6252,50.64,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 2 ATR,10 s,20 s,8-11 a. m. Bogotá,en contra,52.75,5729,51.10,2912,50.72,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,5 s,10 s,8-11 a. m. Bogotá,en contra,51.29,27449,51.09,13855,50.51,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,30 s,1 min,8-11 a. m. Bogotá,en contra,52.18,5220,51.09,2748,50.51,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 3 ATR,15 s,90 s,8-11 a. m. Bogotá,en contra,53.78,2551,51.09,1376,50.62,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,15 s,3 min,8-11 a. m. Bogotá,en contra,52.76,12658,51.03,6081,50.95,False
+TODOS,Precio lejos de la EMA 50,pasa de 6 ATR,10 s,2 min,8-11 a. m. Bogotá,en contra,52.45,7289,50.95,2891,51.40,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,15 s,30 s,8-11 a. m. Bogotá,en contra,51.57,15458,50.94,7686,51.17,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 2 ATR,5 s,15 s,8-11 a. m. Bogotá,en contra,51.95,11724,50.93,5912,50.08,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,5 s,15 s,8-11 a. m. Bogotá,en contra,50.82,45612,50.92,23563,50.17,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,30 s,30 s,8-11 a. m. Bogotá,en contra,50.93,9026,50.88,4599,50.25,False
+TODOS,Precio lejos de la EMA 50,pasa de 2 ATR,30 s,3 min,8-11 a. m. Bogotá,en contra,51.89,13252,50.85,6714,50.62,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,15 s,3 min,8-11 a. m. Bogotá,en contra,51.72,19878,50.84,9764,50.65,False
+USD/JPY,4 medias en orden,se acaban de ordenar,10 s,1 min,8-11 a. m. Bogotá,en contra,52.78,2785,50.83,1499,50.57,False
+Oro (XAU/USD),Cruce EMA 5 / EMA 15,acaba de cruzar,5 s,30 s,8-11 a. m. Bogotá,en contra,51.34,12551,50.82,6252,50.70,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,10 s,10 s,8-11 a. m. Bogotá,en contra,51.46,23243,50.81,11725,50.06,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,10 s,2 min,8-11 a. m. Bogotá,en contra,50.95,31500,50.79,15349,50.55,False
+Oro (XAU/USD),Fractal: piso,cierra por debajo,15 s,30 s,8-11 a. m. Bogotá,en contra,52.99,3297,50.79,1772,49.55,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,10 s,2 min,8-11 a. m. Bogotá,en contra,51.93,21289,50.77,9983,50.60,False
+Oro (XAU/USD),EMA 15 (azul),cualquier toque,5 s,15 s,8-11 a. m. Bogotá,en contra,50.66,46356,50.74,23171,50.05,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,30 s,1 min,8-11 a. m. Bogotá,en contra,51.71,9026,50.73,4599,50.26,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,10 s,30 s,8-11 a. m. Bogotá,en contra,51.09,23243,50.70,11725,50.52,False
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,30 s,90 s,8-11 a. m. Bogotá,en contra,52.70,5220,50.69,2748,50.07,False
+Oro (XAU/USD),FALSA: EMA 50 +1 ATR,la cruza y cierra del otro lado,10 s,20 s,8-11 a. m. Bogotá,en contra,52.34,7308,50.60,3413,49.81,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,5 s,30 s,8-11 a. m. Bogotá,en contra,51.02,27449,50.58,13855,50.09,False
+Oro (XAU/USD),EMA 5 (blanca),toca y cierra del mismo lado,5 s,15 s,8-11 a. m. Bogotá,a favor,51.02,31753,50.58,16109,50.71,False
+Oro (XAU/USD),Parabolic SAR,el punto cambia de lado,5 s,30 s,8-11 a. m. Bogotá,en contra,51.51,15283,50.56,7700,50.21,False
+TODOS,Precio lejos de la EMA 50,pasa de 2 ATR,15 s,30 s,8-11 a. m. Bogotá,en contra,50.07,27228,50.43,13667,50.65,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 3 ATR,15 s,15 s,8-11 a. m. Bogotá,en contra,54.36,2557,50.40,1377,51.13,False
+Oro (XAU/USD),FALSA: EMA 50 -1 ATR,la cruza y cierra del otro lado,5 s,15 s,8-11 a. m. Bogotá,en contra,51.37,13828,50.35,7263,49.81,False
+Oro (XAU/USD),EMA 5 (blanca),toca y cierra del mismo lado,5 s,5 s,8-11 a. m. Bogotá,a favor,50.68,31753,50.35,16109,50.10,False
+Oro (XAU/USD),EMA 50 (amarilla),la cruza y cierra del otro lado,10 s,20 s,8-11 a. m. Bogotá,en contra,52.34,7455,50.32,3716,50.43,False
+Oro (XAU/USD),EMA 5 (blanca),toca y cierra del mismo lado,10 s,10 s,8-11 a. m. Bogotá,a favor,51.17,17973,50.30,9088,49.61,False
+EUR/JPY,EMA 50 (amarilla),la cruza y cierra del otro lado,5 s,10 s,8-11 a. m. Bogotá,en contra,49.59,14520,50.29,7948,48.58,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,10 s,30 s,8-11 a. m. Bogotá,en contra,51.17,13708,50.28,6834,50.42,False
+EUR/JPY,Fractal: piso,cierra por debajo,5 s,10 s,8-11 a. m. Bogotá,en contra,51.13,9460,50.25,5041,49.47,False
+EUR/JPY,Fractal: piso,cierra por debajo,5 s,15 s,8-11 a. m. Bogotá,en contra,51.60,9460,50.23,5041,49.45,False
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,10 s,1 min,8-11 a. m. Bogotá,en contra,50.41,31647,50.20,15394,50.32,False
+USD/JPY,Precio lejos de la EMA 50,pasa de 6 ATR,5 s,15 s,8-11 a. m. Bogotá,en contra,50.93,3799,50.20,1494,48.26,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,15 s,15 s,8-11 a. m. Bogotá,en contra,51.41,15458,50.20,7686,49.86,False
+Oro (XAU/USD),EMA 50 (amarilla),la cruza y cierra del otro lado,5 s,30 s,8-11 a. m. Bogotá,en contra,51.25,15118,50.09,7407,51.11,False
+Oro (XAU/USD),EMA 5 (blanca),toca y cierra del mismo lado,5 s,10 s,8-11 a. m. Bogotá,a favor,51.21,31753,50.07,16109,50.22,False
+USD/JPY,FALSA: EMA 50 -2 ATR,en el minuto del toque,15 s,45 s,8-11 a. m. Bogotá,en contra,51.32,5939,50.06,3112,49.94,False
+USD/JPY,FALSA: EMA 50 -1 ATR,en el minuto del toque,15 s,30 s,8-11 a. m. Bogotá,en contra,51.09,7258,50.05,4108,49.12,False
+EUR/JPY,FALSA: EMA 50 -2 ATR,la cruza y cierra del otro lado,30 s,6 min,8-11 a. m. Bogotá,en contra,53.82,1702,50.05,1035,50.72,False
+TODOS,FALSA: EMA 50 -2 ATR,en el minuto del toque,30 s,90 s,8-11 a. m. Bogotá,en contra,50.57,22901,50.05,13120,49.58,False
+Oro (XAU/USD),EMA 15 (azul),la cruza y cierra del otro lado,10 s,20 s,8-11 a. m. Bogotá,en contra,51.61,13708,50.04,6834,48.98,False
+TODOS,Precio lejos de la EMA 50,pasa de 2 ATR,30 s,30 s,8-11 a. m. Bogotá,en contra,51.70,13371,50.03,6754,49.41,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 3 ATR,15 s,30 s,8-11 a. m. Bogotá,en contra,54.01,2557,49.96,1377,51.20,False
+TODOS,Fractal: techo,cierra por encima,5 s,15 s,8-11 a. m. Bogotá,en contra,49.02,65012,49.96,33768,49.39,True
+TODOS,Precio lejos de la EMA 50,pasa de 3 ATR,10 s,30 s,8-11 a. m. Bogotá,en contra,50.21,31647,49.95,15394,49.84,False
+GBP/USD,EMA 15 (azul),toca y cierra del mismo lado,15 s,45 s,8-11 a. m. Bogotá,en contra,51.57,5513,49.95,3119,49.92,False
+Oro (XAU/USD),Fractal: piso,cierra por debajo,10 s,30 s,8-11 a. m. Bogotá,en contra,52.60,4954,49.90,2607,50.59,False
+EUR/USD,FALSA: EMA 50 -1 ATR,la cruza y cierra del otro lado,15 s,30 s,8-11 a. m. Bogotá,en contra,50.69,4993,49.82,2519,49.54,False
+TODOS,Precio lejos de la EMA 50,pasa de 2 ATR,30 s,6 min,8-11 a. m. Bogotá,en contra,52.82,13047,49.82,6590,49.80,False
+EUR/USD,FALSA: EMA 50 -2 ATR,la cruza y cierra del otro lado,30 s,30 s,8-11 a. m. Bogotá,en contra,52.61,2182,49.82,1094,48.08,False
+Oro (XAU/USD),4 medias en orden,se acaban de ordenar,10 s,20 s,8-11 a. m. Bogotá,en contra,53.19,2852,49.80,1474,50.07,False
+GBP/USD,EMA 15 (azul),toca y cierra del mismo lado,15 s,30 s,8-11 a. m. Bogotá,en contra,51.28,5513,49.79,3119,49.50,False
+Oro (XAU/USD),EMA 5 (blanca),la cruza y cierra del otro lado,10 s,20 s,8-11 a. m. Bogotá,en contra,51.64,23243,49.74,11725,49.61,False
+TODOS,Precio lejos de la EMA 50,pasa de 2 ATR,30 s,90 s,8-11 a. m. Bogotá,en contra,51.44,13370,49.73,6754,50.01,False
+EUR/JPY,Fractal: piso,cierra por debajo,5 s,5 s,8-11 a. m. Bogotá,en contra,49.79,9460,49.73,5041,47.77,False
+TODOS,Fractal: techo,cierra por encima,5 s,10 s,8-11 a. m. Bogotá,en contra,48.33,65012,49.67,33770,48.77,True
+TODOS,Fractal: piso,cierra por debajo,5 s,15 s,8-11 a. m. Bogotá,en contra,49.20,63930,49.62,34419,48.56,False
+EUR/JPY,Precio lejos de la EMA 50,pasa de 3 ATR,5 s,5 s,8-11 a. m. Bogotá,en contra,48.52,9144,49.61,4505,48.57,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 3 ATR,15 s,45 s,8-11 a. m. Bogotá,en contra,54.09,2557,49.46,1377,52.07,False
+USD/CAD,Fractal: techo,cierra por encima,15 s,15 s,8-11 a. m. Bogotá,a favor,50.88,3111,49.44,1703,48.50,False
+EUR/JPY,EMA 50 (amarilla),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,48.40,14520,49.43,7948,48.24,False
+TODOS,Precio lejos de la EMA 50,pasa de 2 ATR,30 s,1 min,8-11 a. m. Bogotá,en contra,51.40,13371,49.41,6754,49.91,False
+EUR/JPY,EMA 5 (blanca),toca y cierra del mismo lado,5 s,15 s,8-11 a. m. Bogotá,a favor,50.13,26310,49.38,14148,49.35,False
+TODOS,4 medias en orden,se acaban de ordenar,10 s,30 s,8-11 a. m. Bogotá,en contra,50.35,19609,49.36,10243,49.05,False
+TODOS,EMA 50 (amarilla),en el minuto del toque,10 s,2 min,8-11 a. m. Bogotá,a favor,50.04,80149,49.30,43771,49.32,False
+TODOS,EMA 50 (amarilla),toque limpio (10 velas lejos),10 s,2 min,8-11 a. m. Bogotá,a favor,51.11,14468,49.30,7343,49.20,False
+TODOS,EMA 50 (amarilla),toque limpio y a favor de la tendencia,10 s,2 min,8-11 a. m. Bogotá,a favor,51.45,10349,49.30,5264,49.22,False
+TODOS,EMA 5 (blanca),toca y cierra del mismo lado,5 s,30 s,8-11 a. m. Bogotá,a favor,49.46,152342,49.29,93800,49.05,False
+TODOS,4 medias en orden,se acaban de ordenar,10 s,20 s,8-11 a. m. Bogotá,en contra,49.85,19609,49.26,10243,49.16,False
+AUD/USD,FALSA: EMA 50 +2 ATR,cualquier toque,30 s,1 min,8-11 a. m. Bogotá,en contra,51.28,3327,49.25,1474,48.44,False
+AUD/USD,EMA 50 (amarilla),toque limpio (10 velas lejos),10 s,2 min,8-11 a. m. Bogotá,a favor,52.57,2085,49.24,1052,49.52,False
+TODOS,Fractal: piso,cierra por debajo,10 s,30 s,8-11 a. m. Bogotá,en contra,50.08,33080,49.23,17557,49.33,False
+EUR/JPY,Precio lejos de la EMA 50,pasa de 4 ATR,5 s,5 s,8-11 a. m. Bogotá,en contra,49.54,6316,49.23,2972,49.16,False
+TODOS,EMA 50 (amarilla),cualquier toque,10 s,2 min,8-11 a. m. Bogotá,a favor,50.06,80175,49.19,43787,49.41,False
+TODOS,Fractal: piso,cierra por debajo,5 s,10 s,8-11 a. m. Bogotá,en contra,48.52,63930,49.14,34419,48.41,False
+TODOS,EMA 5 (blanca),la cruza y cierra del otro lado,5 s,15 s,8-11 a. m. Bogotá,en contra,48.42,291447,49.11,156869,48.71,True
+USD/CAD,Precio lejos de la EMA 50,pasa de 4 ATR,10 s,20 s,8-11 a. m. Bogotá,a favor,50.68,3723,49.10,1615,48.61,False
+Oro (XAU/USD),Precio lejos de la EMA 50,pasa de 2 ATR,30 s,1 min,8-11 a. m. Bogotá,en contra,55.05,1840,49.10,996,49.30,False
+TODOS,EMA 50 (amarilla),toque a favor de la tendencia,10 s,2 min,8-11 a. m. Bogotá,a favor,50.86,43072,49.08,23556,49.24,False
+TODOS,EMA 5 (blanca),toca y cierra del mismo lado,5 s,15 s,8-11 a. m. Bogotá,a favor,48.81,152342,49.03,93803,48.92,False
+AUD/USD,Precio lejos de la EMA 50,pasa de 4 ATR,10 s,2 min,8-11 a. m. Bogotá,en contra,52.31,3219,48.99,1441,49.20,False
+TODOS,EMA 5 (blanca),la cruza y cierra del otro lado,5 s,10 s,8-11 a. m. Bogotá,en contra,47.83,291447,48.95,156871,48.20,True
+GBP/USD,FALSA: EMA 50 -2 ATR,cualquier toque,30 s,90 s,8-11 a. m. Bogotá,en contra,52.72,3420,48.90,1904,48.34,False
+USD/JPY,FALSA: EMA 50 -2 ATR,en el minuto del toque,15 s,30 s,8-11 a. m. Bogotá,en contra,51.10,5939,48.75,3112,49.00,False
+TODOS,EMA 5 (blanca),toca y cierra del mismo lado,5 s,10 s,8-11 a. m. Bogotá,a favor,48.23,152342,48.63,93804,48.25,False
+EUR/JPY,FALSA: EMA 50 -2 ATR,cualquier toque,30 s,6 min,8-11 a. m. Bogotá,en contra,52.80,3055,48.55,1959,49.31,False
+TODOS,Fractal: techo,cierra por encima,5 s,5 s,8-11 a. m. Bogotá,en contra,46.48,65012,48.28,33770,47.32,True
+TODOS,Fractal: piso,cierra por debajo,5 s,5 s,8-11 a. m. Bogotá,en contra,46.39,63930,48.27,34419,46.67,True
+EUR/JPY,EMA 5 (blanca),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,47.82,43592,48.12,22920,48.33,False
+GBP/USD,EMA 200 (roja),toca y cierra del mismo lado,15 s,15 s,8-11 a. m. Bogotá,en contra,51.96,1632,48.09,784,51.15,False
+EUR/USD,Fractal: techo,cierra por encima,5 s,5 s,8-11 a. m. Bogotá,en contra,45.96,9051,47.97,4676,46.66,False
+AUD/USD,EMA 50 (amarilla),toca y cierra del mismo lado,10 s,2 min,8-11 a. m. Bogotá,a favor,52.60,3983,47.90,2472,47.88,False
+TODOS,EMA 15 (azul),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,45.56,172433,47.84,92988,47.09,True
+GBP/USD,FALSA: EMA 50 -2 ATR,toque limpio (10 velas lejos),10 s,30 s,8-11 a. m. Bogotá,a favor,52.13,1780,47.72,945,48.36,False
+TODOS,EMA 5 (blanca),toca y cierra del mismo lado,5 s,5 s,8-11 a. m. Bogotá,a favor,46.45,152342,47.71,93804,46.91,True
+USD/CAD,Precio lejos de la EMA 50,pasa de 3 ATR,15 s,15 s,8-11 a. m. Bogotá,a favor,50.24,3065,47.68,1447,49.69,False
+USD/CAD,EMA 50 (amarilla),cualquier toque,5 s,10 s,8-11 a. m. Bogotá,a favor,47.42,16755,47.68,10652,47.17,False
+TODOS,EMA 5 (blanca),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,45.73,291447,47.58,156874,46.92,True
+TODOS,EMA 50 (amarilla),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,45.84,95255,47.47,51239,47.01,False
+USD/JPY,EMA 5 (blanca),la cruza y cierra del otro lado,5 s,5 s,8-11 a. m. Bogotá,en contra,45.66,41160,47.46,22509,47.18,True
+TODOS,Precio lejos de la EMA 50,pasa de 4 ATR,5 s,5 s,8-11 a. m. Bogotá,en contra,45.19,51320,47.40,23497,46.73,False
+TODOS,EMA 15 (azul),toca y cierra del mismo lado,5 s,5 s,8-11 a. m. Bogotá,a favor,46.36,87855,47.18,54113,46.92,False
+TODOS,Fractal: techo,toca y cierra debajo,5 s,5 s,8-11 a. m. Bogotá,a favor,46.34,39761,46.77,23013,46.57,False
+USD/JPY,EMA 15 (azul),toca y cierra del mismo lado,5 s,5 s,8-11 a. m. Bogotá,a favor,46.35,11393,46.19,7067,46.36,False
