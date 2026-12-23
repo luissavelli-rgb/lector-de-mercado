@@ -1,6 +1,73 @@
 # La mejor estrategia posible a 5 segundos
 Búsqueda en los primeros 2/3, prueba en el último 1/3. Pago 82%: hace falta más de 54.9%. Los empates no cuentan.
 
+## EUR/NZD (OTC): 135230 velas, 2026-12-16 → 2026-12-23 (prueba desde 2026-12-21)
+
+Sube 49.7%, baja 49.5%, empata 0.8%. De 5794 reglas, superan 54.9% en las dos partes: **1** (con resultados barajados: 3). Las 20 mejores de la búsqueda acertaron 49.8% en la prueba.
+
+| cuando                                                        | apuesta   |   n_busca |   busca % |   n_prueba |   prueba % |   prueba 1 s tarde % |
+|:--------------------------------------------------------------|:----------|----------:|----------:|-----------:|-----------:|---------------------:|
+| mecha de arriba ≥ 0.736 y movimiento 30 s entre -2.3 y -0.948 | BAJA      |       360 |      56.1 |        182 |       59.9 |                 58.2 |
+
+Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que devuelve):
+
+| patrón                                                                |   veces |   gana la 1a % (primeros 2/3) |   gana la 1a % (último 1/3) |   gana la 2a si perdió la 1a % |   neto fijo |   neto doblando una vez |
+|:----------------------------------------------------------------------|--------:|------------------------------:|----------------------------:|-------------------------------:|------------:|------------------------:|
+| RITMO 2 min con tendencia clara: seguirla                             |   24198 |                          50.1 |                        50.0 |                           50.3 |        -8.8 |                   -17.1 |
+| RITMO 2 min con tendencia muy clara: seguirla                         |    6657 |                          49.8 |                        51.0 |                           51.2 |        -8.6 |                   -15.3 |
+| RITMO 2 min con tendencia clara y vela en contra: seguirla            |    8447 |                          50.6 |                        49.8 |                           49.2 |        -8.3 |                   -18.5 |
+| RITMO 2 min con 65% o más velas de un color: seguirlo                 |   19804 |                          50.9 |                        50.8 |                           50.3 |        -7.4 |                   -15.7 |
+| RITMO 2 min repitiendo color (60%+): repetir el último                |   20837 |                          50.0 |                        49.8 |                           49.7 |        -9.1 |                   -18.5 |
+| RITMO 2 min alternando color (60%+): apostar al contrario             |   20286 |                          49.8 |                        50.1 |                           49.4 |        -9.1 |                   -19.0 |
+| RITMO 3 min con tendencia clara: seguirla                             |   13395 |                          50.4 |                        50.7 |                           49.6 |        -8.1 |                   -17.5 |
+| RITMO 3 min con tendencia muy clara: seguirla                         |    2043 |                          48.3 |                        51.2 |                           49.8 |       -10.3 |                   -19.7 |
+| RITMO 3 min con tendencia clara y vela en contra: seguirla            |    4800 |                          50.3 |                        49.9 |                           48.9 |        -8.6 |                   -19.3 |
+| RITMO 3 min con 65% o más velas de un color: seguirlo                 |    8615 |                          50.0 |                        51.3 |                           49.9 |        -8.2 |                   -17.0 |
+| RITMO 3 min repitiendo color (60%+): repetir el último                |   16056 |                          49.8 |                        50.2 |                           50.0 |        -9.0 |                   -17.8 |
+| RITMO 3 min alternando color (60%+): apostar al contrario             |   15653 |                          49.7 |                        50.1 |                           50.0 |        -9.2 |                   -18.1 |
+| blanca (EMA 5): llega subiendo (techo) y rebota                       |   12840 |                          50.9 |                        48.0 |                           49.9 |        -9.0 |                   -18.1 |
+| blanca (EMA 5): llega subiendo (techo) y la cruza                     |   17977 |                          50.0 |                        49.5 |                           49.6 |        -9.2 |                   -18.8 |
+| blanca (EMA 5): llega bajando (piso) y rebota                         |   13170 |                          50.3 |                        51.1 |                           50.1 |        -7.9 |                   -16.4 |
+| blanca (EMA 5): llega bajando (piso) y la cruza                       |   17978 |                          49.9 |                        49.7 |                           49.9 |        -9.3 |                   -18.4 |
+| azul (EMA 15): llega subiendo (techo) y rebota                        |    7572 |                          50.5 |                        48.6 |                           50.6 |        -9.1 |                   -16.9 |
+| azul (EMA 15): llega subiendo (techo) y la cruza                      |   10729 |                          50.0 |                        50.0 |                           49.6 |        -8.9 |                   -18.4 |
+| azul (EMA 15): llega bajando (piso) y rebota                          |    7633 |                          51.0 |                        49.8 |                           49.4 |        -7.8 |                   -17.7 |
+| azul (EMA 15): llega bajando (piso) y la cruza                        |   10730 |                          50.4 |                        48.7 |                           50.0 |        -9.2 |                   -18.0 |
+| amarilla (EMA 50): llega subiendo (techo) y rebota                    |    4211 |                          51.5 |                        49.8 |                           50.6 |        -7.3 |                   -14.8 |
+| amarilla (EMA 50): llega subiendo (techo) y la cruza                  |    5941 |                          50.1 |                        49.4 |                           48.4 |        -9.2 |                   -20.9 |
+| amarilla (EMA 50): llega bajando (piso) y rebota                      |    4226 |                          51.7 |                        49.8 |                           47.1 |        -7.0 |                   -20.7 |
+| amarilla (EMA 50): llega bajando (piso) y la cruza                    |    5942 |                          49.8 |                        48.7 |                           49.0 |       -10.0 |                   -20.8 |
+| roja (EMA 200): llega subiendo (techo) y rebota                       |    2137 |                          51.2 |                        48.6 |                           51.6 |        -8.4 |                   -14.4 |
+| roja (EMA 200): llega subiendo (techo) y la cruza                     |    3003 |                          50.5 |                        50.4 |                           50.3 |        -8.1 |                   -16.4 |
+| roja (EMA 200): llega bajando (piso) y rebota                         |    2114 |                          49.8 |                        49.5 |                           53.3 |        -9.4 |                   -12.5 |
+| roja (EMA 200): llega bajando (piso) y la cruza                       |    3004 |                          50.0 |                        49.4 |                           49.2 |        -9.3 |                   -19.7 |
+| banda verde o roja (techo fractal): llega subiendo (techo) y rebota   |    5729 |                          49.2 |                        52.0 |                           49.5 |        -8.6 |                   -18.4 |
+| banda verde o roja (techo fractal): llega subiendo (techo) y la cruza |    8114 |                          49.7 |                        49.9 |                           48.3 |        -9.4 |                   -21.4 |
+| banda verde o roja (techo fractal): llega bajando (piso) y rebota     |    3041 |                          51.4 |                        50.2 |                           50.6 |        -7.1 |                   -14.8 |
+| banda verde o roja (techo fractal): llega bajando (piso) y la cruza   |    4078 |                          50.0 |                        50.8 |                           49.2 |        -8.4 |                   -18.7 |
+| banda verde o roja (piso fractal): llega subiendo (techo) y rebota    |    2935 |                          50.1 |                        51.9 |                           48.6 |        -7.7 |                   -18.9 |
+| banda verde o roja (piso fractal): llega subiendo (techo) y la cruza  |    4081 |                          50.9 |                        48.2 |                           50.2 |        -8.9 |                   -17.3 |
+| banda verde o roja (piso fractal): llega bajando (piso) y rebota      |    5435 |                          50.4 |                        49.7 |                           49.1 |        -8.7 |                   -19.0 |
+| banda verde o roja (piso fractal): llega bajando (piso) y la cruza    |    7993 |                          50.0 |                        49.0 |                           48.1 |        -9.5 |                   -21.8 |
+| puntos celestes (SAR): pasan de abajo a arriba                        |    6463 |                          51.6 |                        49.3 |                           49.9 |        -7.5 |                   -16.3 |
+| puntos celestes (SAR): pasan de arriba a abajo                        |    6460 |                          49.7 |                        49.4 |                           51.3 |        -9.6 |                   -16.2 |
+
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |     5014 |                10.0 |                 11.5 |                49.3 |           50.8 |           50.8 |            50.0 |
+| barajado  |     4769 |                10.0 |                 11.0 |                48.6 |           48.7 |           48.6 |            49.3 |
+
+Modelo que aprende, en el último 1/3:
+
+| opera en        |   operaciones |   acierto % |   1 s tarde % |
+|:----------------|--------------:|------------:|--------------:|
+| todas las velas |         44785 |        50.2 |          50.1 |
+| 20% más seguro  |          8987 |        50.1 |          50.2 |
+| 5% más seguro   |          2244 |        50.8 |          50.9 |
+| 1% más seguro   |           447 |        47.0 |          49.8 |
+
 ## USD/JPY (OTC): 135606 velas, 2026-12-16 → 2026-12-23 (prueba desde 2026-12-21)
 
 Sube 49.5%, baja 49.8%, empata 0.6%. De 5806 reglas, superan 54.9% en las dos partes: **4** (con resultados barajados: 5). Las 20 mejores de la búsqueda acertaron 50.5% en la prueba.
