@@ -19,6 +19,7 @@ import pandas as pd
 from datos import MERCADOS, velas_5m, mercado_abierto, horario_sesiones, SESIONES_POR_MERCADO
 from horarios import proximos, HORARIOS, por_que_horario, NOTAS
 from lectura import zonas_entrada, radar_mercado
+import apertura
 import rebote15
 import exnova
 import rebote30
@@ -48,6 +49,10 @@ ESTRATEGIAS = [
      "que_es": "De 7 a 11 a.m. (Bogotá), cuando una vela de 15 min se mueve más de 1,5 veces lo normal, el precio suele regresar.",
      "como": "Entras en contra de la vela al cerrar (a las :00, :15, :30 o :45), vencimiento 30 min. Nueva: en prueba en vivo.",
      "estudio": {"acierto": rebote30.PRUEBA["prueba"], "casos": rebote30.PRUEBA["n_prueba"], "periodo": "9 meses, 7 mercados (comprobación)"}},
+    {"id": "any", "icono": "🗽", "nombre": "Apertura NY", "estado": "en prueba",
+     "que_es": "EUR/USD suele subir entre las 8:00 y las 8:05 de Nueva York, y bajar entre las 8:08 y las 8:10.",
+     "como": "Entras justo a la hora: CALL 5 min a las 8:00 y PUT 2 min a las 8:08 (hora de Nueva York). Nueva: en prueba en vivo.",
+     "estudio": {"acierto": apertura.PRUEBA["acierto"], "casos": apertura.PRUEBA["n"], "periodo": "4 años (2023–2026)"}},
     {"id": "zon", "icono": "🎯", "nombre": "Piso y techo", "estado": "en prueba",
      "que_es": "Toques y rupturas del piso o techo de las últimas 5 horas. Solo se avisa cuando en ese mercado funcionó "
                "en los últimos 20 días con margen (peor caso probable por encima de 54%).",
@@ -218,13 +223,20 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
                      "vela": _iso(h["vela"]), "entrada": _iso(h["entrada"]), "vence": _iso(h["vence"]),
                      "exnova_cerrado": not exnova.abierto(h["mercado"], h["entrada"]),
                      "por_que": [t1, t2, t3], "nota": NOTAS.get(h["mercado"], "")})
+    for r in apertura.proximos(ahora, horas=36):
+        prox.append({"id": f"any|{r['mercado']}|{r['hora']}|{r['entrada'].date()}", "estrategia": "any", "mercado": r["mercado"],
+                     "dir": r["dir"], "min": r["min"], "pct": r["pct"], "n": r["n"], "tarde": r["tarde"],
+                     "entrada": _iso(r["entrada"]), "vence": _iso(r["vence"]),
+                     "exnova_cerrado": not exnova.abierto(r["mercado"], r["entrada"]),
+                     "por_que": apertura.por_que(r), "nota": ""})
+    prox.sort(key=lambda p: p["entrada"])
     als = [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora)] if abierto else []
     # Regla de riesgo (riesgo.py) apagada el 18 dic 2026 a pedido de la usuaria: se avisan todas las señales
     # de las 4 estrategias probadas. Para volver a encenderla: USAR_REGLA_RIESGO = True.
     reg = None
     if USAR_REGLA_RIESGO:
         try:
-            reg = riesgo.aplicar(m5s, ahora, als, prox)
+            reg = riesgo.aplicar(m5s, ahora, als, [p for p in prox if p["estrategia"] == "hor"])
         except Exception as ex:   # si falla, se avisa todo como antes
             print("  riesgo:", repr(ex))
     return {"generado": _iso(ahora), "mercado_abierto": abierto, "pago_supuesto": PAGO, "equilibrio": round(EQUILIBRIO, 1),

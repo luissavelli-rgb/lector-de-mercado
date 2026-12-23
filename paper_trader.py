@@ -33,7 +33,8 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from datos import MERCADOS, velas_5m
+import apertura
+from datos import MERCADOS, velas_1m, velas_5m
 from historial import senales
 
 REGLAS = "v1"   # cambia si algún día se cambian las reglas; las filas viejas guardan la versión con que se anotaron
@@ -42,7 +43,7 @@ DIAS_DATOS = 6          # velas que se bajan en cada vuelta (alcanza para ATR, p
 SIN_DATOS_TRAS = pd.Timedelta(hours=12)   # si a las 12 h de vencer aún no hay vela de salida, se marca "sin datos"
 # Las que la app recomienda. 🎯 piso/techo no entra: la app las muestra en gris ("sin ventaja, solo demo")
 # y son ~300 al día; su acierto ya se ve en la pestaña Historial de la app.
-GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🧲 Rebote 30m"]   # 🔄 en prueba desde el 17 dic, 🧲 desde el 18 dic; 🌊 tendencia se dejó (ganó 48% en 10 meses)
+GRUPOS = ["⏰ Horarios", "⚡ Vela gigante", "🔄 Rebote 15m", "🧲 Rebote 30m", apertura.GRUPO]   # 🗽 en prueba desde el 23 dic; 🔄 en prueba desde el 17 dic, 🧲 desde el 18 dic; 🌊 tendencia se dejó (ganó 48% en 10 meses)
 COLUMNAS = ["id", "mercado", "grupo", "patron", "dir", "min", "vela", "entrada", "vence",
             "precio_entrada", "precio_salida", "resultado", "registrado", "atraso_min", "reglas", "velas"]
 # "velas": las velas de 5 min de 30 min antes de la entrada hasta 10 min después del vencimiento
@@ -117,17 +118,18 @@ def _iso(t):
     return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _bajar(inst, intentos=3):
+def _bajar(inst, intentos=3, un_minuto=False):
     for k in range(intentos):
         try:
-            return velas_5m(inst, DIAS_DATOS)
+            return velas_1m(inst, DIAS_DATOS * 24) if un_minuto else velas_5m(inst, DIAS_DATOS)
         except Exception as e:   # Dukascopy a veces falla un momento
             print(f"  {inst}: error {e!r}, reintento {k + 1}")
             time.sleep(5 * (k + 1))
     return None
 
 
-def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: dict) -> tuple[pd.DataFrame, int, int]:
+def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: dict,
+               velas_1min: dict | None = None) -> tuple[pd.DataFrame, int, int]:
     """Agrega las señales nuevas y pone el resultado a las que vencieron. Devuelve (registro, nuevas, cerradas)."""
     registro = registro.copy()
     registro["velas"] = registro["velas"].astype(object) if "velas" in registro else None
@@ -139,6 +141,9 @@ def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: d
             continue
         m5 = m5[m5.index + pd.Timedelta(minutes=5) <= ahora]          # solo velas cerradas
         s = senales(m5, mercado)
+        m1 = (velas_1min or {}).get(mercado)
+        if m1 is not None and not m1.empty:   # 🗽 necesita velas de 1 min (entra a las 8:08)
+            s = pd.concat([x for x in (s, apertura.senales(m1, ahora)) if not x.empty] or [s])
         if s.empty:
             continue
         s = s[(s.entrada >= INICIO_REGISTRO) & s.grupo.isin(GRUPOS)]
@@ -229,8 +234,9 @@ def main():
     if all(v is None or v.empty for v in velas.values()):
         print("Sin datos de ningún mercado; no se cambia el registro.")
         return
+    velas_1min = {apertura.MERCADO: _bajar(MERCADOS[apertura.MERCADO], un_minuto=True)}
     antes = dict(zip(registro["id"], registro["resultado"]))
-    registro, nuevas, cerradas = actualizar(registro, ahora, velas)
+    registro, nuevas, cerradas = actualizar(registro, ahora, velas, velas_1min)
     anotar_resueltas(registro, antes, ahora)
     if not guardar(registro, ruta, clave, ahora):
         print("Sin cambios (latido reciente): no se reescribe.")
