@@ -7,6 +7,10 @@ on:
     paths: [investigacion/amarilla_5s.py, investigacion/mejor_5s.py, .github/workflows/amarilla_5s.yml]
   workflow_dispatch:
 
+concurrency:
+  group: amarilla-5s
+  cancel-in-progress: true
+
 permissions:
   contents: write
 

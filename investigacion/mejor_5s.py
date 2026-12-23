@@ -4,6 +4,8 @@
 - Reglas simples: cada medida (rachas, tamaño de la vela, mechas, distancia a las 4 medias, pisos y techos, RSI, segundo del
   minuto...) partida en tramos, sola y en parejas, a favor y en contra.
 - Un modelo que aprende de todas las medidas a la vez y opera solo cuando está más seguro.
+- El ritmo: cómo se movió el precio en los últimos 2 o 3 minutos, y si ese ritmo sigue en la vela siguiente.
+- La segunda apuesta: cuando la primera pierde, cuántas veces gana la segunda, y qué deja apostar fijo o doblar una vez.
 - Se busca en los primeros 2/3 del tiempo y se comprueba en el último 1/3. Pago 82%: hace falta más de 54.9%.
 - La misma búsqueda sobre los mismos precios con el color de la vela siguiente barajado dice cuánto se gana por pura suerte.
 
@@ -17,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from amarilla_5s import BITCOIN, EMPATA, MEDIAS, TICKS, TODO_EL_DIA, V, clave, leer_otc, precio_en, prev, racha, velas
+from amarilla_5s import BITCOIN, EMPATA, MEDIAS, PAGO, TICKS, TODO_EL_DIA, V, clave, leer_otc, precio_en, prev, racha, velas
 from linea_amarilla import MERCADOS, bandas_fractal, psar
 
 SALIDA = Path(__file__).resolve().parent
@@ -71,8 +73,28 @@ def medidas(merc, t, p):
             toques[f"{n}: {nom} y la cruza"] = (vino & (s * (c - q) >= 0), -s)
     toques["puntos celestes (SAR): pasan de abajo a arriba"] = (cambio & (lado < 0), 1)
     toques["puntos celestes (SAR): pasan de arriba a abajo"] = (cambio & (lado > 0), -1)
+    # el ritmo: (velas donde se cumple, hacia dónde apostar), solo con lo visto hasta esa vela
+    ritmos, co = {}, np.sign(c - o)
+    sigue = pd.Series(np.where(co * prev(co) != 0, (co == prev(co)).astype(float), np.nan))
+    for k, nk in ((24, "2 min"), (36, "3 min")):
+        neto = c - prev(c, k)
+        with np.errstate(all="ignore"):
+            recto = np.abs(neto) / pd.Series(np.abs(c - prev(c))).rolling(k).sum().to_numpy()
+        verdes = pd.Series((co > 0).astype(float)).rolling(k).mean().to_numpy()
+        rojas = pd.Series((co < 0).astype(float)).rolling(k).mean().to_numpy()
+        igual = sigue.rolling(k, min_periods=k // 2).mean().to_numpy()
+        va = np.sign(neto)
+        ritmos[f"{nk} con tendencia clara: seguirla"] = (recto >= 0.35, va)
+        ritmos[f"{nk} con tendencia muy clara: seguirla"] = (recto >= 0.5, va)
+        ritmos[f"{nk} con tendencia clara y vela en contra: seguirla"] = ((recto >= 0.35) & (co == -va), va)
+        ritmos[f"{nk} con 65% o más velas de un color: seguirlo"] = (np.fmax(verdes, rojas) >= 0.65, np.where(verdes > rojas, 1, -1))
+        ritmos[f"{nk} repitiendo color (60%+): repetir el último"] = ((igual >= 0.6) & (co != 0), co)
+        ritmos[f"{nk} alternando color (60%+): apostar al contrario"] = ((igual <= 0.4) & (co != 0), -co)
+    sig2 = np.r_[seguidas[2:], False, False] & sig
+    y2 = np.where(sig2, np.sign(np.r_[c[2:], np.nan, np.nan] - np.r_[c[1:], np.nan]), 0)
+    apuestas = {f"RITMO {n}": q for n, q in ritmos.items()} | toques
     ok &= ~np.isnan(r) & ~np.isnan(tarde) & X.notna().all(axis=1).to_numpy()
-    return X[ok].astype(np.float32).reset_index(drop=True), np.sign(r[ok]).astype(np.int8), np.sign(tarde[ok]).astype(np.int8), v[ok], {n: (q[ok], s) for n, (q, s) in toques.items()}
+    return X[ok].astype(np.float32).reset_index(drop=True), np.sign(r[ok]).astype(np.int8), np.sign(tarde[ok]).astype(np.int8), v[ok], {n: (q[ok], np.broadcast_to(s, len(ok))[ok]) for n, (q, s) in apuestas.items()}, y2[ok]
 
 
 def pct(g, q):
@@ -106,13 +128,20 @@ def reglas(X, y, tarde, tren):
     return pd.DataFrame(filas, columns=["cuando", "apuesta", "n_busca", "busca %", "n_prueba", "prueba %", "prueba 1 s tarde %"])
 
 
-def tabla_toques(toques, y, tren):
-    """De cada toque: % de veces que la vela siguiente va EN CONTRA de como llegó (menos de 50% = sigue de largo)."""
+def tabla_apuestas(apuestas, y, y2, tren):
+    """Cada patrón: primera apuesta, segunda apuesta cuando la primera perdió, y qué deja cada 100 apostados al empezar."""
     r = []
-    for n, (q, s) in toques.items():
-        w = [((y[q & z] * s > 0).sum(), (y[q & z] * s < 0).sum()) for z in (tren, ~tren)]
-        r.append((n, int(q.sum()), *(pct(*k) for k in w)))
-    return pd.DataFrame(r, columns=["indicador", "veces", "devuelve % (primeros 2/3)", "devuelve % (último 1/3)"])
+    for n, (q, s) in apuestas.items():
+        a, b = y[q] * s[q], y2[q] * s[q]
+        z = tren[q]
+        g = [((a[k] > 0).sum(), (a[k] < 0).sum()) for k in (z, ~z)]
+        per = a < 0
+        fijo = PAGO * (a > 0).sum() - per.sum()
+        doble = fijo + 2 * (PAGO * (b[per] > 0).sum() - (b[per] < 0).sum())
+        m = max(1, len(a))
+        r.append((n, len(a), *(pct(*k) for k in g), pct((b[per] > 0).sum(), (b[per] < 0).sum()), 100 * fijo / m, 100 * doble / m))
+    return pd.DataFrame(r, columns=["patrón", "veces", "gana la 1a % (primeros 2/3)", "gana la 1a % (último 1/3)", "gana la 2a si perdió la 1a %",
+                                    "neto fijo", "neto doblando una vez"])
 
 
 def modelo(X, y, tarde, tren):
@@ -135,7 +164,7 @@ def analizar(datos, salida):
     tab = lambda x: x.to_markdown(index=False, floatfmt=".1f")
     out = [f"# La mejor estrategia posible a 5 segundos\nBúsqueda en los primeros 2/3, prueba en el último 1/3. Pago 82%: hace falta más de {EMPATA}%. Los empates no cuentan."]
     for merc, (t, p) in datos.items():
-        X, y, tarde, v, toques = medidas(merc, t, p)
+        X, y, tarde, v, apuestas, y2 = medidas(merc, t, p)
         tren = v < v[0] + (v[-1] - v[0]) * 2 // 3
         R = reglas(X, y, tarde, tren)
         azar = np.random.default_rng(0).permutation(len(y))
@@ -150,7 +179,7 @@ def analizar(datos, salida):
                 f"Las 20 mejores de la búsqueda acertaron {g20:.1f}% en la prueba.\n",
                 tab(ganan(R).assign(peor=lambda q: q[["busca %", "prueba %"]].min(axis=1)).sort_values("peor", ascending=False).drop(columns="peor").head(12))
                 if len(ganan(R)) else "Ninguna regla las supera en las dos partes.",
-                "\nCada indicador como piso o techo: ¿la vela siguiente devuelve?\n", tab(tabla_toques(toques, y, tren)),
+                "\nRitmo de los últimos minutos, e indicadores como piso o techo (apostando a que devuelve):\n", tab(tabla_apuestas(apuestas, y, y2, tren)),
                 "\nModelo que aprende, en el último 1/3:\n", tab(modelo(X, y, tarde, tren))]
         print("\n".join(out[-7:]), flush=True)
     (SALIDA / f"{salida}.md").write_text("\n".join(out) + "\n", encoding="utf-8")
