@@ -1,0 +1,68 @@
+name: Investigación línea amarilla a 5 segundos
+
+# Baja ticks reales (un trabajo por mercado), mide el patrón y guarda los resultados en la misma rama.
+on:
+  push:
+    branches: [claude/project-thread-ydyi9q]
+    paths: [investigacion/amarilla_5s.py, .github/workflows/amarilla_5s.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ticks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mercado: ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "EUR/JPY", "Oro (XAU/USD)"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: k
+        run: |
+          echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Z')" >> "$GITHUB_OUTPUT"
+          echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - id: c
+        uses: actions/cache@v4
+        with:
+          path: ticks
+          key: ticks120-${{ steps.k.outputs.sym }}-${{ steps.k.outputs.hoy }}
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: python investigacion/amarilla_5s.py ticks "${{ matrix.mercado }}" 120
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ticks-${{ steps.k.outputs.sym }}
+          path: ticks/
+          retention-days: 3
+
+  medir:
+    needs: ticks
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ticks-*
+          path: ticks
+          merge-multiple: true
+      - run: python investigacion/amarilla_5s.py
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/amarilla_5s_resultados.*
+          git commit -q -m "Resultados: línea amarilla a 5 segundos" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
