@@ -56,6 +56,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | puntos celestes (SAR): pasan de abajo a arriba                        |   10196 |                          50.0 |                        50.3 |                           51.4 |        -7.9 |                   -13.0 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |   10194 |                          50.6 |                        50.8 |                           52.0 |        -7.0 |                   -11.3 |
 
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    10849 |                10.0 |                 13.1 |                49.1 |           48.7 |           49.3 |            49.9 |
+| barajado  |    11058 |                15.0 |                 13.5 |                50.4 |           49.2 |           48.8 |            48.7 |
+
 Modelo que aprende, en el último 1/3:
 
 | opera en        |   operaciones |   acierto % |   1 s tarde % |
@@ -126,6 +133,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | banda verde o roja (piso fractal): llega bajando (piso) y la cruza    |   17146 |                          50.8 |                        50.8 |                           50.1 |        -6.8 |                   -14.0 |
 | puntos celestes (SAR): pasan de abajo a arriba                        |   10175 |                          49.6 |                        49.1 |                           50.2 |        -9.2 |                   -16.3 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |   10178 |                          49.1 |                        51.5 |                           51.9 |        -8.3 |                   -13.0 |
+
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    11257 |                15.0 |                 13.2 |                49.5 |           49.4 |           49.6 |            49.8 |
+| barajado  |    11051 |                15.0 |                 14.4 |                49.7 |           49.6 |           49.2 |            49.5 |
 
 Modelo que aprende, en el último 1/3:
 
@@ -198,6 +212,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | puntos celestes (SAR): pasan de abajo a arriba                        |    9881 |                          50.7 |                        52.4 |                           53.2 |        -6.0 |                    -8.5 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |    9885 |                          49.1 |                        51.3 |                           50.6 |        -8.3 |                   -14.9 |
 
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    11157 |                15.0 |                 12.5 |                49.3 |           48.3 |           47.7 |            47.5 |
+| barajado  |    11294 |                15.0 |                 14.5 |                50.0 |           50.2 |           49.2 |            49.5 |
+
 Modelo que aprende, en el último 1/3:
 
 | opera en        |   operaciones |   acierto % |   1 s tarde % |
@@ -262,6 +283,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | puntos celestes (SAR): pasan de abajo a arriba                        |    9995 |                          50.2 |                        50.9 |                           49.6 |        -7.0 |                   -14.2 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |    9992 |                          50.9 |                        51.5 |                           49.5 |        -6.0 |                   -13.2 |
 
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    10743 |                10.0 |                 13.0 |                49.4 |           49.6 |           49.7 |            49.4 |
+| barajado  |    10950 |                15.0 |                 14.2 |                50.0 |           50.1 |           49.7 |            49.7 |
+
 Modelo que aprende, en el último 1/3:
 
 | opera en        |   operaciones |   acierto % |   1 s tarde % |
@@ -323,6 +351,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | banda verde o roja (piso fractal): llega bajando (piso) y la cruza    |   17116 |                          50.7 |                        52.0 |                           51.4 |        -5.9 |                   -10.6 |
 | puntos celestes (SAR): pasan de abajo a arriba                        |    9798 |                          49.4 |                        51.6 |                           50.0 |        -7.5 |                   -14.5 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |    9802 |                          47.9 |                        50.7 |                           49.9 |        -9.5 |                   -16.9 |
+
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    11525 |                15.0 |                 15.6 |                50.2 |           51.2 |           50.5 |            49.4 |
+| barajado  |    11366 |                15.0 |                 15.4 |                50.4 |           49.8 |           49.6 |            50.1 |
 
 Modelo que aprende, en el último 1/3:
 
@@ -395,6 +430,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | puntos celestes (SAR): pasan de abajo a arriba                        |   10943 |                          51.2 |                        51.4 |                           51.0 |        -6.3 |                   -12.6 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |   10939 |                          49.3 |                        49.6 |                           50.0 |        -9.6 |                   -17.7 |
 
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    10080 |                10.0 |                 11.2 |                48.7 |           48.3 |           49.3 |            49.6 |
+| barajado  |    10365 |                10.0 |                 13.2 |                49.9 |           49.4 |           49.3 |            48.6 |
+
 Modelo que aprende, en el último 1/3:
 
 | opera en        |   operaciones |   acierto % |   1 s tarde % |
@@ -466,6 +508,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | puntos celestes (SAR): pasan de abajo a arriba                        |   11486 |                          50.6 |                        50.7 |                           51.4 |        -7.8 |                   -14.2 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |   11493 |                          51.4 |                        51.6 |                           51.5 |        -6.3 |                   -12.2 |
 
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |     9748 |                10.0 |                 11.4 |                48.6 |           47.6 |           49.1 |            49.7 |
+| barajado  |    10101 |                15.0 |                 12.8 |                49.7 |           49.4 |           48.6 |            48.8 |
+
 Modelo que aprende, en el último 1/3:
 
 | opera en        |   operaciones |   acierto % |   1 s tarde % |
@@ -536,6 +585,13 @@ Ritmo de los últimos minutos, e indicadores como piso o techo (apostando a que 
 | banda verde o roja (piso fractal): llega bajando (piso) y la cruza    |   77227 |                          51.4 |                        47.8 |                           43.6 |        -7.0 |                   -21.5 |
 | puntos celestes (SAR): pasan de abajo a arriba                        |   33443 |                          40.6 |                        47.8 |                           44.0 |       -18.3 |                   -35.9 |
 | puntos celestes (SAR): pasan de arriba a abajo                        |   33443 |                          42.0 |                        48.4 |                           45.5 |       -16.7 |                   -31.5 |
+
+Aviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):
+
+| precios   |   avisos |   dura (s, mediana) |   dura 1 min o más % |   sigue a los 5 s % |   a los 30 s % |   a los 60 s % |   a los 2 min % |
+|:----------|---------:|--------------------:|---------------------:|--------------------:|---------------:|---------------:|----------------:|
+| real      |    45346 |                20.0 |                 22.3 |                54.8 |           52.0 |           50.7 |            49.9 |
+| barajado  |    46926 |                15.0 |                 19.5 |                49.5 |           49.5 |           49.6 |            49.6 |
 
 Modelo que aprende, en el último 1/3:
 
