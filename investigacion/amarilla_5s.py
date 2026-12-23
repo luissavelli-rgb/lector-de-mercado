@@ -13,6 +13,7 @@ El precio se estira hacia la EMA 50 (amarilla), la toca o la cruza, y se apuesta
   pasó mucho) se apuesta a la vela SIGUIENTE en contra; mejor si la tendencia general va en contra de la llegada.
 
 Uso: python investigacion/amarilla_5s.py ticks "EUR/USD" [dias]   baja ticks -> ticks/<mercado>.npz
+     python investigacion/amarilla_5s.py otc <carpeta>            mide lo bajado con otc_exnova.py
      python investigacion/amarilla_5s.py                          mide -> amarilla_5s_resultados.md/.csv
 """
 import sys
@@ -32,7 +33,8 @@ VENCE = (5, 10, 15, 30, 60)                # segundos
 CORRIDAS = (0, -3, -2, -1, 1, 2, 3)        # 0 = amarilla real; el resto, líneas falsas (en ATR)
 EMPATA = 54.9                              # % de aciertos necesario con pago de 82%, el de Blitz (los empates se devuelven)
 MEDIAS = {"blanca (EMA 5)": 5, "azul (EMA 15)": 15, "amarilla (EMA 50)": 50, "roja (EMA 200)": 200}
-BITCOIN = "Bitcoin"                        # Binance, segundo a segundo, las 24 horas
+BITCOIN = "Bitcoin"                        # Binance, segundo a segundo
+TODO_EL_DIA = {BITCOIN, "USD/JPY (OTC)", "EUR/NZD (OTC)"}
 
 
 def clave(merc):
@@ -123,7 +125,7 @@ def medir(merc, t, p):
     contin = pd.Series(seguidas).rolling(24).sum().to_numpy() == 24
     hora, dia = (v * V // 3600000) % 24, v * V // 86400000
     dias = np.unique(dia)
-    base = contin & (((hora >= 13) & (hora < 16)) | (merc == BITCOIN)) & (atrp > 0)
+    base = contin & (((hora >= 13) & (hora < 16)) | (merc in TODO_EL_DIA)) & (atrp > 0)
     recorrido = {k: (cp - prev(c, k + 1)) / atrp for k in (6, 12)}     # cuánto se movió en 30 s y 60 s
     tv = np.searchsorted(v, t // V)                                     # vela de cada tick
     en_vela = (tv < len(v)) & (v[np.minimum(tv, len(v) - 1)] == t // V)
@@ -248,7 +250,7 @@ def informe(D, medio, mercados, todos):
 
     fecha = lambda q: pd.Timestamp(q * 86400, unit="s").date()
     r = [f"# Línea amarilla a 5 segundos: se estira, la toca y devuelve\nTicks reales {fecha(todos[0])} → {fecha(todos[-1])}, "
-         f"{', '.join(mercados)}. De 8 a 11 a. m. de Bogotá (Bitcoin, las 24 horas). Los empates no cuentan. Para ganar con pago 82%: más de {EMPATA}%.",
+         f"{', '.join(mercados)}. De 8 a 11 a. m. de Bogotá (Bitcoin y OTC, las 24 horas). Los empates no cuentan. Para ganar con pago 82%: más de {EMPATA}%.",
          "\n## La regla exacta: la vela cierra en la línea y se apuesta a la SIGUIENTE en contra (5 s)\n",
          compara(T[(T.entrada == "regla, al cerrar") & (T.vence == 5)], []),
          "\nLa amarilla con otras entradas y vencimientos:\n",
@@ -290,6 +292,13 @@ def main():
         if sys.argv[2] == BITCOIN:
             return bajar_bitcoin(60)
         return bajar(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 120)
+    if len(sys.argv) > 1 and sys.argv[1] == "otc":      # velas bajadas con otc_exnova.py
+        datos = {}
+        for f in sorted(Path(sys.argv[2]).glob("*_OTC.npz")):
+            z = np.load(f)
+            t, v, tam = z["t"] * 1000, z["v"], int(z["tam"])
+            datos[f"{f.stem[:3]}/{f.stem[3:6]} (OTC)"] = (np.c_[t, t + tam * 1000 - 1].ravel(), v[:, [0, 3]].ravel())
+        return analizar(datos, "amarilla_5s_otc")
     datos = {}
     for m in MERCADOS:
         f = TICKS / f"{clave(m)}.npz"
