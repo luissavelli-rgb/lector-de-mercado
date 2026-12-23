@@ -32,6 +32,7 @@ V = 5000                                   # una vela: 5 s, en milisegundos
 VENCE = (5, 10, 15, 30, 60)                # segundos
 CORRIDAS = (0, -3, -2, -1, 1, 2, 3)        # 0 = amarilla real; el resto, líneas falsas (en ATR)
 EMPATA = 54.9                              # % de aciertos necesario con pago de 82%, el de Blitz (los empates se devuelven)
+PAGO = 0.82
 MEDIAS = {"blanca (EMA 5)": 5, "azul (EMA 15)": 15, "amarilla (EMA 50)": 50, "roja (EMA 200)": 200}
 BITCOIN = "Bitcoin"                        # Binance, segundo a segundo
 TODO_EL_DIA = {BITCOIN, "USD/JPY (OTC)", "EUR/NZD (OTC)"}
@@ -106,13 +107,29 @@ def prev(x, k=1):
     return y
 
 
+def ronda_doble(linea, estiron, e, lado, c, seguidas):
+    """Como se opera a mano: apuesta 1 a la vela siguiente y, si pierde, apuesta 2 a la que sigue. Pago 82%.
+
+    Empate = devuelven la apuesta. Suma: rondas, ganadas (cualquiera de las dos), perdidas dobles y neto por apuesta inicial."""
+    lad = np.broadcast_to(lado, e.shape)
+    ok = e + 2 < len(c)
+    e, lad = e[ok], lad[ok]
+    ok = seguidas[e + 1] & seguidas[e + 2]
+    e, lad = e[ok], lad[ok]
+    a, b = -lad * (c[e + 1] - c[e]), -lad * (c[e + 2] - c[e + 1])
+    una, dos, doble, tabla = a > 0, (a < 0) & (b > 0), (a < 0) & (b < 0), (a < 0) & (b == 0)
+    return dict(linea=linea, estiron=estiron, rondas=len(e), gana=int(una.sum() + dos.sum()), pierde=int(doble.sum()),
+                perdio_1=int((a < 0).sum()), gana_2=int(dos.sum()),
+                neto=PAGO * una.sum() + (2 * PAGO - 1) * dos.sum() - tabla.sum() - 3 * doble.sum())
+
+
 def precio_en(t, p, cuando):
     """Último precio conocido en ese momento; nan si no hubo ticks en el último minuto."""
     i = np.searchsorted(t, cuando, side="right") - 1
     return np.where((i >= 0) & (cuando - t[i] <= 60000), p[i], np.nan)
 
 
-def medir(merc, t, p):
+def medir(merc, t, p, rondas):
     """Una fila por mercado, línea, estirón, entrada y vencimiento, con ganadas y perdidas de cada día."""
     d = velas(t, p)
     v = d.index.to_numpy()
@@ -202,6 +219,7 @@ def medir(merc, t, p):
                         if len(e):
                             opera(nom, f"{media}: {nt}, {nz}", "regla, al cerrar", e, lado, fin[e], c[e])
                             opera(nom, f"{media}: {nt}, {nz}", "regla, 1 s tarde", e, lado, fin[e] + 1000)
+                            rondas.append(ronda_doble(nom, f"{media}: {nt}, {nz}", e, lado, c, seguidas))
     # rachas en cualquier parte, sin mirar la línea
     r = racha(c, o)
     for m in range(3, 11):
@@ -277,11 +295,26 @@ def informe(D, medio, mercados, todos):
     return "\n".join(r) + "\n"
 
 
+def informe_doble(rondas):
+    """La estrategia de doblar, por línea y zona de cierre."""
+    R = pd.DataFrame(rondas).groupby(["linea", "estiron"], sort=False).sum().reset_index()
+    todas = R.groupby("linea", sort=False).sum(numeric_only=True).reset_index().assign(estiron="TODAS LAS REGLAS JUNTAS")
+    R = pd.concat([todas, R[R.estiron.str.startswith("amarilla")]])
+    R["ronda ganada %"] = 100 * R.gana / (R.gana + R.pierde)
+    R["2a gana si la 1a perdió %"] = 100 * R.gana_2 / (R.gana_2 + R.pierde)
+    R["neto por cada 100 de apuesta inicial"] = 100 * R.neto / R.rondas
+    col = ["estiron", "linea", "rondas", "ronda ganada %", "2a gana si la 1a perdió %", "neto por cada 100 de apuesta inicial"]
+    return ("\n## Doblar: apuesta 1 a la vela siguiente y, si pierde, 2 a la que sigue\n\nPago 82%, empate devuelto: gana 0.82, "
+            "recupera 0.64 o pierde 3. Hace falta ganar cerca de 80% de las rondas para no perder.\n\n"
+            + R[col].to_markdown(index=False, floatfmt=".1f") + "\n")
+
+
 def analizar(datos, salida="amarilla_5s_resultados"):
+    rondas = []
     with ThreadPoolExecutor(3) as ex:
-        filas = [x for v in ex.map(lambda k: medir(k, *datos[k]), datos) for x in v]
+        filas = [x for v in ex.map(lambda k: medir(k, *datos[k], rondas), datos) for x in v]
     D, medio = resumen(filas)
-    txt = informe(D, medio, list(datos), sorted({q for f in filas for q in f["dias"]}))
+    txt = informe(D, medio, list(datos), sorted({q for f in filas for q in f["dias"]})) + informe_doble(rondas)
     (SALIDA / f"{salida}.md").write_text(txt)
     D.round(2).to_csv(SALIDA / f"{salida}.csv", index=False)
     print(txt)

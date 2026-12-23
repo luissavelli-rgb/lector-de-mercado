@@ -26,7 +26,7 @@ jobs:
       - run: pip install -r requirements-registro.txt tabulate
       - id: k
         run: |
-          echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Za-z')" >> "$GITHUB_OUTPUT"
+          echo "sym=$(echo '${{ matrix.mercado }}' | tr -cd 'A-Z')" >> "$GITHUB_OUTPUT"
           echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - id: c
         uses: actions/cache@v4
