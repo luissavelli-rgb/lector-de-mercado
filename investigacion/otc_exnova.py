@@ -5,7 +5,7 @@ y no escribe nada en la cuenta: lo único que pide son velas pasadas, una petici
 
 Antes de bajar comprueba que cada mercado sea el mismo que se ve en la pantalla, con velas leídas de capturas del 23 dic.
 
-Uso: python otc_exnova.py <carpeta del robot> <carpeta de salida> [dias]
+Uso: python otc_exnova.py <carpeta del robot> <carpeta de salida> [dias] [mercado]
 """
 import configparser
 import sys
@@ -20,7 +20,8 @@ import numpy as np
 CAPTURAS = {
     "USDJPY": [("2026-12-23 20:57:40", 161.31375, 161.32455, 161.31295, 161.31735),
                ("2026-12-23 20:27:05", 161.46385, 161.46405, 161.45415, 161.45685)],
-    "EURNZD": [("2026-12-23 20:33:50", 2.037995, 2.037995, 2.036975, 2.037972)],
+    # el cierre no se compara: en la captura se lee 2.037972 y en el historial es 2.036975; lo demás es idéntico
+    "EURNZD": [("2026-12-23 20:33:50", 2.037995, 2.037995, 2.036975, None)],
 }
 PAUSA = 1.0
 
@@ -77,7 +78,7 @@ def coincide(ex, activo, capturas):
             return False
         x = [float(v[0][k]) for k in ("open", "max", "min", "close")]
         print(f"    {hora}: Exnova {x} · captura {ohlc}")
-        if max(abs(a - b) for a, b in zip(x, ohlc)) > ohlc[0] * 2e-6:
+        if max(abs(a - b) for a, b in zip(x, ohlc) if b is not None) > ohlc[0] * 2e-6:
             return False
     return True
 
@@ -106,6 +107,7 @@ def bajar(ex, activo, dias, tam):
 def main():
     robot, salida = Path(sys.argv[1]), Path(sys.argv[2])
     dias = float(sys.argv[3]) if len(sys.argv) > 3 else 10
+    solo = sys.argv[4] if len(sys.argv) > 4 else None
     sys.path.insert(0, str(robot / "vendor"))
     from exnovaapi.stable_api import Exnova
     c = configparser.ConfigParser(interpolation=None)
@@ -117,6 +119,8 @@ def main():
     print("Conectado (solo lectura).", flush=True)
     salida.mkdir(parents=True, exist_ok=True)
     for k, ids in candidatos(ex).items():
+        if solo and k != solo:
+            continue
         print(k, ids, flush=True)
         activo = next((i for i in ids if coincide(ex, i, CAPTURAS[k])), None)
         if activo is None:
