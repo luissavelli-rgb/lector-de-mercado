@@ -320,18 +320,23 @@ def analizar(datos, salida="amarilla_5s_resultados"):
     print(txt)
 
 
+def leer_otc(carpeta):
+    """Velas bajadas con otc_exnova.py: apertura y cierre de cada una."""
+    datos = {}
+    for f in sorted(Path(carpeta).glob("*_OTC.npz")):
+        z = np.load(f)
+        t, v, tam = z["t"] * 1000, z["v"], int(z["tam"])
+        datos[f"{f.stem[:3]}/{f.stem[3:6]} (OTC)"] = (np.c_[t, t + tam * 1000 - 1].ravel(), v[:, [0, 3]].ravel())
+    return datos
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "ticks":
         if sys.argv[2] == BITCOIN:
             return bajar_bitcoin(60)
         return bajar(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 120)
     if len(sys.argv) > 1 and sys.argv[1] == "otc":      # velas bajadas con otc_exnova.py
-        datos = {}
-        for f in sorted(Path(sys.argv[2]).glob("*_OTC.npz")):
-            z = np.load(f)
-            t, v, tam = z["t"] * 1000, z["v"], int(z["tam"])
-            datos[f"{f.stem[:3]}/{f.stem[3:6]} (OTC)"] = (np.c_[t, t + tam * 1000 - 1].ravel(), v[:, [0, 3]].ravel())
-        return analizar(datos, "amarilla_5s_otc")
+        return analizar(leer_otc(sys.argv[2]), "amarilla_5s_otc")
     datos = {}
     for m in MERCADOS:
         f = TICKS / f"{clave(m)}.npz"
