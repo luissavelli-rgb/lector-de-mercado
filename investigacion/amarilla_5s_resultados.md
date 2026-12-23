@@ -396,8 +396,8 @@ Pago 82%, empate devuelto: gana 0.82, recupera 0.64 o pierde 3. Hace falta ganar
 | amarilla (EMA 50): contra la tendencia, cierra justo en la línea | falsa   |    45024 |             77.6 |                        51.7 |                                  -10.3 |
 | amarilla (EMA 50): contra la tendencia, la pasa un poco          | falsa   |    41734 |             77.5 |                        51.8 |                                  -10.7 |
 | amarilla (EMA 50): contra la tendencia, la pasa mucho            | falsa   |    34681 |             77.2 |                        51.2 |                                  -12.6 |
-| amarilla (EMA 50): contra la tendencia, se queda corta           | falsa   |    83820 |             77.4 |                        51.5 |                                  -10.7 |
 | amarilla (EMA 50): piso en subida, se queda corta                | falsa   |    64388 |             76.4 |                        50.1 |                                  -14.4 |
 | amarilla (EMA 50): piso en subida, cierra justo en la línea      | falsa   |    34514 |             76.7 |                        50.8 |                                  -13.3 |
 | amarilla (EMA 50): piso en subida, la pasa un poco               | falsa   |    33425 |             76.3 |                        50.2 |                                  -15.1 |
 | amarilla (EMA 50): piso en subida, la pasa mucho                 | falsa   |    36377 |             76.4 |                        50.3 |                                  -14.8 |
+| amarilla (EMA 50): contra la tendencia, se queda corta           | falsa   |    83820 |             77.4 |                        51.5 |                                  -10.7 |
