@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=29">
+<link rel="stylesheet" href="app.css?v=28">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -141,7 +141,7 @@ a{color:var(--azul)}
   <div class="lista" id="listaImp"></div>
   <div class="lista" id="recImp"></div>
   <div class="caja"><h3>¿Qué muestra?</h3>
-    <p style="margin:0">Solo ⏰ Horarios, ⚡ Vela gigante, 🧲 Rebote 30, 🔄 Rebote 15 y 🗽 Apertura NY (en prueba): las únicas reglas que superaron 54% en meses que no se usaron para elegirlas.
+    <p style="margin:0">Solo ⏰ Horarios, ⚡ Vela gigante, 🧲 Rebote 30 y 🔄 Rebote 15: las únicas reglas que superaron 54% en meses que no se usaron para elegirlas.
     Un aviso por mercado, solo si el mercado real está abierto en Exnova.</p>
     <p style="margin:8px 0 0">Antes este botón daba avisos de piso/techo cada vez que el precio los tocaba. En vivo ganaron <b>43%</b> (77 de 178), así que se quitaron.
     Habrá menos avisos, sobre todo de 7 a 11 a. m. Esperar también es parte de operar.</p></div>
@@ -235,7 +235,6 @@ const FILTROS = [
   {id: "gig", nombre: "⚡ Vela gigante", grupos: ["⚡ Vela gigante"]},
   {id: "reb", nombre: "🔄 Rebote 15 min (en prueba)", grupos: ["🔄 Rebote 15m"]},
   {id: "r30", nombre: "🧲 Rebote 30 min (en prueba)", grupos: ["🧲 Rebote 30m"]},
-  {id: "any", nombre: "🗽 Apertura NY (en prueba)", grupos: ["🗽 Apertura NY"]},
   {id: "ten", nombre: "🌊 Tendencia 15 min (retirada)", grupos: ["🌊 Tendencia 15m"]},
 ];
 const $ = id => document.getElementById(id);
@@ -547,6 +546,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

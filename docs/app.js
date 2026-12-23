@@ -6,7 +6,7 @@ const URL_ESTADO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-
 const URL_CRIPTO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/cripto.json";
 const URL_DESC = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/descubrimientos.json";
 const ONESIGNAL_APP_ID = "6ce3c065-308f-441a-93df-3530433f5234";   // OneSignal (Web, integración "Custom code")
-const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m", r30: "🧲 Rebote 30m", any: "🗽 Apertura NY"};
+const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m", r30: "🧲 Rebote 30m"};
 const q = id => document.getElementById(id);
 let E = null;                  // último estado
 let desc = null;
@@ -293,7 +293,7 @@ function buscar(id) {
 
 // ---------- 🎲 tengo ganas de operar: SOLO estrategias que superaron 54% en meses nuevos ----------
 // (los gatillos de piso/techo y saltos a 15 min se quitaron el 18 dic: ganaron 43% en vivo, 178 casos)
-const PROBADAS = ["gig", "r30", "reb", "hor", "any"];     // orden de prioridad
+const PROBADAS = ["gig", "r30", "reb", "hor"];     // orden de prioridad
 async function cargarImp() { pintarImpulso(); }
 function impLecturas() {
   if (!E) return [];
@@ -341,7 +341,7 @@ function pintarImpulso() {
   let caja;
   if (ya) caja = `🔔 ${estrategia(ya.estrategia).icono} ${esc(ya.mercado)} <span class="dir-${ya.dir === "CALL" ? "call" : "put"}">${flecha(ya.dir)}</span> ${ya.min} min · TIENES PARA ENTRAR
       <div class="grande" data-t="${T(ya.hasta)}" data-ya="ventana cerrada: ya no">—</div>hasta que cierre la próxima vela de 5 min`;
-  else if (hor && T(hor.entrada) - ahora < 3600000) caja = `${estrategia(hor.estrategia).icono} ${esc(hor.mercado)} <span class="dir-${hor.dir === "CALL" ? "call" : "put"}">${flecha(hor.dir)}</span> ${hor.min} min · ENTRA EN
+  else if (hor && T(hor.entrada) - ahora < 3600000) caja = `⏰ ${esc(hor.mercado)} <span class="dir-${hor.dir === "CALL" ? "call" : "put"}">${flecha(hor.dir)}</span> ${hor.min} min · ENTRA EN
       <div class="grande" data-t="${T(hor.entrada)}" data-ya="¡ENTRA AHORA!">—</div>a las <b>${hora(T(hor.entrada))}</b> · vence <b>${hora(T(hor.vence))}</b>`;
   else if (cer) caja = `⏳ SE ACERCA · ${estrategia(cer.estrategia).icono} ${esc(cer.mercado)}<div class="grande" data-t="${T(cer.hasta)}">—</div>Solo si ${esc(cer.regla || "se confirma")}`;
   else {
@@ -604,7 +604,7 @@ function ahoraItems() {
     for (const h of E.proximas) {
       const s = T(h.entrada) - ahora;
       if (s < -30000 || s > 3600000 || h.exnova_cerrado || h.bloqueo || oculto(h.mercado)) continue;
-      out.push({modo: GRUPO[h.estrategia] || "⏰ Horarios", t1: `${h.mercado} ${flecha(h.dir)} ${h.min} min`, dir: h.dir, ruta: "senal/" + encodeURIComponent(h.id),
+      out.push({modo: "⏰ Horarios", t1: `${h.mercado} ${flecha(h.dir)} ${h.min} min`, dir: h.dir, ruta: "senal/" + encodeURIComponent(h.id),
         estado: "pronto", hasta: T(h.entrada), pct: h.pct});
     }
   }
@@ -653,7 +653,7 @@ function porModo(L) {
       filas.push(["⏰ ⚡ 🧲 🔄 Forex y oro", cerrado + " Las 4 estrategias vuelven a dar señales en cuanto abra.", abre && isFinite(abre) ? abre : null, "para que abra"]);
     } else {
     if (!tiene("⏰")) {
-      const h = E.proximas.find(p => p.estrategia === "hor" && T(p.entrada) > ahora && !p.exnova_cerrado && !p.bloqueo && !oculto(p.mercado));
+      const h = E.proximas.find(p => T(p.entrada) > ahora && !p.exnova_cerrado && !p.bloqueo && !oculto(p.mercado));
       filas.push(["⏰ Horarios", h ? `No hay horario en la próxima hora. El siguiente: ${h.mercado} ${flecha(h.dir)} ${h.min} min, ${dia(T(h.entrada))} a las ${hora(T(h.entrada))}.` : (abierto ? "No quedan horarios hoy." : cerrado), h ? T(h.entrada) : null, "para el próximo"]);
     }
     for (const [ico, nom, txt] of [["⚡", "Vela gigante", "sale cuando una vela de 5 min se mueve más de 2.5 veces lo normal (1 a.m.–3 p.m. Bogotá)"],
@@ -871,7 +871,7 @@ function guia(o, m) {
   const filas = [];
   if (o.entrada) {          // ⏰ horario: la ventaja es la HORA, no el precio
     filas.push(["ok", `el reloj llega a 0 (${hora(T(o.entrada))})`, `Entra ${D} en ese minuto, sin mirar el precio: lo que se probó es la hora.`]);
-    filas.push(["no", "quieres entrar 1 min antes, o llegas tarde", o.tarde ? `1 min tarde baja de ${Math.round(o.pct)}% a ${Math.round(o.tarde)}%. Más tarde, déjala pasar.` : "Antes o 1 min tarde baja de 64% a 61%. Si llegas más de 1 min tarde, déjala pasar."]);
+    filas.push(["no", "quieres entrar 1 min antes, o llegas tarde", "Antes o 1 min tarde baja de 64% a 61%. Si llegas más de 1 min tarde, déjala pasar."]);
   } else if (o.tipo === "cerca") {
     filas.push(["esp", "Ahora mismo", `Abre ${esc(o.mercado)} en Exnova con vencimiento ${o.min} min y espera. Todavía no toques nada.`]);
     filas.push(["ok", `se cumple: ${esc(o.regla || "se confirma la vela")}`, `La app suena y la señal pasa a 🟢. Ahí entras ${D}.`]);
@@ -901,7 +901,7 @@ function pintarSenal(id) {
   if (o.estrategia === "imp") caja = `<div class="reloj-caja" data-urge="${T(o.entrada)}">⏳ TIENES PARA ENTRAR<div class="grande" data-t="${T(o.entrada)}" data-ya="VENTANA CERRADA: ya no">—</div>
       hasta las <b>${hora(T(o.entrada))}</b> · vence <b>${hora(T(o.vence))}</b><br>${avisoRango(o)}</div>`;
   else if (o.entrada) caja = `<div class="reloj-caja" data-urge="${T(o.entrada)}">⏳ ENTRA EN<div class="grande" data-t="${T(o.entrada)}" data-ya="¡ENTRA AHORA!">—</div>
-      a las <b>${hora(T(o.entrada))}</b> (${dia(T(o.entrada))})${o.estrategia === "any" ? "" : ", al cierre de la vela de 5 min"} · vence <b>${hora(T(o.vence))}</b></div>`;
+      a las <b>${hora(T(o.entrada))}</b> (${dia(T(o.entrada))}), al cierre de la vela de 5 min · vence <b>${hora(T(o.vence))}</b></div>`;
   else if (o.tipo === "cerca") caja = `<div class="reloj-caja urge">⏳ TODAVÍA NO: espera a que ${esc(o.regla || "se confirme")}
       <div class="grande" data-t="${T(o.hasta)}">—</div>para que cierre la vela de 5 min</div>`;
   else caja = `<div class="reloj-caja" style="border-color:var(--verde)">🟢 <b>SE PUEDE ENTRAR AHORA</b>

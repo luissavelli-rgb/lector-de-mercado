@@ -115,8 +115,6 @@ def revisar(clave, estado, enviadas, ahora):
         if not (ahora < entrada <= ahora + timedelta(minutes=60)):
             continue
         txt = f"{p['mercado']} {flecha(p['dir'])} {p['min']} min · {round(p['pct'])}% · entra {entrada.astimezone(timezone(timedelta(hours=-5))):%I:%M %p}".replace(" 0", " ")
-        if p.get("estrategia") == "any":
-            txt += " · 🧪 en prueba"
         for mins, tit, tipo in AVISOS_HOR:
             k = f"{p['id']}|{mins}"
             cuando = entrada - timedelta(minutes=mins)
