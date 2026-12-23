@@ -5,7 +5,7 @@ name: Investigación apertura de Nueva York
 on:
   push:
     branches: [claude/project-thread-ydyi9q]
-    paths: [investigacion/apertura_ny.py, .github/workflows/apertura_ny.yml]
+    paths: [investigacion/apertura_ny_medio.py, .github/workflows/apertura_ny.yml]
   workflow_dispatch:
 
 permissions:
@@ -26,13 +26,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: datos_cache
-          key: velas1m-4a-${{ steps.dia.outputs.hoy }}
-      - run: python investigacion/apertura_ny.py 1460
+          key: velas1m-4a-medio-${{ steps.dia.outputs.hoy }}
+          restore-keys: velas1m-4a-
+      - run: python investigacion/apertura_ny_medio.py 1460
       - name: Guardar resultados
         run: |
           git config user.name "investigacion-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add investigacion/apertura_ny_resultados.*
+          git add investigacion/apertura_ny*_resultados.*
           git commit -q -m "Resultados: apertura de Nueva York" || exit 0
           git pull -q --rebase origin ${GITHUB_REF_NAME} || true
           git push origin HEAD:${GITHUB_REF_NAME}

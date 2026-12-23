@@ -50,9 +50,9 @@ DESPLAZA = (997, 2311, 4513, 7919, 12007)
 
 
 # ---------------------------------------------------------------- datos
-def bajar_1m(inst, dias):
+def bajar_1m(inst, dias, lado="BID"):
     CACHE.mkdir(exist_ok=True)
-    f = CACHE / f"m1_{inst.replace('/', '')}_{dias}.pkl"
+    f = CACHE / f"m1_{inst.replace('/', '')}_{dias}{'' if lado == 'BID' else '_' + lado}.pkl"
     if f.exists():
         return pd.read_pickle(f)
     hasta = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
@@ -63,7 +63,7 @@ def bajar_1m(inst, dias):
         for intento in range(4):
             try:
                 v = duka.fetch_candles(instrument=inst, interval=1, time_unit=duka.TimeUnit.MINUTE,
-                                       offer_side=duka.OfferSide.BID, start=ini, end=fin, validate_instrument_name=False)
+                                       offer_side=getattr(duka.OfferSide, lado), start=ini, end=fin, validate_instrument_name=False)
                 df = duka.to_dataframe(v)
                 if not df.empty:
                     df.index = pd.to_datetime(df.index, utc=True)

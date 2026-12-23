@@ -187,7 +187,7 @@ def horarios_antes(m1s):
     return pd.DataFrame(filas)
 
 
-def analizar(m1s, t0=None):
+def analizar(m1s, t0=None, salida="apertura_ny_resultados"):
     t0 = t0 or time.time()
     ini = max(d.index[0] for d in m1s.values())
     fin = min(d.index[-1] for d in m1s.values())
@@ -243,8 +243,8 @@ def analizar(m1s, t0=None):
           "\n## Los 13 ⏰ de la app en los años anteriores a su búsqueda\n", tab(H),
           f"\nLos 13 juntos, antes de feb 2026: **{pctH:.1f}%** de {int(H['días antes'].sum()) if len(H) else 0} casos.",
           f"\nTiempo: {(time.time() - t0) / 60:.0f} min"]
-    (SALIDA / "apertura_ny_resultados.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    eleg[col].to_csv(SALIDA / "apertura_ny_resultados.csv", index=False, float_format="%.4f")
+    (SALIDA / f"{salida}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    eleg[col].to_csv(SALIDA / f"{salida}.csv", index=False, float_format="%.4f")
     print("\n".join(md), flush=True)
     return T
 
