@@ -1,5 +1,5 @@
 # Línea amarilla a 5 segundos: se estira, la toca y devuelve
-Ticks reales 2026-10-23 → 2026-12-21, Bitcoin. De 8 a 11 a. m. de Bogotá (Bitcoin, las 24 horas). Los empates no cuentan. Para ganar con pago 82%: más de 54.9%.
+Ticks reales 2026-10-23 → 2026-12-21, Bitcoin. De 8 a 11 a. m. de Bogotá (Bitcoin y OTC, las 24 horas). Los empates no cuentan. Para ganar con pago 82%: más de 54.9%.
 
 ## La regla exacta: la vela cierra en la línea y se apuesta a la SIGUIENTE en contra (5 s)
 
@@ -320,3 +320,44 @@ Aquí una vela sin movimiento cuenta como que no salió.
 0 de 3000 combinaciones medidas: 0 de líneas reales, 0 de líneas falsas, 0 de rachas. Con tantas pruebas, por azar solo cuenta una z mayor que 4.
 
 Ninguna.
+
+## Doblar: apuesta 1 a la vela siguiente y, si pierde, 2 a la que sigue
+
+Pago 82%, empate devuelto: gana 0.82, recupera 0.64 o pierde 3. Hace falta ganar cerca de 80% de las rondas para no perder.
+
+| estiron                                                          | linea   |   rondas |   ronda ganada % |   2a gana si la 1a perdió % |   neto por cada 100 de apuesta inicial |
+|:-----------------------------------------------------------------|:--------|---------:|-----------------:|----------------------------:|---------------------------------------:|
+| TODAS LAS REGLAS JUNTAS                                          | real    |   746071 |             71.2 |                        44.4 |                                  -31.7 |
+| TODAS LAS REGLAS JUNTAS                                          | falsa   |  2732422 |             70.1 |                        44.1 |                                  -35.7 |
+| amarilla (EMA 50): cualquier tendencia, se queda corta           | real    |    22945 |             72.0 |                        45.4 |                                  -29.6 |
+| amarilla (EMA 50): cualquier tendencia, cierra justo en la línea | real    |    13146 |             71.3 |                        44.8 |                                  -31.5 |
+| amarilla (EMA 50): cualquier tendencia, la pasa un poco          | real    |    13883 |             69.5 |                        43.2 |                                  -38.1 |
+| amarilla (EMA 50): cualquier tendencia, la pasa mucho            | real    |    25253 |             68.9 |                        43.3 |                                  -39.5 |
+| amarilla (EMA 50): techo en bajada, se queda corta               | real    |     6629 |             72.2 |                        46.5 |                                  -29.0 |
+| amarilla (EMA 50): techo en bajada, cierra justo en la línea     | real    |     3780 |             72.1 |                        45.3 |                                  -28.9 |
+| amarilla (EMA 50): techo en bajada, la pasa un poco              | real    |     3920 |             69.4 |                        43.4 |                                  -38.8 |
+| amarilla (EMA 50): techo en bajada, la pasa mucho                | real    |     6622 |             70.3 |                        45.7 |                                  -35.9 |
+| amarilla (EMA 50): contra la tendencia, se queda corta           | real    |     2407 |             72.8 |                        45.1 |                                  -26.7 |
+| amarilla (EMA 50): contra la tendencia, cierra justo en la línea | real    |     1459 |             73.0 |                        47.1 |                                  -26.1 |
+| amarilla (EMA 50): contra la tendencia, la pasa un poco          | real    |     1589 |             69.9 |                        43.8 |                                  -36.6 |
+| amarilla (EMA 50): contra la tendencia, la pasa mucho            | real    |     3319 |             68.1 |                        41.9 |                                  -41.2 |
+| amarilla (EMA 50): piso en subida, se queda corta                | real    |     6102 |             70.9 |                        44.7 |                                  -33.6 |
+| amarilla (EMA 50): piso en subida, cierra justo en la línea      | real    |     3410 |             69.1 |                        42.3 |                                  -38.9 |
+| amarilla (EMA 50): piso en subida, la pasa un poco               | real    |     3446 |             68.4 |                        41.4 |                                  -41.3 |
+| amarilla (EMA 50): piso en subida, la pasa mucho                 | real    |     6005 |             67.4 |                        41.0 |                                  -43.3 |
+| amarilla (EMA 50): cualquier tendencia, se queda corta           | falsa   |   124284 |             71.7 |                        45.2 |                                  -30.3 |
+| amarilla (EMA 50): cualquier tendencia, cierra justo en la línea | falsa   |    70600 |             71.2 |                        45.4 |                                  -32.3 |
+| amarilla (EMA 50): cualquier tendencia, la pasa un poco          | falsa   |    75561 |             70.1 |                        44.5 |                                  -36.4 |
+| amarilla (EMA 50): cualquier tendencia, la pasa mucho            | falsa   |   135936 |             68.8 |                        43.5 |                                  -39.7 |
+| amarilla (EMA 50): techo en bajada, se queda corta               | falsa   |    30102 |             71.5 |                        45.4 |                                  -31.3 |
+| amarilla (EMA 50): techo en bajada, cierra justo en la línea     | falsa   |    16466 |             71.5 |                        46.0 |                                  -31.4 |
+| amarilla (EMA 50): techo en bajada, la pasa un poco              | falsa   |    17833 |             70.6 |                        44.9 |                                  -34.6 |
+| amarilla (EMA 50): techo en bajada, la pasa mucho                | falsa   |    34329 |             69.7 |                        44.6 |                                  -37.5 |
+| amarilla (EMA 50): contra la tendencia, se queda corta           | falsa   |    24351 |             73.0 |                        46.0 |                                  -25.7 |
+| amarilla (EMA 50): contra la tendencia, cierra justo en la línea | falsa   |    14806 |             73.0 |                        47.1 |                                  -26.0 |
+| amarilla (EMA 50): contra la tendencia, la pasa un poco          | falsa   |    15296 |             70.7 |                        45.1 |                                  -34.4 |
+| amarilla (EMA 50): contra la tendencia, la pasa mucho            | falsa   |    22680 |             70.2 |                        45.0 |                                  -35.5 |
+| amarilla (EMA 50): piso en subida, se queda corta                | falsa   |    27305 |             70.1 |                        43.9 |                                  -35.6 |
+| amarilla (EMA 50): piso en subida, cierra justo en la línea      | falsa   |    15040 |             69.0 |                        43.0 |                                  -39.2 |
+| amarilla (EMA 50): piso en subida, la pasa un poco               | falsa   |    16272 |             68.6 |                        43.1 |                                  -41.0 |
+| amarilla (EMA 50): piso en subida, la pasa mucho                 | falsa   |    31006 |             66.7 |                        41.1 |                                  -44.9 |
