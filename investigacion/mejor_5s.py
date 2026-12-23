@@ -144,6 +144,39 @@ def tabla_apuestas(apuestas, y, y2, tren):
                                     "neto fijo", "neto doblando una vez"])
 
 
+def aviso_de_ritmo(merc, t, p):
+    """Un aviso en vivo de «cambió el ritmo»: en la primera vela donde se detecta la tendencia de 2 min, cuánto dura y si el
+    precio sigue. Al lado, los mismos movimientos en orden barajado: ahí el ritmo es pura casualidad."""
+    d = velas(t, p)
+    v, c = d.index.to_numpy(), d.c.to_numpy()
+    hora = (v * V // 3600000) % 24
+    mov = np.r_[0, np.diff(c)]
+    corte = np.r_[True, np.diff(v) != 1]
+    mov[corte] = 0
+    ok = (((hora >= 13) & (hora < 16)) | (merc in TODO_EL_DIA)) & (pd.Series(~corte).rolling(60).sum().to_numpy() == 60)
+    r = []
+    rng = np.random.default_rng(0)
+    # se baraja dentro de cada media hora, para que los ratos tranquilos y los movidos queden igual
+    bloque = pd.Series(np.arange(len(v))).groupby(v // 360).transform(lambda q: rng.permutation(q.to_numpy())).to_numpy()
+    for nom, m in (("real", mov), ("barajado", mov[bloque])):
+        P = np.cumsum(m)
+        neto = P - prev(P, 24)
+        with np.errstate(all="ignore"):
+            recto = np.abs(neto) / pd.Series(np.abs(m)).rolling(24).sum().to_numpy()
+        est = np.where(recto >= 0.35, np.sign(neto), 0)
+        nace = np.flatnonzero(ok & (est != 0) & (np.r_[0, est[:-1]] != est))
+        fin = np.r_[np.flatnonzero(np.diff(est) != 0) + 1, len(est)]
+        dura = (fin[np.searchsorted(fin, nace, side="right")] - nace) * 5 if len(nace) else np.array([0])
+        fila = [nom, len(nace), float(np.median(dura)), 100 * (dura >= 60).mean()]
+        for k in (1, 6, 12, 24):
+            e = nace[nace + k < len(P)]
+            z = (P[e + k] - P[e]) * est[e]
+            fila.append(pct((z > 0).sum(), (z < 0).sum()))
+        r.append(fila)
+    return pd.DataFrame(r, columns=["precios", "avisos", "dura (s, mediana)", "dura 1 min o más %", "sigue a los 5 s %", "a los 30 s %",
+                                    "a los 60 s %", "a los 2 min %"])
+
+
 def modelo(X, y, tarde, tren):
     """Aprende de los primeros 2/3 y opera en el último 1/3 solo cuando está más seguro."""
     from sklearn.ensemble import HistGradientBoostingClassifier
@@ -180,6 +213,7 @@ def analizar(datos, salida):
                 tab(ganan(R).assign(peor=lambda q: q[["busca %", "prueba %"]].min(axis=1)).sort_values("peor", ascending=False).drop(columns="peor").head(12))
                 if len(ganan(R)) else "Ninguna regla las supera en las dos partes.",
                 "\nRitmo de los últimos minutos, e indicadores como piso o techo (apostando a que devuelve):\n", tab(tabla_apuestas(apuestas, y, y2, tren)),
+                "\nAviso en vivo de cambio de ritmo (nace una tendencia de 2 minutos):\n", tab(aviso_de_ritmo(merc, t, p)),
                 "\nModelo que aprende, en el último 1/3:\n", tab(modelo(X, y, tarde, tren))]
         print("\n".join(out[-7:]), flush=True)
     (SALIDA / f"{salida}.md").write_text("\n".join(out) + "\n", encoding="utf-8")
