@@ -18,6 +18,7 @@ import requests
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
+import horarios  # noqa: E402
 from datos import MERCADOS, MONEDAS, velas_5m  # noqa: E402
 from descubrimientos import _bog, buscar  # noqa: E402
 from historial import senales  # noqa: E402
@@ -27,6 +28,10 @@ from paper_trader import GRUPOS, INICIO_REGISTRO  # noqa: E402
 BOG = "America/Bogota"
 EQUILIBRIO = 54.1      # % mínimo para no perder con pago de 85%
 MIN_CASOS = 20         # antes de esto no se juzga ninguna señal
+# Señales quitadas de la app: lo que ganaron o perdieron mientras se avisaban sigue contando en el total (si no, el %
+# subiría solo por borrar las malas). Después de esta hora se miden aparte.
+QUITADAS = getattr(horarios, "DESCARTADOS", [])
+FIN_QUITADAS = pd.Timestamp("2026-12-24 05:00", tz="UTC")
 Z = 1.645              # intervalo de Wilson del 90%
 CANDIDATOS = RAIZ / "informe" / "candidatos.json"
 
@@ -119,6 +124,10 @@ def main():
         sys.exit("Sin precios de ningún mercado")
 
     s = pd.concat([senales(df, m) for m, df in velas.items()])
+    viejas = [{"grupo": "⏰ Horarios", "mercado": m, "entrada": e, "gano": g} for m, slot, mins, dirc, *_ in QUITADAS if m in velas
+              for e, g in resultados_slot(velas[m], slot, mins, dirc, INICIO_REGISTRO) if e < FIN_QUITADAS]
+    if viejas:
+        s = pd.concat([s, pd.DataFrame(viejas)], ignore_index=True)
     s = s[s.grupo.isin(GRUPOS) & s.gano.notna() & (s.entrada >= INICIO_REGISTRO)].copy()
     s["dia"] = s.entrada.dt.tz_convert(BOG).dt.normalize()
     grupos = {}
@@ -136,6 +145,10 @@ def main():
             r = resultados_slot(velas[m], slot, mins, dirc, INICIO_VIVO)
             slots.append({"senal": f"{m} {dirc} {mins} min {_bog(slot, ahora)}", "estudio": pct,
                           "ayer": [g for t, g in r if t.tz_convert(BOG).normalize() == ayer], "vivo": resumen(g for _, g in r)})
+
+    quitadas = [{"senal": f"{m} {dirc} {mins} min {_bog(slot, ahora)}", "vivo": resumen(
+                    g for _, g in resultados_slot(velas[m], slot, mins, dirc, INICIO_VIVO))}
+                for m, slot, mins, dirc, *_ in QUITADAS if m in velas]
 
     debiles = []
     if "--buscar" in sys.argv:
@@ -159,7 +172,7 @@ def main():
     informe = {"generado": f"{ahora.tz_convert(BOG):%Y-%m-%d %H:%M} Bogotá", "ayer": f"{ayer:%Y-%m-%d}", "equilibrio": EQUILIBRIO,
                "mercados_sin_datos": fallas, "ultima_vela": {m: f"{d.index[-1].tz_convert(BOG):%Y-%m-%d %H:%M}" for m, d in velas.items()},
                "mercados_hoy": {m: movimiento(d, hoy) for m, d in velas.items()},
-               "mercados_ayer": {m: movimiento(d, ayer) for m, d in velas.items()}, "senales": grupos, "horarios": slots,
+               "mercados_ayer": {m: movimiento(d, ayer) for m, d in velas.items()}, "senales": grupos, "horarios": slots, "quitadas": quitadas,
                "horarios_debiles_14_dias": debiles, "patrones_vigilados": vigilados, "calendario": cal}
     print("INFORME_INICIO")
     print(json.dumps(informe, ensure_ascii=False, indent=1, default=str))
