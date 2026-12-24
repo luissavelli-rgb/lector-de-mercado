@@ -61,6 +61,8 @@ jobs:
         env:
           CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
           ONESIGNAL_KEY: ${{ secrets.ONESIGNAL_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GH_TOKEN: ${{ github.token }}
           RESULTADOS_NUEVOS: ${{ runner.temp }}/resultados_nuevos.json
         run: |
@@ -72,6 +74,7 @@ jobs:
             python notify.py est/estado.json est/enviadas.json || echo "avisos con error, sigo"
             python cripto_vivo.py est/cripto.json est/cripto_registro.json || echo "cripto con error, sigo"
             python descubrimientos.py est/descubrimientos.json "$RUNNER_TEMP/lector" || echo "descubrimientos con error, sigo"
+            python publicar_privado.py est/estado.json est/cripto.json est/descubrimientos.json || echo "privado con error, sigo"
             if [ -f est/estado.json ]; then
               (
                 cd est && rm -rf .git && git init -q -b estado && git add -A &&
@@ -94,6 +97,7 @@ jobs:
             while [ $(( prox - $(date +%s) )) -gt 70 ]; do
               sleep $(( 60 - $(date +%s) % 60 + 10 ))
               python cripto_vivo.py est/cripto.json est/cripto_registro.json > /dev/null || true
+              python publicar_privado.py est/cripto.json || true
               (
                 cd est && rm -rf .git && git init -q -b estado && git add -A &&
                 git -c user.name=registro-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Cripto $(date -u +%H:%MZ)" &&
