@@ -130,11 +130,6 @@ def main():
                      "desde_el_inicio": resumen(x.gano),
                      "por_mercado": {m: resumen(y.gano) for m, y in x.groupby("mercado")}}
 
-    # comprobación: con las mismas 6 días de velas que usa el registro en papel deberían salir las mismas señales
-    s6 = pd.concat([senales(df[df.index >= ahora - pd.Timedelta(days=6)], m) for m, df in velas.items()])
-    s6 = s6[s6.grupo.isin(GRUPOS) & s6.gano.notna() & (s6.entrada.dt.tz_convert(BOG) >= hoy - pd.Timedelta(days=1))]
-    comprobacion = {f"{d:%d %b %H}h {g}": len(y) for (d, g), y in s6.groupby([s6.entrada.dt.tz_convert(BOG).dt.floor("1h"), "grupo"])}
-
     slots = []
     for m, slot, mins, dirc, _, pct, _ in HORARIOS:
         if m in velas:
@@ -163,7 +158,7 @@ def main():
         cal = f"no se pudo leer: {ex!r}"
     informe = {"generado": f"{ahora.tz_convert(BOG):%Y-%m-%d %H:%M} Bogotá", "ayer": f"{ayer:%Y-%m-%d}", "equilibrio": EQUILIBRIO,
                "mercados_sin_datos": fallas, "ultima_vela": {m: f"{d.index[-1].tz_convert(BOG):%Y-%m-%d %H:%M}" for m, d in velas.items()},
-               "mercados_hoy": {m: movimiento(d, hoy) for m, d in velas.items()}, "comprobacion_6_dias": comprobacion,
+               "mercados_hoy": {m: movimiento(d, hoy) for m, d in velas.items()},
                "mercados_ayer": {m: movimiento(d, ayer) for m, d in velas.items()}, "senales": grupos, "horarios": slots,
                "horarios_debiles_14_dias": debiles, "patrones_vigilados": vigilados, "calendario": cal}
     print("INFORME_INICIO")

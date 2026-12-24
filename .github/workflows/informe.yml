@@ -27,7 +27,6 @@ jobs:
         run: |
           extra=""
           if [ "$(sed -n 2p informe/pedido.txt)" = "buscar" ]; then extra="--buscar"; fi
-          if [ "$(sed -n 2p informe/pedido.txt)" = "prueba" ]; then python informe/prueba_fantasmas.py; exit; fi
           python informe/informe_diario.py $extra
       - name: Guardar patrones vigilados
         run: |
