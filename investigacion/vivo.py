@@ -31,7 +31,15 @@ def main():
     dias = (pd.Timestamp.now(tz="UTC") - INICIO_VIVO).days + 3
     hor, todas = [], []
     for m, inst in MERCADOS.items():
-        df = velas_5m(inst, dias)
+        df = None
+        for intento in range(3):
+            try:
+                df = velas_5m(inst, dias)
+                break
+            except Exception as e:
+                print(m, "error", repr(e))
+        if df is None or df.empty:
+            continue
         print(m, len(df))
         for slot, lista in en_vivo(df, m).items():
             g = sum(x for _, x in lista)
