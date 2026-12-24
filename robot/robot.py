@@ -97,6 +97,9 @@ def leer_config(ruta: Path) -> dict:
         cfg["moneda"] = g("practica", "moneda", cfg["moneda"]).upper()
         cfg["monto"] = float(g("practica", "monto", str(cfg["monto"])))
         cfg["perdida_max"] = float(g("practica", "perdida_max_dia", str(cfg["perdida_max"])))
+        cfg["max_dia"] = int(g("practica", "max_operaciones_dia", str(cfg["max_dia"])))
+        cfg["cripto"] = g("practica", "cripto", "si" if cfg["cripto"] else "no").lower() in ("si", "sí", "yes", "1", "true")
+        cfg["pago_min"] = float(g("practica", "pago_minimo", str(cfg["pago_min"] * 100))) / 100
     malos = [x for x in cfg["estrategias"] if x not in ESTRATEGIAS]
     if malos:
         raise ErrorConfig(f"Estrategias desconocidas en config.ini: {malos}. Usa: {', '.join(ESTRATEGIAS)}")
