@@ -1,0 +1,36 @@
+name: Informe diario
+
+# Calcula en GitHub (ahí sí llegan los precios de Dukascopy) cómo van las señales. Se lanza cambiando informe/pedido.txt.
+# Si la segunda línea del pedido es "buscar", también busca patrones nuevos y los anota en informe/candidatos.json.
+on:
+  push:
+    branches: [claude/project-thread-vtp42y]
+    paths: [informe/pedido.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-registro.txt
+      - run: pip install -q -r requirements-registro.txt
+      - name: Informe
+        run: |
+          extra=""
+          if [ "$(sed -n 2p informe/pedido.txt)" = "buscar" ]; then extra="--buscar"; fi
+          python informe/informe_diario.py $extra
+      - name: Guardar patrones vigilados
+        run: |
+          git config user.name "informe-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A informe/candidatos.json 2>/dev/null || true
+          git diff --cached --quiet || { git commit -q -m "Patrones vigilados"; git push origin "HEAD:${GITHUB_REF_NAME}"; }
