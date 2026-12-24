@@ -1,0 +1,31 @@
+name: Resultados en vivo
+
+# Corre la investigación en los servidores de GitHub (ahí sí llegan los precios de Dukascopy)
+# y guarda los resultados en la misma rama.
+on:
+  push:
+    branches: [claude/project-thread-q750dm]
+    paths: [investigacion/vivo.py, .github/workflows/vivo.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  investigar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - run: python investigacion/vivo.py
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/vivo_resultados.md
+          git commit -q -m "Resultados: en vivo" || exit 0
+          git push origin HEAD:${GITHUB_REF_NAME}
