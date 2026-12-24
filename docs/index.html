@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=29">
+<link rel="stylesheet" href="app.css?v=30">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -90,6 +90,8 @@ a{color:var(--azul)}
     <button class="op" data-ir="eficiencia"><span class="num" id="nEf">🔒</span><div class="ico">📊</div><b>Eficiencia</b><small>Todo lo que el bot ha marcado</small></button>
     <button class="op ancho" data-ir="descubrimientos"><span class="num">🧪</span><div class="ico">🔬</div><b>Nuevos descubrimientos</b><small>Patrones de los últimos 7 días, en prueba</small></button>
   </div>
+  <button class="op ancho" data-ir="trades"><span class="num" id="nTrades">0</span><div class="ico">💹</div>
+    <b>Trades</b><small>Las operaciones que están corriendo ahora, con su gráfico en vivo, y cómo terminaron.</small></button>
   <button class="op ancho" data-ir="cripto"><span class="num amarillo" id="nCripto">🧪</span><div class="ico">🌙</div>
     <b>Fuera de horario</b><small>Bitcoin y Ethereum reales, 24/7: noches y fines de semana. En prueba.</small></button>
   <button class="op ancho impulso-btn" data-ir="impulso"><span class="num rojo" id="nImp">sin ventaja</span><div class="ico">🎲</div>
@@ -148,6 +150,11 @@ a{color:var(--azul)}
   <p class="nota">Solo análisis educativo. No es consejo financiero ni una recomendación de inversión.</p>
 </section>
 <section class="pantalla" id="p-senal" hidden></section>
+<section class="pantalla" id="p-trades" hidden>
+  <div class="tit">💹 Trades</div>
+  <p class="sub">Todas las operaciones del bot que están corriendo ahora: forex, oro y cripto.</p>
+  <div id="tradesCuerpo"></div>
+</section>
 <section class="pantalla" id="p-cripto" hidden>
   <div class="tit">🌙 Fuera de horario</div>
   <p class="sub">Cripto real (no OTC), abierta día y noche, también sábado y domingo.</p>
@@ -546,6 +553,6 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>

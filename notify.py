@@ -197,8 +197,8 @@ def avisar_resultados(clave, enviadas, ahora):
         gano = r["resultado"] == "gano"
         tit = (f"🏆 ¡Ganada! {r['mercado']} {flecha(r['dir'])} {r['min']} min" if gano
                else f"❌ Perdida: {r['mercado']} {flecha(r['dir'])} {r['min']} min")
-        txt = f"{r['grupo']} · registro en papel del bot." + ("" if gano else " Las pérdidas son parte del juego: mira el % total en Eficiencia.")
-        if enviar(clave, tit, txt, "eficiencia", ttl=1800, tema=k, tipo="ganada" if gano else "perdida", solo_miembros=True):
+        txt = f"{r['grupo']} · registro en papel del bot." + ("" if gano else " Las pérdidas son parte del juego: mira el % total en Eficiencia.") + " Toca para ver el gráfico."
+        if enviar(clave, tit, txt, "trades/" + quote(r["id"], safe=""), ttl=1800, tema=k, tipo="ganada" if gano else "perdida", solo_miembros=True):
             enviadas[k] = ahora.isoformat()
 
 
