@@ -121,7 +121,7 @@ def alertas(m5s: dict, ahora: pd.Timestamp) -> list:
         noticia = (t_ny.hour * 100 + t_ny.minute) in (830, 1000, 1400)
         if fresca and 6 <= t_ult.hour < 20 and abs(cuerpo) > 2.5 * atr and not noticia:
             d = "PUT" if cuerpo > 0 else "CALL"
-            out.append({"id": f"gig|{m}|{_iso(t_ult)}", "estrategia": "gig", "tipo": "senal", "mercado": m, "dir": d, "min": 30,
+            out.append({"id": f"gig|{m}|{_iso(t_ult)}", "estrategia": "gig", "tipo": "senal", "mercado": m, "dir": d, "min": 30, "vela": _iso(t_ult),
                         "pct": 56.6, "n": 1263, "precio": precio, "hasta": _iso(t_ult + pd.Timedelta(minutes=10)),
                         "texto": f"La vela de 5 min {'subió' if cuerpo > 0 else 'bajó'} {abs(cuerpo) / atr:.1f} veces lo normal.",
                         "por_que": "Después de velas así, sin noticia, el precio devolvió parte del salto en el 57% de 1.263 casos."})
@@ -132,7 +132,7 @@ def alertas(m5s: dict, ahora: pd.Timestamp) -> list:
             e = None
         if e and e["tipo"] in ("senal", "cerca") and (e["tipo"] == "senal" or abs(e["mov"]) >= 1.7):
             subio = e["mov"] > 0
-            a = {"id": f"reb|{m}|{e['tipo']}|{_iso(e['vela'])}", "estrategia": "reb", "tipo": e["tipo"], "mercado": m,
+            a = {"id": f"reb|{m}|{e['tipo']}|{_iso(e['vela'])}", "estrategia": "reb", "tipo": e["tipo"], "mercado": m, "vela": _iso(e["vela"]),
                  "dir": e["dir"], "min": 15, "pct": rebote15.PRUEBA["prueba"], "n": rebote15.PRUEBA["n_prueba"], "precio": precio,
                  "hasta": _iso(prox5 if e["tipo"] == "cerca" else e["vela"] + pd.Timedelta(minutes=10)),
                  "texto": f"En 15 min {'subió' if subio else 'bajó'} {abs(e['mov']):.1f} veces lo normal.",
@@ -149,7 +149,7 @@ def alertas(m5s: dict, ahora: pd.Timestamp) -> list:
             e = None
         if e and e["tipo"] in ("senal", "cerca") and fresca:
             subio = e["mov"] > 0
-            a = {"id": f"r30|{m}|{e['tipo']}|{_iso(e['vela'])}", "estrategia": "r30", "tipo": e["tipo"], "mercado": m,
+            a = {"id": f"r30|{m}|{e['tipo']}|{_iso(e['vela'])}", "estrategia": "r30", "tipo": e["tipo"], "mercado": m, "vela": _iso(e["vela"]),
                  "dir": e["dir"], "min": 30, "pct": rebote30.PRUEBA["prueba"], "n": rebote30.PRUEBA["n_prueba"], "precio": precio,
                  "hasta": _iso(prox5 if e["tipo"] == "cerca" else e["vela"] + pd.Timedelta(minutes=10)),
                  "texto": f"La vela de 15 min {'subió' if subio else 'bajó'} {abs(e['mov']):.1f} veces lo normal.",
@@ -191,7 +191,54 @@ def niveles(df):
     return float(u.low.min()), float(u.high.max())
 
 
-def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
+GRUPO_ID = {"⏰ Horarios": "hor", "⚡ Vela gigante": "gig", "🔄 Rebote 15m": "reb", "🧲 Rebote 30m": "r30"}
+HORAS_TRADES = 8          # 💹 Trades: lo que entró en las últimas 8 h (en curso y terminados)
+
+
+def trades(m5s: dict, ahora: pd.Timestamp, recientes: list) -> list:
+    """Operaciones de las 4 estrategias que ya entraron (mismas señales y mismo id que el registro en papel)."""
+    from historial import senales
+    from paper_trader import _clave, CALENTAMIENTO, DIAS_DATOS
+    desde = ahora - pd.Timedelta(hours=HORAS_TRADES)
+    out = []
+    for m, df in m5s.items():
+        if df is None or len(df) < 300:
+            continue
+        d = df[df.index >= ahora - pd.Timedelta(days=DIAS_DATOS)]
+        try:
+            s = senales(d, m)
+        except Exception as ex:
+            print("  trades", m, repr(ex))
+            continue
+        if s.empty:
+            continue
+        s = s[s.grupo.isin(GRUPO_ID) & (s.entrada >= desde) & (s.entrada <= ahora) & (s.vela >= d.index[0] + CALENTAMIENTO)]
+        for r in s.itertuples():
+            if not exnova.abierto(m, r.entrada):      # a esa hora en Exnova solo había OTC: no se avisó
+                continue
+            listo = r.gano is not None and not (isinstance(r.gano, float) and np.isnan(r.gano))
+            est = GRUPO_ID[r.grupo]
+            sen = next((x["id"] for x in recientes if x.get("estrategia") == est and x.get("mercado") == m and x.get("vela")
+                        and x.get("tipo", "senal") == "senal"
+                        and abs((pd.Timestamp(x["vela"]) - r.vela).total_seconds()) <= 15 * 60), None)
+            out.append({"id": _clave(m, r.vela, r.patron, r.dir, r.min), "estrategia": est, "grupo": r.grupo, "mercado": m,
+                        "dir": r.dir, "min": int(r.min), "vela": _iso(r.vela), "entrada": _iso(r.entrada), "vence": _iso(r.vence),
+                        "pe": round(float(r.precio_entrada), 6), "ps": round(float(r.precio_salida), 6) if listo else None,
+                        "senal": sen})
+    return sorted(out, key=lambda x: x["entrada"], reverse=True)
+
+
+def recientes(previas: list, als: list, prox: list, ahora: pd.Timestamp) -> list:
+    """Cada señal avisada en las últimas 8 h, con su porqué, para que tocar un aviso viejo siga abriendo la señal."""
+    d = {x["id"]: x for x in previas if pd.Timestamp(x.get("visto", "2000-01-01T00:00Z")) > ahora - pd.Timedelta(hours=HORAS_TRADES)}
+    nuevas = [a for a in als if a["estrategia"] in GRUPO_ID.values()]
+    nuevas += [p for p in prox if pd.Timestamp(p["entrada"]) <= ahora + pd.Timedelta(minutes=70)]
+    for x in nuevas:
+        d[x["id"]] = {**x, "visto": d.get(x["id"], {}).get("visto", _iso(ahora))}
+    return list(d.values())
+
+
+def estado(m5s: dict, ahora: pd.Timestamp, previas: list = ()) -> dict:
     abierto = bool(mercado_abierto(ahora))
     ses = horario_sesiones(ahora)
     abiertas = {n for n, a, c, ab in ses if ab}
@@ -231,7 +278,14 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
             reg = riesgo.aplicar(m5s, ahora, als, prox)
         except Exception as ex:   # si falla, se avisa todo como antes
             print("  riesgo:", repr(ex))
+    rec = recientes(list(previas), als, prox, ahora)
+    try:
+        trs = trades(m5s, ahora, rec)
+    except Exception as ex:
+        print("  trades:", repr(ex))
+        trs = []
     return {"generado": _iso(ahora), "mercado_abierto": abierto, "pago_supuesto": PAGO, "equilibrio": round(EQUILIBRIO, 1),
+            "recientes": rec, "trades": trs,
             "riesgo": reg,
             "sesiones": [{"nombre": n, "abre": _iso(a), "cierra": _iso(c), "abierta": bool(ab)} for n, a, c, ab in ses],
             "mercados": mercados, "estrategias": ESTRATEGIAS, "proximas": prox,
@@ -244,10 +298,14 @@ def main():
     cache = Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/lector_cache")
     ahora = pd.Timestamp(datetime.now(timezone.utc))
     m5s = cargar_velas(cache, ahora)
-    e = estado(m5s, ahora)
+    try:
+        previas = json.loads(ruta.read_text(encoding="utf-8")).get("recientes", []) if ruta.exists() else []
+    except ValueError:
+        previas = []
+    e = estado(m5s, ahora, previas)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_text(json.dumps(e, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"estado.json: {len(e['mercados'])} mercados · {len(e['proximas'])} próximas · {len(e['alertas'])} alertas · "
+    print(f"estado.json: {len(e['mercados'])} mercados · {len(e['proximas'])} próximas · {len(e['alertas'])} alertas · {len(e['trades'])} trades · "
           f"{ruta.stat().st_size // 1024} KB")
 
 

@@ -16,6 +16,7 @@ Cada vuelta del bucle (5 min):
 No opera en ningún bróker.
 """
 import json
+from urllib.parse import quote
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -149,10 +150,11 @@ def avisar(activas, monedas, ruta_env, ahora):
         tit = f"🌙 Ahora: {a['moneda']} {notify.flecha(a['dir'])} 10 min"
         txt = (f"Rompió el {'techo' if a['dir'] == 'PUT' else 'piso'} de 5 h: apuesta a que regresa. "
                f"Acertó {ESTUDIO['prueba']:.0f}% en datos nuevos. Vale ~2 min. 🧪 En prueba.")
-        if notify.enviar(clave, tit, txt, "cripto", ttl=240, tema=a["id"], tipo="cripto"):
+        ruta = "trades/" + quote(a["id"], safe="")   # al tocarlo abre ese trade con su gráfico en vivo y el porqué
+        if notify.enviar(clave, tit, txt, ruta, ttl=240, tema=a["id"], tipo="cripto"):
             env[a["id"]] = ahora.isoformat()
             notify.seguidores(clave, "cri|" + a["moneda"], f"{a['moneda']} {notify.flecha(a['dir'])} 10 min",
-                              "Rompió el nivel: entra ya, al precio que haya. 🧪 En prueba.", "cripto", ahora, tema=a["id"])
+                              "Rompió el nivel: entra ya, al precio que haya. 🧪 En prueba.", ruta, ahora, tema=a["id"])
     disparadas = {a["moneda"] for a in activas}
     for k in [k for k in env if k.startswith("prep|")]:   # ✋ el precio se alejó sin romper: cancelar
         _, mon, lado = k.split("|")

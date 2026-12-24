@@ -288,7 +288,7 @@ function todas() {
 }
 function buscar(id) {
   if (!E) return null;
-  return E.alertas.find(a => a.id === id) || E.proximas.find(p => p.id === id) || null;
+  return E.alertas.find(a => a.id === id) || E.proximas.find(p => p.id === id) || (E.recientes || []).find(p => p.id === id) || null;
 }
 
 // ---------- 🎲 tengo ganas de operar: SOLO estrategias que superaron 54% en meses nuevos ----------
@@ -363,23 +363,37 @@ function pintarImpulso() {
 
 // ---------- 📈 prueba de una operación: el gráfico de lo que pasó (entrada, color y cierre) ----------
 window.verOperacion = function (o) {
-  const gano = o.resultado === "gano", col = gano ? "#16c784" : "#ea3943", fmt = o.fmt || (v => nf(v));
-  const te = T(o.entrada), tv = T(o.vence);
-  q("poTit").innerHTML = `${gano ? "✅ Ganada" : "❌ Perdida"} · ${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min`;
-  q("poTxt").innerHTML = `${o.grupo ? esc(o.grupo) + " · " : ""}Entró ${dia(te)} a las <b>${hora(te)}</b> en <b>${fmt(o.pe)}</b> y cerró a las <b>${hora(tv)}</b> en <b>${fmt(o.ps)}</b>:
+  const curso = o.resultado === "curso", ahoraT = Date.now();
+  const gano = curso ? (o.dir === "CALL" ? o.ps > o.pe : o.ps < o.pe) : o.resultado === "gano";
+  const col = gano ? "#16c784" : "#ea3943", fmt = o.fmt || (v => nf(v));
+  const te = T(o.entrada), tv = T(o.vence), tf = curso ? Math.max(te, Math.min(ahoraT, tv)) : tv;
+  const flechaTit = `${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min`;
+  q("poTit").innerHTML = curso ? `⏳ En curso · <span style="color:${col}">${gano ? "va ganando" : "va perdiendo"}</span> · ${flechaTit}`
+                               : `${gano ? "✅ Ganada" : "❌ Perdida"} · ${flechaTit}`;
+  const porque = o.porque ? `<div class="po-porque">💡 <b>Por qué se dio:</b> ${md(o.porque)}</div>` : "";
+  const boton = o.senal ? `<button class="btn-linea" style="margin-top:8px" data-po-senal="${esc(o.senal)}">💡 Ver la señal completa</button>` : "";
+  q("poTxt").innerHTML = (curso
+    ? `${o.grupo ? esc(o.grupo) + " · " : ""}Entró ${dia(te)} a las <b>${hora(te)}</b> en <b>${fmt(o.pe)}</b>. Ahora está en <b>${fmt(o.ps)}</b>
+       (${o.dir === "CALL" ? "⬆️ CALL: necesita terminar arriba" : "⬇️ PUT: necesita terminar abajo"} de la línea dorada).
+       Vence a las <b>${hora(tv)}</b> · faltan <b data-t="${tv}" data-ya="terminando…">—</b>. ${o.velasNota || "El gráfico se actualiza solo mientras está abierto."}`
+    : `${o.grupo ? esc(o.grupo) + " · " : ""}Entró ${dia(te)} a las <b>${hora(te)}</b> en <b>${fmt(o.pe)}</b> y cerró a las <b>${hora(tv)}</b> en <b>${fmt(o.ps)}</b>:
     el precio ${o.ps > o.pe ? "subió" : o.ps < o.pe ? "bajó" : "quedó igual"}${o.ps === o.pe ? " (empate = pérdida)" : ""}, y la señal era ${o.dir === "CALL" ? "⬆️ CALL (que suba)" : "⬇️ PUT (que baje)"}.
-    ${o.velas && o.velas.length ? "Velas de 5 min reales de ese momento." : "Las velas de esta operación todavía no están guardadas: se ven solo la entrada y el cierre."}`;
+    ${o.velas && o.velas.length ? "Velas de 5 min reales de ese momento." : "Las velas de esta operación todavía no están guardadas: se ven solo la entrada y el cierre."}`) + porque + boton;
+  const bs = q("poTxt").querySelector("[data-po-senal]");
+  if (bs) bs.onclick = () => { cerrarOp(); ir("senal/" + encodeURIComponent(bs.dataset.poSenal)); };
   q("pruebaOp").classList.add("on");
   const cv = q("poLienzo"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const c = cv.getContext("2d"); c.scale(dpr, dpr); c.clearRect(0, 0, W, H);
   const v = (o.velas || []).map(x => ({t: x[0] * 60000, o: x[1], h: x[2], l: x[3], c: x[4]}));
-  const t0 = v.length ? v[0].t : te - 15 * 60000, t1 = v.length ? v[v.length - 1].t + 300000 : tv + 5 * 60000;
+  const t0 = v.length ? Math.min(v[0].t, te - 15 * 60000) : te - 15 * 60000;
+  const t1 = Math.max(v.length ? v[v.length - 1].t + 300000 : 0, curso ? tv + 5 * 60000 : 0, v.length ? 0 : tv + 5 * 60000);
   let lo = Math.min(o.pe, o.ps, ...v.map(x => x.l)), hi = Math.max(o.pe, o.ps, ...v.map(x => x.h));
   const pad = (hi - lo) * 0.15 || Math.abs(o.pe) * 0.0005; lo -= pad; hi += pad;
   const L = 8, R = 66, A = 14, B = 34;
   const X = t => L + (t - t0) / (t1 - t0) * (W - L - R), Y = p => A + (hi - p) / (hi - lo) * (H - A - B);
-  c.fillStyle = col + "26"; c.fillRect(X(te), A, X(tv) - X(te), H - A - B);   // la operación, del color del resultado
+  c.fillStyle = col + "26"; c.fillRect(X(te), A, X(tf) - X(te), H - A - B);   // la operación, del color del resultado (o de cómo va)
+  if (curso) { c.setLineDash([3, 4]); c.strokeStyle = "#f5d77a88"; c.lineWidth = 1; c.strokeRect(X(te), A, X(tv) - X(te), H - A - B); c.setLineDash([]); }
   c.font = "11px system-ui"; c.fillStyle = "#9fb0cf";
   for (let k = 0; k <= 3; k++) { const p = lo + (hi - lo) * k / 3; c.fillText(fmt(p), W - R + 4, Y(p) + 4); }
   const ancho = Math.max(3, (X(t0 + 300000) - X(t0)) * 0.65);
@@ -391,21 +405,111 @@ window.verOperacion = function (o) {
   }
   c.setLineDash([6, 4]); c.strokeStyle = "#f5d77a"; c.lineWidth = 1.5;   // precio de entrada
   c.beginPath(); c.moveTo(X(te), Y(o.pe)); c.lineTo(X(tv), Y(o.pe)); c.stroke(); c.setLineDash([]);
+  if (curso) { c.fillStyle = "#f5d77a"; c.font = "bold 10px system-ui"; c.fillText("Vence", Math.min(X(tv) + 3, W - R - 30), A + 10); c.font = "11px system-ui"; }
   c.strokeStyle = "#f8fafc55"; c.lineWidth = 1;
   [te, tv].forEach(t => { c.beginPath(); c.moveTo(X(t), A); c.lineTo(X(t), H - B); c.stroke(); });
-  c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(X(te), Y(o.pe)); c.lineTo(X(tv), Y(o.ps)); c.stroke();
+  c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(X(te), Y(o.pe)); c.lineTo(X(tf), Y(o.ps)); c.stroke();
   const punto = (t, p, f) => { c.fillStyle = f; c.beginPath(); c.arc(X(t), Y(p), 6, 0, 7); c.fill(); c.strokeStyle = "#0a1630"; c.lineWidth = 2; c.stroke(); };
-  punto(te, o.pe, "#f5d77a"); punto(tv, o.ps, col);
+  punto(te, o.pe, "#f5d77a"); punto(tf, o.ps, col);
   const sube = o.dir === "CALL", ax = X(te) - 14, ay = Y(o.pe);   // flecha de la dirección
   c.fillStyle = sube ? "#16c784" : "#ea3943"; c.beginPath();
   c.moveTo(ax, ay + (sube ? -22 : 22)); c.lineTo(ax - 7, ay + (sube ? -10 : 10)); c.lineTo(ax + 7, ay + (sube ? -10 : 10)); c.closePath(); c.fill();
   c.fillStyle = "#f8fafc"; c.font = "bold 11px system-ui";
-  const te_ = "▲ Entrada " + hora(te), tc = "▲ Cierre " + hora(tv);   // en dos renglones: no se pisan
+  const te_ = "▲ Entrada " + hora(te), tc = curso ? `▲ Ahora · vence ${hora(tv)}` : "▲ Cierre " + hora(tv);   // en dos renglones: no se pisan
   c.fillStyle = "#f5d77a"; c.fillText(te_, Math.min(Math.max(2, X(te) - 6), W - c.measureText(te_).width - 2), H - 20);
-  c.fillStyle = col; c.fillText(tc, Math.min(Math.max(2, X(tv) - 6), W - c.measureText(tc).width - 2), H - 5);
+  c.fillStyle = col; c.fillText(tc, Math.min(Math.max(2, X(tf) - 6), W - c.measureText(tc).width - 2), H - 5);
+  tic();
 };
-q("poCerrar").onclick = () => q("pruebaOp").classList.remove("on");
-q("pruebaOp").onclick = ev => { if (ev.target === q("pruebaOp")) q("pruebaOp").classList.remove("on"); };
+function cerrarOp() { q("pruebaOp").classList.remove("on"); tradeAbierto = null; }
+q("poCerrar").onclick = cerrarOp;
+q("pruebaOp").onclick = ev => { if (ev.target === q("pruebaOp")) cerrarOp(); };
+
+// ---------- 💹 Trades: lo que está corriendo ahora (forex, oro y cripto) y lo que terminó, con su gráfico ----------
+let tradeAbierto = null;
+const esMiembro = () => localStorage.getItem("miembro") === "1";
+const aMin = vs => (vs || []).map(x => [typeof x[0] === "number" ? x[0] : Math.floor(T(x[0]) / 60000), x[1], x[2], x[3], x[4]]);
+function listaTrades() {
+  const out = [], ahora = Date.now();
+  for (const t of (E && E.trades) || []) {
+    const e = estrategia(t.estrategia), m = merc(t.mercado) || {};
+    out.push({...t, modo: `${e.icono} ${e.nombre}`, ahora: m.precio, fmt: v => fmtP(v, t.mercado), velas: () => aMin(m.velas),
+      nota: "Precio del bot (puede ir hasta 5 min atrás de Exnova)."});
+  }
+  if (C) {
+    const vistos = new Set();
+    for (const o of [...(C.activas || []), ...((C.registro || {}).ultimas || [])]) {
+      if (vistos.has(o.id)) continue; vistos.add(o.id);
+      const te = T(o.vela); if (te < ahora - 8 * 3600000 || te > ahora) continue;
+      const mon = (C.monedas || []).find(x => x.nombre === o.moneda) || {};
+      out.push({id: o.id, estrategia: "cri", grupo: "🌙 Rebote cripto", modo: "🌙 Rebote cripto", mercado: o.moneda, dir: o.dir, min: 10,
+        entrada: o.vela, vence: o.vence || new Date(te + 600000).toISOString(), pe: o.entrada, ps: o.salida ?? null, resultado: o.resultado,
+        publico: true, ahora: mon.precio, fmt: nf, guardadas: o.velas, velas: () => aMin(mon.velas), nota: "Precio en vivo de Binance, cada 20 s."});
+    }
+  }
+  return out.sort((a, b) => T(b.entrada) - T(a.entrada));
+}
+const resTrade = t => t.resultado || (t.ps == null ? null : (t.dir === "CALL" ? t.ps > t.pe : t.ps < t.pe) ? "gano" : "perdio");
+function porQueTrade(t) {
+  if (t.estrategia === "cri") return `${t.mercado} cerró una vela de 5 min ${t.dir === "PUT" ? "por encima del techo" : "por debajo del piso"} de las últimas 5 horas. `
+    + `Después de eso el precio suele regresar: ${C && C.estudio ? Math.round(C.estudio.prueba) + "% en datos que no se usaron para elegir la regla" : "en prueba"}. Vencimiento 10 min. 🧪 En prueba.`;
+  const s = t.senal && buscar(t.senal);
+  if (s) return [s.texto, ...(Array.isArray(s.por_que) ? s.por_que.slice(0, 2) : [s.por_que])].filter(Boolean).join(" ");
+  const e = estrategia(t.estrategia);
+  return [e.que_es, e.como].filter(Boolean).join(" ");
+}
+function verTrade(t) {
+  if (!t) return;
+  const ahora = Date.now(), curso = T(t.vence) > ahora, te = T(t.entrada), tv = T(t.vence);
+  const res = curso ? "curso" : resTrade(t);
+  if (!curso && !res) { toast("Todavía no llega la vela del cierre. Vuelve en unos minutos."); return; }
+  if (!curso && !t.publico && !esMiembro()) { toast("🔒 El resultado es solo para miembros: entra a 📊 Eficiencia con tu código."); return; }
+  const velas = (!curso && t.guardadas && t.guardadas.length ? t.guardadas : t.velas())
+    .filter(x => x[0] * 60000 >= te - 35 * 60000 && x[0] * 60000 <= Math.max(tv, ahora) + 10 * 60000);
+  tradeAbierto = t.id;
+  window.verOperacion({mercado: t.mercado, dir: t.dir, min: t.min, grupo: t.modo, entrada: t.entrada, vence: t.vence, pe: t.pe,
+    ps: curso ? (t.ahora ?? t.pe) : t.ps, resultado: res, velas, fmt: t.fmt, porque: porQueTrade(t),
+    senal: t.senal && buscar(t.senal) ? t.senal : null, velasNota: t.nota});
+}
+window.verTrade = verTrade;
+setInterval(() => {   // el gráfico abierto de un trade en curso se mueve solo
+  if (!tradeAbierto || !q("pruebaOp").classList.contains("on")) return;
+  const t = listaTrades().find(x => x.id === tradeAbierto);
+  if (t && T(t.vence) > Date.now() - 15000) verTrade(t);
+}, 5000);
+function pintarTrades() {
+  const L = listaTrades(), ahora = Date.now();
+  const cur = L.filter(t => T(t.vence) > ahora), fin = L.filter(t => T(t.vence) <= ahora);
+  const nT = q("nTrades"); if (nT) { nT.textContent = cur.length ? cur.length + " en curso" : "0"; nT.className = "num " + (cur.length ? "verde" : ""); }
+  const el = q("tradesCuerpo"); if (!el || q("p-trades").hidden) return;
+  window._trades = L;
+  const fila = t => {
+    const i = L.indexOf(t), curso = T(t.vence) > ahora, res = curso ? null : resTrade(t);
+    const va = t.ahora == null || t.pe == null ? null : t.dir === "CALL" ? t.ahora > t.pe : t.ahora < t.pe;
+    const estado = curso ? (va == null ? "⏳ en curso" : va ? "🟢 va ganando" : "🔴 va perdiendo") : res === "gano" ? "✅ ganada" : res ? "❌ perdida" : "⏳ esperando el cierre";
+    const precios = curso ? `entrada ${t.fmt(t.pe)} · ahora ${t.fmt(t.ahora)}` : `entrada ${t.fmt(t.pe)}${t.ps != null ? " → cierre " + t.fmt(t.ps) : ""}`;
+    return `<button class="item ${curso ? (va ? "i-call" : va === false ? "i-put" : "") : res === "gano" ? "i-call" : res ? "i-put" : "gris"}" data-trade="${i}">
+      <div class="izq"><div class="t1"><span class="modo-tag">${esc(t.modo)}</span> ${esc(t.mercado)} <span class="dir-${t.dir === "CALL" ? "call" : "put"}">${flecha(t.dir)}</span> ${t.min} min</div>
+      <div class="t2">${estado} · entró ${hora(T(t.entrada))} · ${precios}</div></div>
+      <div class="der">${curso ? `<b data-t="${T(t.vence)}" data-ya="cerrando…">—</b><small>para vencer</small>` : `<b>${hora(T(t.vence))}</b><small>📈 ver</small>`}</div></button>`;
+  };
+  const finPub = fin.filter(t => t.publico || esMiembro()), ocultos = fin.length - finPub.length;
+  el.innerHTML = `<div class="seccion">⏳ En curso ahora (${cur.length})</div>
+    <div class="lista">${cur.map(fila).join("") || `<div class="vacio">Ninguna operación corriendo ahora. Cuando entre una señal aparece aquí con su gráfico en vivo.</div>`}</div>
+    <div class="seccion">✔️ Terminadas · últimas 8 h</div>
+    <div class="lista">${finPub.map(fila).join("") || (ocultos ? "" : `<div class="vacio">Ninguna en las últimas 8 horas.</div>`)}</div>
+    ${ocultos ? `<div class="caja" style="text-align:center">🔒 <b>${ocultos} de forex y oro</b>: el resultado es solo para miembros.<br>
+      <button class="btn-oro" style="margin-top:8px" data-ir="eficiencia">Entrar con el código</button></div>` : ""}
+    <p class="nota">Toca una operación para ver el gráfico: dónde entró (punto dorado), hacia dónde debía ir, dónde vence y dónde terminó. Son las señales del bot en papel, no órdenes reales. Solo análisis educativo.</p>`;
+  el.querySelectorAll("[data-trade]").forEach(b => b.onclick = () => verTrade(L[+b.dataset.trade]));
+  tic();
+}
+let tradePendiente = null;
+function abrirTradePendiente() {   // #trades/<id> (desde un aviso): abre el gráfico de ese trade cuando ya hay datos
+  if (!tradePendiente) return;
+  const t = listaTrades().find(x => x.id === tradePendiente);
+  if (t) { tradePendiente = null; verTrade(t); }
+  else if (E && C) { tradePendiente = null; toast("Ese trade ya no está en las últimas 8 h. Míralo en 📊 Eficiencia."); }
+}
 
 // ---------- 🔔 "Avísame con alarma fuerte": la persona sigue un "prepárate" concreto ----------
 // Etiquetas en OneSignal: sigo = "estrategia|mercado", sigo_t = hora (s). El bot manda a quien la tenga un
@@ -488,9 +592,10 @@ async function cargarCripto() {
     vistasC.add(a.id);
     if (T(a.hasta) < ahora || !quiere("cripto")) continue;
     const txt = `🌙 Ahora: ${a.moneda} ${flecha(a.dir)} 10 min`;
-    if (sigo() === "cri|" + a.moneda) alarmaFuerte(`${a.moneda} ${flecha(a.dir)} 10 min`, "Entra ya, al precio que haya.", "cripto");
-    else alarma(txt, `Rompió el ${a.dir === "PUT" ? "techo" : "piso"} de 5 h. ${Math.round(C.estudio.prueba)}% en datos nuevos. 🧪 En prueba.`, "cripto", "senal");
-    notificar(txt, "Vale ~2 min. 🧪 En prueba.", "cripto", a.id);
+    const rt = "trades/" + encodeURIComponent(a.id);
+    if (sigo() === "cri|" + a.moneda) alarmaFuerte(`${a.moneda} ${flecha(a.dir)} 10 min`, "Entra ya, al precio que haya.", rt);
+    else alarma(txt, `Rompió el ${a.dir === "PUT" ? "techo" : "piso"} de 5 h. ${Math.round(C.estudio.prueba)}% en datos nuevos. 🧪 En prueba.`, rt, "senal");
+    notificar(txt, "Vale ~2 min. 🧪 En prueba.", rt, a.id);
   }
   const media = Math.floor(ahora / 1800000);   // 🚨 prepárate: una vez por moneda y lado cada 30 min
   for (const m of C.monedas || []) {
@@ -558,7 +663,7 @@ function pintarCripto() {
     window.verOperacion({mercado: o.moneda, dir: o.dir, min: 10, grupo: "🌙 Rebote cripto", entrada: o.vela, vence: o.vence,
       pe: o.entrada, ps: o.salida, resultado: o.resultado, velas: o.velas});
   });
-  pintarAhora(); titilar();
+  pintarAhora(); titilar(); pintarTrades(); abrirTradePendiente();
   tic();
 }
 
@@ -574,7 +679,7 @@ function ahoraItems() {
       const t0 = T(o.vela), tv = t0 + 600000, th = t0 + 180000;
       if (!(ahora >= t0 && ahora < tv)) continue;
       const p = precioDe(o.moneda), va = p == null || o.entrada == null ? null : o.dir === "CALL" ? p > o.entrada : p < o.entrada;
-      out.push({modo: "🌙 Fuera de horario · Rebote cripto", t1: `${o.moneda} ${flecha(o.dir)} 10 min`, dir: o.dir, ruta: "cripto",
+      out.push({modo: "🌙 Fuera de horario · Rebote cripto", t1: `${o.moneda} ${flecha(o.dir)} 10 min`, dir: o.dir, ruta: "trades/" + encodeURIComponent(o.id),
         estado: ahora < th ? "ya" : "curso", hasta: ahora < th ? th : tv, vence: tv,
         va, detalle: p == null ? "" : `precio ${nf(p)} · entrada ${nf(o.entrada)}`});
     }
@@ -590,6 +695,15 @@ function ahoraItems() {
     }
   }
   if (E) {
+    for (const t of E.trades || []) {   // forex y oro que ya entraron y siguen corriendo
+      if (!(T(t.entrada) <= ahora && ahora < T(t.vence))) continue;
+      if (E.alertas.some(a => a.tipo === "senal" && a.estrategia === t.estrategia && a.mercado === t.mercado && a.vela
+        && Math.abs(T(a.vela) - T(t.vela)) <= 15 * 60000 && (!a.hasta || T(a.hasta) > ahora))) continue;   // todavía sale como "entra ya"
+      const e = estrategia(t.estrategia), m = merc(t.mercado), p = m && m.precio;
+      out.push({modo: `${e.icono} ${e.nombre}`, t1: `${t.mercado} ${flecha(t.dir)} ${t.min} min`, dir: t.dir, ruta: "trades/" + encodeURIComponent(t.id),
+        estado: "curso", hasta: T(t.vence), vence: T(t.vence), va: p == null ? null : t.dir === "CALL" ? p > t.pe : p < t.pe,
+        detalle: p == null ? "" : `precio ${fmtP(p, t.mercado)} · entrada ${fmtP(t.pe, t.mercado)} (hasta 5 min atrás)`});
+    }
     for (const a of E.alertas) {
       if (!PROBADAS.includes(a.estrategia) || a.bloqueo || (a.hasta && T(a.hasta) < ahora) || oculto(a.mercado)) continue;
       const e = estrategia(a.estrategia), m = merc(a.mercado), p = m && m.precio;
@@ -716,7 +830,7 @@ function pintar() {
   // número en el ícono de la app: señales activas + horarios en los próximos 15 min
   const pronto = hor.filter(p => T(p.entrada) - Date.now() < 15 * 60000).length;
   ponerInsignia(al.filter(a => a.tipo !== "cerca").length + pronto);
-  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso(); pintarAhora(); titilar();
+  pintarRiesgo(); pintarHero(); pintarMercados(); pintarProximas(); pintarEstrategias(); pintarDesc(); pintarImpulso(); pintarAhora(); titilar(); pintarTrades(); abrirTradePendiente();
   const r = ruta();
   if (r[0] === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (r[0] === "estrategia") pintarEstrategia(r[1]);
@@ -898,7 +1012,8 @@ function guia(o, m) {
 }
 function pintarSenal(id) {
   const o = buscar(id), P = q("p-senal");
-  if (!o) { P.innerHTML = `<div class="vacio">Esta oportunidad ya pasó. Vuelve a ⏰ Próximas oportunidades.</div>`; return; }
+  if (!o) { P.innerHTML = `<div class="vacio">Esta señal es de hace más de 8 horas y ya no está guardada en la app.<br><br>
+    <button class="btn-oro" data-ir="trades">💹 Ver los trades de hoy</button></div>`; return; }
   const e = estrategia(o.estrategia), m = merc(o.mercado) || {};
   let caja;
   if (o.estrategia === "imp") caja = `<div class="reloj-caja" data-urge="${T(o.entrada)}">⏳ TIENES PARA ENTRAR<div class="grande" data-t="${T(o.entrada)}" data-ya="VENTANA CERRADA: ya no">—</div>
@@ -909,6 +1024,17 @@ function pintarSenal(id) {
       <div class="grande" data-t="${T(o.hasta)}">—</div>para que cierre la vela de 5 min</div>`;
   else caja = `<div class="reloj-caja" style="border-color:var(--verde)">🟢 <b>SE PUEDE ENTRAR AHORA</b>
       <div class="grande" data-t="${T(o.hasta)}">—</div>válida hasta que cierre la próxima vela de 5 min</div>`;
+  // señal que ya pasó (se abrió desde un aviso viejo): su porqué sigue aquí, y el botón lleva al trade con su gráfico
+  const ahoraS = Date.now();
+  const pasada = (o.entrada && T(o.entrada) < ahoraS - 90000) || (!o.entrada && o.hasta && T(o.hasta) < ahoraS);
+  const trS = pasada ? listaTrades().find(t => t.senal === o.id || (t.estrategia === o.estrategia && t.mercado === o.mercado && o.vela
+    && Math.abs(T(t.vela) - T(o.vela)) <= 15 * 60000)) : null;
+  if (pasada) {
+    const enCurso = trS && T(trS.vence) > ahoraS;
+    caja = `<div class="reloj-caja">⌛ <b>Esta señal ya pasó</b>${trS ? ` · entró a las <b>${hora(T(trS.entrada))}</b>, ${enCurso ? `vence a las <b>${hora(T(trS.vence))}</b>` : `venció a las <b>${hora(T(trS.vence))}</b>`}` : ""}.
+      ${trS ? `<br><button class="btn-oro" style="margin-top:10px" data-ver-trade>📈 ${enCurso ? "Ver cómo va en vivo" : "Ver cómo terminó"}</button>`
+            : o.tipo === "cerca" ? "<br>No llegó a activarse: el precio no cumplió la condición, así que se canceló." : "<br>Ya no se puede entrar."}</div>`;
+  }
   let cerca = "";
   if (o.nivel != null && m.precio != null && m.atr) {
     const dist = Math.abs(o.nivel - m.precio), veces = dist / m.atr, pct = Math.max(0, Math.min(100, 100 - veces * 50));
@@ -939,6 +1065,7 @@ function pintarSenal(id) {
       <button class="btn-linea" data-ir="${o.estrategia === "imp" ? "impulso" : "estrategia/" + o.estrategia}">${e.icono} ${o.estrategia === "imp" ? "Volver a las lecturas" : "Ver la estrategia"}</button></div>
     <p class="nota">Es análisis educativo, no una recomendación de inversión. Ninguna señal gana siempre.</p>`;
   requestAnimationFrame(() => dibujar(q("lienzo"), o, m));
+  const bvt = P.querySelector("[data-ver-trade]"); if (bvt) bvt.onclick = () => verTrade(trS);
 }
 
 // gráfico de velas en canvas (sin librerías)
@@ -1003,7 +1130,7 @@ function dibujar(cv, o, m) {
 }
 
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "impulso", "cripto"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "impulso", "cripto", "trades"];
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
@@ -1017,6 +1144,7 @@ function mostrar() {
   if (E && p === "estrategia") pintarEstrategia(r[1]);
   if (p === "descubrimientos" && !desc) cargarDesc().then(pintarDesc);
   if (p === "cripto") cargarCripto();
+  if (p === "trades") { pintarTrades(); if (r[1]) { tradePendiente = decodeURIComponent(r[1]); abrirTradePendiente(); } }
   if (p === "impulso" || (p === "senal" && (r[1] || "").startsWith("imp"))) cargarImp();
   window.scrollTo(0, 0);
   tic();
