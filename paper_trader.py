@@ -39,6 +39,9 @@ from historial import senales
 REGLAS = "v1"   # cambia si algún día se cambian las reglas; las filas viejas guardan la versión con que se anotaron
 INICIO_REGISTRO = pd.Timestamp("2026-12-17 05:30", tz="UTC")   # 12:30 a.m. Bogotá, primer día del registro
 DIAS_DATOS = 6          # velas que se bajan en cada vuelta (alcanza para ATR, piso/techo y recuperar atrasos)
+CALENTAMIENTO = pd.Timedelta(hours=24)    # al borde de la ventana el ATR y la separación entre señales aún no son fiables:
+                                          # ahí "aparecían" señales viejas que nunca se avisaron (24 el 23 dic 2026)
+ATRASO_FANTASMA_MIN = 5 * 24 * 60         # filas anotadas más de 5 días tarde: son esas señales falsas, se quitan
 SIN_DATOS_TRAS = pd.Timedelta(hours=12)   # si a las 12 h de vencer aún no hay vela de salida, se marca "sin datos"
 # Las que la app recomienda. 🎯 piso/techo no entra: la app las muestra en gris ("sin ventaja, solo demo")
 # y son ~300 al día; su acierto ya se ve en la pestaña Historial de la app.
@@ -127,9 +130,19 @@ def _bajar(inst, intentos=3):
     return None
 
 
+def quitar_fantasmas(registro: pd.DataFrame) -> pd.DataFrame:
+    """Única excepción a "una fila no se borra": señales que solo existieron por el borde de la ventana de 6 días."""
+    if not len(registro):
+        return registro.copy()
+    malas = registro["atraso_min"].astype(int) > ATRASO_FANTASMA_MIN
+    if malas.any():
+        print(f"Filas quitadas (anotadas más de 5 días tarde, nunca avisadas): {int(malas.sum())}")
+    return registro[~malas].reset_index(drop=True)
+
+
 def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: dict) -> tuple[pd.DataFrame, int, int]:
     """Agrega las señales nuevas y pone el resultado a las que vencieron. Devuelve (registro, nuevas, cerradas)."""
-    registro = registro.copy()
+    registro = quitar_fantasmas(registro)
     registro["velas"] = registro["velas"].astype(object) if "velas" in registro else None
     ids = set(registro["id"])
     pos = {k: i for i, k in enumerate(registro["id"])}
@@ -141,7 +154,7 @@ def actualizar(registro: pd.DataFrame, ahora: pd.Timestamp, velas_por_mercado: d
         s = senales(m5, mercado)
         if s.empty:
             continue
-        s = s[(s.entrada >= INICIO_REGISTRO) & s.grupo.isin(GRUPOS)]
+        s = s[(s.entrada >= INICIO_REGISTRO) & s.grupo.isin(GRUPOS) & (s.vela >= m5.index[0] + CALENTAMIENTO)]
         for r in s.itertuples():
             k = _clave(mercado, r.vela, r.patron, r.dir, r.min)
             vencida = r.gano is not None and not (isinstance(r.gano, float) and np.isnan(r.gano))
