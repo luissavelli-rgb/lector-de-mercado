@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from datos import MERCADOS, velas_5m, mercado_abierto, horario_sesiones, SESIONES_POR_MERCADO
-from horarios import proximos, HORARIOS, por_que_horario, NOTAS
+from horarios import proximos, HORARIOS, ANTES, por_que_horario, NOTAS
 from lectura import zonas_entrada, radar_mercado
 import rebote15
 import exnova
@@ -33,7 +33,8 @@ VELAS_GRAFICO = 96                            # 8 h de velas de 5 min por mercad
 
 ESTRATEGIAS = [
     {"id": "hor", "icono": "⏰", "nombre": "Horarios con ventaja", "estado": "activa",
-     "que_es": "Horas exactas del día en que un mercado fue casi siempre hacia el mismo lado.",
+     "que_es": "Horas exactas del día en que un mercado fue casi siempre hacia el mismo lado. ✅ = siguió ganando en 4 años de "
+               "datos que no se usaron para elegirla; 🧪 = en prueba, cerca del equilibrio.",
      "como": "Entras justo al cierre de la vela de 5 min, en la dirección y el vencimiento indicados.",
      "estudio": {"acierto": 64.4, "casos": 2784, "periodo": "10 meses (feb–dic 2026)"}},
     {"id": "gig", "icono": "⚡", "nombre": "Vela gigante", "estado": "activa",
@@ -55,9 +56,10 @@ ESTRATEGIAS = [
      "estudio": {"acierto": None, "casos": None, "periodo": "se mide cada día con los últimos 20 días"}},
 ]
 # acierto ponderado de los 13 horarios
-_n = sum(h[4] for h in HORARIOS)
-ESTRATEGIAS[0]["estudio"] = {"acierto": round(sum(h[4] * h[5] for h in HORARIOS) / _n, 1), "casos": _n,
-                             "periodo": "10 meses (feb–dic 2026)"}
+# acierto de los 10 horarios en los 4 años que nunca se usaron para elegirlos (2023-2025)
+_n = sum(n for _, n in ANTES.values())
+ESTRATEGIAS[0]["estudio"] = {"acierto": round(sum(p * n for p, n in ANTES.values()) / _n, 1), "casos": _n,
+                             "periodo": "2023–2025, años que no se usaron para elegirlos (3 ✅ probados, 7 🧪 en prueba)"}
 
 
 def _iso(t):
@@ -214,7 +216,9 @@ def estado(m5s: dict, ahora: pd.Timestamp) -> dict:
     for h in proximos(ahora, horas=36):
         t1, t2, t3 = por_que_horario(h["mercado"], h["slot"], h["min"], h["dir"], h["n"], h["win"], h["meses"])
         prox.append({"id": f"hor|{h['mercado']}|{h['slot']}|{h['entrada'].date()}", "estrategia": "hor", "mercado": h["mercado"],
-                     "dir": h["dir"], "min": h["min"], "pct": h["win"], "n": h["n"], "meses": h["meses"], "slot": h["slot"],
+                     "dir": h["dir"], "min": h["min"], "pct": h["antes"][0] if h["antes"] else h["win"],
+                     "n": h["antes"][1] if h["antes"] else h["n"], "pct_estudio": h["win"], "meses": h["meses"], "slot": h["slot"],
+                     "probado": h["probado"],
                      "vela": _iso(h["vela"]), "entrada": _iso(h["entrada"]), "vence": _iso(h["vence"]),
                      "exnova_cerrado": not exnova.abierto(h["mercado"], h["entrada"]),
                      "por_que": [t1, t2, t3], "nota": NOTAS.get(h["mercado"], "")})

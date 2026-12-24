@@ -747,10 +747,13 @@ function lineaItem(o, esAlerta) {
   if (o.bloqueo) { cls = "gris"; urge = ""; t2 = esc(o.bloqueo_txt || "⏸ Regla de riesgo: no se toma") + " · " + t2; }
   return `<button class="item ${cls}"${urge} data-ir="senal/${encodeURIComponent(o.id)}">
     <div class="izq"><div class="t1">${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min
-      <span class="pill ${o.pct >= 60 ? "verde" : o.pct >= 54.1 ? "amarillo" : "gris"}">${Math.round(o.pct)}%</span></div>
+      <span class="pill ${o.pct >= 60 ? "verde" : o.pct >= 54.1 ? "amarillo" : "gris"}">${Math.round(o.pct)}%</span>${marcaHor(o)}</div>
       <div class="t2">${t2}</div></div><div class="der">${der}</div></button>`;
 }
 
+// ⏰ ✅ probado (siguió ganando en 2023-25) o 🧪 en prueba
+const marcaHor = o => o.estrategia !== "hor" || o.probado == null ? "" : o.probado
+  ? ` <span class="pill verde">✅ probado</span>` : ` <span class="pill gris">🧪 en prueba</span>`;
 function pintarRiesgo() {
   const R = E.riesgo, el = q("riesgoCaja"); if (!el) return;
   if (!R || !E.mercado_abierto) { el.hidden = true; return; }
@@ -915,7 +918,7 @@ function pintarSenal(id) {
   }
   const porQue = Array.isArray(o.por_que) ? o.por_que : [o.por_que];
   P.innerHTML = `<div class="cab-senal ${claseDir(o.dir)}"><div class="flecha">${o.dir === "CALL" ? "⬆" : "⬇"}</div>
-      <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%</div></div>
+      <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%${marcaHor(o)}</div></div>
     ${o.estrategia === "imp" && I ? `<div class="aviso-imp${textoAviso().col === "r" ? " malo" : ""}">${textoAviso().html}</div>` : ""}
     ${o.bloqueo ? `<div class="riesgo-caja pausa"><b>${esc(o.bloqueo_txt)}</b><br>Se muestra solo para que veas qué pasa; el bot no la cuenta como operación tuya.</div>` : ""}
     ${caja}${o.tipo === "cerca" && o.estrategia !== "imp" ? botonSeguir(o.estrategia + "|" + o.mercado) : ""}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}

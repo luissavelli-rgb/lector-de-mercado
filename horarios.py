@@ -25,10 +25,27 @@ HORARIOS = [
     ("USD/JPY", "15:05", 60, "CALL", 214, 65.4, "9/11"),
     ("GBP/USD", "15:20", 30, "PUT", 214, 63.6, "9/11"),
     ("USD/CAD", "16:45", 10, "PUT", 214, 63.6, "9/11"),
-    ("Oro (XAU/USD)", "16:50", 60, "PUT", 213, 61.5, "9/11"),
-    ("AUD/USD", "17:25", 15, "PUT", 214, 60.7, "9/11"),
-    ("USD/JPY", "17:30", 60, "CALL", 214, 62.1, "9/11"),
     ("USD/JPY", "19:55", 60, "CALL", 214, 64.5, "9/11"),
+]
+
+# Limpieza del 23 dic 2026. Se revisó cada horario en 4 años que nunca se usaron para elegirlos (2023-2025, precio medio,
+# investigacion/apertura_ny_medio_resultados.md en la rama de esa investigación) y en vivo desde el 12 dic
+# (investigacion/vivo_resultados.md). Regla: se quita SOLO si las dos cosas salen mal: en 2023-25 queda claramente bajo el
+# equilibrio (ni en el mejor caso probable, 90%, llega a 54,6%) Y en vivo también va por debajo. Si va bien en vivo, sigue en prueba.
+# (mercado, vela de Londres): (% 2023-25, días 2023-25)
+ANTES = {
+    ("USD/JPY", "08:15"): (54.4, 814), ("Oro (XAU/USD)", "09:30"): (48.3, 809), ("USD/JPY", "09:45"): (53.3, 814),
+    ("Oro (XAU/USD)", "10:15"): (57.7, 809), ("EUR/USD", "13:00"): (54.8, 814), ("EUR/JPY", "13:00"): (55.0, 814),
+    ("USD/JPY", "15:05"): (55.4, 813), ("GBP/USD", "15:20"): (53.6, 813), ("USD/CAD", "16:45"): (60.0, 813),
+    ("USD/JPY", "19:55"): (56.5, 814),
+}
+# Probados: por encima del equilibrio en los 4 años, aun en el peor caso probable. Los demás: 🧪 en prueba.
+PROBADOS = {("Oro (XAU/USD)", "10:15"), ("USD/CAD", "16:45"), ("USD/JPY", "19:55")}
+# Quitados el 23 dic 2026 (en 2023-25 bajo el equilibrio y en vivo 12-23 dic también)
+DESCARTADOS = [
+    ("Oro (XAU/USD)", "16:50", 60, "PUT", "46,5% en 2023-25 · en vivo 3 de 8"),
+    ("AUD/USD", "17:25", 15, "PUT", "50,9% en 2023-25 · en vivo 0 de 8"),
+    ("USD/JPY", "17:30", 60, "CALL", "51,6% en 2023-25 · en vivo 3 de 8"),
 ]
 
 
@@ -49,7 +66,7 @@ def proximos(ahora=None, horas=24):
             falta = (entrada - ahora).total_seconds()
             if -120 <= falta <= horas * 3600:
                 out.append({"mercado": mercado, "slot": slot, "min": mins, "dir": dirc, "n": n, "win": win,
-                            "meses": meses, "vela": vela.tz_convert("UTC"), "entrada": entrada.tz_convert("UTC"),
+                            "meses": meses, "probado": (mercado, slot) in PROBADOS, "antes": ANTES.get((mercado, slot)), "vela": vela.tz_convert("UTC"), "entrada": entrada.tz_convert("UTC"),
                             "vence": (entrada + pd.Timedelta(minutes=mins)).tz_convert("UTC"), "falta": falta})
     return sorted(out, key=lambda x: x["entrada"])
 
@@ -131,6 +148,12 @@ def por_que_horario(m, slot, mins, dirc, n, win, meses):
     txt = (f"Revisé {m} todos los días hábiles durante 10 meses (feb–dic 2026), siempre a esta misma hora. "
            f"En **{win:.0f}% de {n} días** el precio {va} en los {mins} minutos siguientes, y eso se mantuvo en {meses} meses. "
            "Con el pago normal de Exnova necesitas ~54%: por eso se marca como señal.")
+    if (m, slot) in ANTES:
+        pa, na = ANTES[(m, slot)]
+        txt += (f" Después lo revisé en 4 años que nunca se usaron para elegirlo (2023–2025): **{pa:.1f}% de {na} días**. "
+                + ("Siguió por encima del equilibrio: por eso está marcado ✅ probado." if (m, slot) in PROBADOS else
+                   "Ahí quedó cerca del equilibrio: por eso está 🧪 en prueba y se sigue midiendo en vivo." if pa >= 52 else
+                   "Ahí quedó por debajo del equilibrio. Sigue solo porque en vivo va bien: 🧪 en prueba, se quita si empieza a fallar."))
     if t < 9 * 60:
         ctx = ("Es la primera hora de Londres: entra el volumen europeo y se reacomodan las posiciones que quedaron de la noche "
                "asiática. Los bancos hacen sus operaciones de rutina a horas fijas, y eso deja huella.")
@@ -145,5 +168,5 @@ def por_que_horario(m, slot, mins, dirc, n, win, meses):
         ctx = "Es la tarde de Nueva York, ya cerró Londres: el mercado se calma y a veces corrige parte del movimiento del día."
     nota = NOTAS.get(m, "")
     honesto = ("Ojo: esto viene de los datos, no de una regla segura. Nadie sabe con certeza por qué se repite; por eso se "
-               "vigila en vivo y se quita si baja de 54% después de 20 casos. Evítala si hay noticia fuerte a esa hora.")
+               "vigila en vivo y se quita si va mal en vivo y también en los 4 años anteriores. Evítala si hay noticia fuerte a esa hora.")
     return txt, ctx + (" " + nota if nota else ""), honesto
