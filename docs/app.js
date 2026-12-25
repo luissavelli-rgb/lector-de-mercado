@@ -40,7 +40,7 @@ const estrategia = id => id === "imp" ? IMP : (E && E.estrategias.find(e => e.id
 
 // ---------- sonido (WebAudio, sin archivos) ----------
 let audio = null, sonido = localStorage.getItem("sonido") !== "0";
-function pintarSonido() { q("btnSonido").textContent = sonido ? "🔔" : "🔕"; }
+function pintarSonido() { q("icoSonido").textContent = sonido ? "🔔 encendido" : "🔕 apagado"; q("btnAjustes").textContent = sonido ? "🔔" : "🔕"; }
 // interruptores de avisos (se guardan en el teléfono y, para las notificaciones con la app cerrada, en OneSignal)
 const TIPOS_AV = [
   ["senal", "🔔 Señales (entra ahora y en 1 min)"],
@@ -479,7 +479,8 @@ setInterval(() => {   // el gráfico abierto de un trade en curso se mueve solo
 function pintarTrades() {
   const L = listaTrades(), ahora = Date.now();
   const cur = L.filter(t => T(t.vence) > ahora), fin = L.filter(t => T(t.vence) <= ahora);
-  const nT = q("nTrades"); if (nT) { nT.textContent = cur.length ? cur.length + " en curso" : "0"; nT.className = "num " + (cur.length ? "verde" : ""); }
+  const nT = q("nTrades"); if (nT) nT.textContent = cur.length ? cur.length + " en curso" : "0";
+  const tT = q("tabTrades"); if (tT) { tT.textContent = cur.length; tT.hidden = !cur.length; }
   const el = q("tradesCuerpo"); if (!el || q("p-trades").hidden) return;
   window._trades = L;
   const fila = t => {
@@ -623,6 +624,7 @@ function chispa(m) {   // mini gráfico: cierres de 6 h + techo y piso de 5 h
 function pintarCripto() {
   const el = q("criptoCuerpo"); if (!el) return;
   const nC = q("nCripto");
+  document.querySelectorAll('[data-n="cripto"]').forEach(x => x.textContent = (C.activas || []).some(a => T(a.hasta) > Date.now()) ? "ya" : "");
   if (!C) { el.innerHTML = '<div class="vacio">Cargando…</div>'; return; }
   const ahora = Date.now(), R = C.registro || {}, e = C.estudio;
   const act = (C.activas || []).filter(a => T(a.hasta) > ahora);
@@ -808,11 +810,11 @@ function titilar() {
     document.querySelectorAll(`[data-ir="${css(r)}"]`).forEach(el => marca(el, ya, r));
   }
   const algoYa = vivas.some(a => a.tipo === "senal");
-  if (vivas.length) ["proximas", "estrategias", "mercados", "impulso"].forEach(x =>
-    marca(document.querySelector(`.menu [data-ir="${x}"], [data-ir="${x}"].op`), algoYa, "senal/" + encodeURIComponent(vivas[0].id)));
+  if (vivas.length) [".fila-ir[data-ir=\"proximas\"]", ".fchip[data-ir=\"mercados\"]", ".tabbar [data-tab=\"inicio\"]"].forEach(sel =>
+    document.querySelectorAll(sel).forEach(el => marca(el, algoYa, "senal/" + encodeURIComponent(vivas[0].id))));
   for (const a of cr) marca(document.querySelector(`[data-moneda="${css(a.moneda)}"]`), true, "cripto#arriba");
   for (const m of crCerca) marca(document.querySelector(`[data-moneda="${css(m.nombre)}"]`), false, "cripto#arriba");
-  if (cr.length || crCerca.length) marca(document.querySelector('[data-ir="cripto"].op'), cr.length > 0, "cripto#arriba");
+  if (cr.length || crCerca.length) document.querySelectorAll('.fchip[data-ir="cripto"]').forEach(el => marca(el, cr.length > 0, "cripto#arriba"));
   const hero = q("hero");   // la tarjeta grande de inicio también lleva a la operación
   if (hero && vivas.length) marca(hero, algoYa, "senal/" + encodeURIComponent(vivas[0].id));
 }
@@ -825,6 +827,7 @@ function pintar() {
     (E.mercado_abierto ? `mercado abierto · revisado ${min <= 0 ? "ahora" : "hace " + min + " min"}` : "mercado real cerrado (fin de semana)");
   const abiertos = E.mercados.filter(m => (m.operable ?? m.se_mueve) && !oculto(m.nombre));
   q("nMerc").textContent = E.mercado_abierto ? abiertos.length : "0";
+  document.querySelectorAll('[data-n="merc"]').forEach(x => x.textContent = E.mercado_abierto && abiertos.length ? abiertos.length : "");
   const {al, hor} = todas();
   q("nProx").textContent = al.length ? al.length + " ya" : hor.length;
   // número en el ícono de la app: señales activas + horarios en los próximos 15 min
@@ -1130,22 +1133,29 @@ function dibujar(cv, o, m) {
 }
 
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "impulso", "cripto", "trades"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "aprender", "ajustes"];
+// v31: 4 pestañas. Direcciones viejas siguen funcionando: resultados = eficiencia; 🎲 "Tengo ganas" se quitó (mismas señales que Inicio)
+const ALIAS = {resultados: "eficiencia", impulso: "inicio"};
+const PESTANA = {inicio: "inicio", mercados: "inicio", cripto: "inicio", proximas: "inicio", senal: "inicio", trades: "trades",
+  eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender"};
+const RAIZ = ["inicio", "mercados", "cripto", "trades", "eficiencia", "aprender"];   // sin botón ‹ atrás
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
-  const r = ruta(), p = PANTALLAS.includes(r[0]) ? r[0] : "inicio";
+  const r = ruta(); if (ALIAS[r[0]]) r[0] = ALIAS[r[0]];
+  const p = PANTALLAS.includes(r[0]) ? r[0] : "inicio";
   document.querySelectorAll(".pantalla").forEach(s => s.hidden = true);
   const el = p === "eficiencia" ? q("reg") : q("p-" + p);
   el.hidden = false;
   el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
-  q("atras").hidden = p === "inicio";
+  q("atras").hidden = RAIZ.includes(p);
+  document.querySelectorAll(".tabbar [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === PESTANA[p]));
   if (E && p === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (E && p === "estrategia") pintarEstrategia(r[1]);
   if (p === "descubrimientos" && !desc) cargarDesc().then(pintarDesc);
   if (p === "cripto") cargarCripto();
   if (p === "trades") { pintarTrades(); if (r[1]) { tradePendiente = decodeURIComponent(r[1]); abrirTradePendiente(); } }
-  if (p === "impulso" || (p === "senal" && (r[1] || "").startsWith("imp"))) cargarImp();
+  if (p === "senal" && (r[1] || "").startsWith("imp")) cargarImp();
   window.scrollTo(0, 0);
   tic();
 }
@@ -1297,4 +1307,22 @@ setInterval(() => { const p = ruta(); if (!document.hidden && (sonidoImp || p[0]
 document.addEventListener("visibilitychange", () => { if (!document.hidden) cargar(); });
 // el registro de miembros avisa cuando se abre, para mostrar el % en vivo en Estrategias
 setInterval(() => { try { if (typeof ops !== "undefined" && ops.length && q("nEf").textContent === "🔒") { q("nEf").textContent = ops.length; if (E) pintarEstrategias(); } } catch (x) {} }, 2000);
+})();
+
+// ---------- v31: bienvenida (solo la primera vez) y cuentas (solo si están encendidas) ----------
+(function () {
+  const q = id => document.getElementById(id);
+  const bv = q("bienvenida");
+  const listo = () => { localStorage.setItem("bienvenida", "1"); bv.hidden = true; };
+  if (bv && !localStorage.getItem("bienvenida") && !location.hash.replace("#", "")) bv.hidden = false;
+  if (q("bvEntrar")) q("bvEntrar").onclick = listo;
+  const si = bv && bv.querySelector(".bv-si"); if (si) si.addEventListener("click", listo);
+  const conCuenta = () => {
+    if (!window.Cuenta) return;
+    document.querySelectorAll("[data-cuenta]").forEach(b => {
+      b.hidden = false;
+      b.onclick = () => { try { b.dataset.cuenta === "abrir" ? window.Cuenta.abrir() : window.Cuenta.comentar(); } catch (x) {} };
+    });
+  };
+  conCuenta(); window.addEventListener("load", conCuenta);
 })();
