@@ -4,9 +4,9 @@ Entrada con Google solo para personas invitadas, permiso de datos, registro de u
 Mientras `docs/cuenta-config.js` esté incompleto, todo queda apagado.
 
 ## Encenderlo
-1. Crear un proyecto en Supabase y correr `esquema.sql`.
+1. ~~Crear el proyecto en Supabase y correr `esquema.sql`.~~ Hecho el 24 dic 2026: proyecto `cuentas`, organización Velitas.
 2. En Supabase, Authentication: dejar **solo Google** (apagar Email) y poner como Site URL y Redirect URL la dirección de la app.
-3. En Google Cloud, crear un cliente OAuth web. Su dirección de retorno es `https://<proyecto>.supabase.co/auth/v1/callback`.
+3. En Google Cloud, crear un cliente OAuth web. Su dirección de retorno es `https://ifmxoqcwektyyeimixgu.supabase.co/auth/v1/callback`.
 4. Agregar a la primera persona administradora desde el editor SQL de Supabase (no guardar su correo en este repositorio, que es público):
    `insert into invitados (correo, nombre, es_admin) values ('correo en minúsculas', 'Nombre', true);`
 5. En GitHub, Settings > Secrets > Actions: `SUPABASE_URL` y `SUPABASE_SECRET_KEY`. El bot sube los datos desde su próxima ronda.
