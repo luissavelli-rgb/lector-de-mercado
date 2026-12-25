@@ -19,7 +19,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
     const ctx = await nav.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"}), p = await ctx.newPage(); p.setDefaultTimeout(6000);
     p.llamadas = []; p.errores = []; p.yo = yo; p.on("pageerror", e => p.errores.push(e.message));
     await p.route(u => !u.href.startsWith(base), r => r.abort());
-    if (config) await p.route("**/cuenta-config.js", r => r.fulfill({contentType: "text/javascript", body: config}));
+    await p.route("**/cuenta-config.js", r => r.fulfill({contentType: "text/javascript", body: config}));
     const cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"};
     await p.route("https://prueba.supabase.co/**", r => {
       const u = new URL(r.request().url()), n = u.pathname.split("/").pop();
@@ -44,7 +44,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   const nombres = p => p.llamadas.map(x => x[0]), ok = t => console.log("ok:", t);
   const ANA = {invitado: true, acepto: false, version: "2026-12-24", nombre: "Ana", es_admin: false};
 
-  let p = await abrir(null, {config: null});
+  let p = await abrir(null, {config: "window.CUENTA_CONFIG={}"});
   await p.waitForTimeout(500); assert.equal(await p.locator(".cta-fondo").count(), 0); assert.equal(p.llamadas.length, 0);
   assert.equal(await p.evaluate(() => Cuenta.lista), null); ok("sin configurar, la app sigue igual y no se guarda nada");
 

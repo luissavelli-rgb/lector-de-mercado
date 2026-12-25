@@ -1,7 +1,7 @@
 # Cuentas personales y registro de uso
 
 Entrada con Google solo para personas invitadas, permiso de datos, registro de uso y página privada (`docs/uso.html`).
-Mientras `docs/cuenta-config.js` esté incompleto, todo queda apagado.
+La configuración de `docs/cuenta-config.js` ya está completa: las cuentas se encienden en cuanto `index.html` cargue `cuenta-config.js` y `cuenta.js`. Hasta entonces la app funciona como siempre.
 
 ## Encenderlo
 1. ~~Crear el proyecto en Supabase y correr `esquema.sql`.~~ Hecho el 24 dic 2026: proyecto `cuentas`, organización Velitas.
