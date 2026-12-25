@@ -6,20 +6,17 @@ const TIPOS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css
 const srv = http.createServer((q, r) => {
   const f = path.join(DOCS, q.url.split("?")[0].replace(/\/$/, "/index.html"));
   if (!f.startsWith(DOCS) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
-  let c = fs.readFileSync(f); r.writeHead(200, {"content-type": TIPOS[path.extname(f)] || "application/octet-stream"});
-  if (f.endsWith("index.html") && !String(c).includes("cuenta.js"))    // mientras index.html no traiga las tres líneas
-    c = String(c).replace("</head>", '<link rel="stylesheet" href="cuenta.css"></head>').replace("</body>", '<script src="cuenta-config.js"></script><script src="cuenta.js"></script></body>');
-  r.end(c);
+  r.writeHead(200, {"content-type": TIPOS[path.extname(f)] || "application/octet-stream"}); r.end(fs.readFileSync(f));
 });
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`;
   const nav = await chromium.launch(), usuario = {id: "00000000-0000-0000-0000-000000000002", email: "ana@x.co", aud: "authenticated", app_metadata: {}, user_metadata: {}};
-  const abrir = async (yo, {config = CONFIG, sesion = true, hash = ""} = {}) => {
+  const abrir = async (yo, {config = CONFIG, sesion = true, hash = "", datos = n => n === "prueba.json" ? {hola: 1} : null} = {}) => {
     const ctx = await nav.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"}), p = await ctx.newPage(); p.setDefaultTimeout(6000);
-    p.llamadas = []; p.errores = []; p.yo = yo; p.on("pageerror", e => p.errores.push(e.message));
-    await p.route(u => !u.href.startsWith(base), r => r.abort());
-    await p.route("**/cuenta-config.js", r => r.fulfill({contentType: "text/javascript", body: config}));
+    p.llamadas = []; p.errores = []; p.publicas = []; p.yo = yo; p.on("pageerror", e => p.errores.push(e.message));
+    await p.route(u => !u.href.startsWith(base), r => { const u = r.request().url(); if (/\/estado\/(estado|cripto|descubrimientos)\.json/.test(u)) p.publicas.push(u); return r.abort(); });
+    await p.route(/cuenta-config\.js/, r => r.fulfill({contentType: "text/javascript", body: config}));
     const cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"};
     await p.route("https://prueba.supabase.co/**", r => {
       const u = new URL(r.request().url()), n = u.pathname.split("/").pop();
@@ -28,7 +25,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       const cuerpo = r.request().postDataJSON() || {}; p.llamadas.push([n, cuerpo]);
       const resp = {mi_cuenta: () => p.yo, aceptar_politica: () => { p.yo = {...p.yo, acepto: true}; return null; },
         borrar_mi_cuenta: () => { p.yo = {invitado: false}; return null; },
-        leer_datos: () => ({actualizado: "t1", contenido: cuerpo.ya_tengo ? null : {hola: 1}}),
+        leer_datos: () => { const d = datos(cuerpo.nombre_archivo); return d && {actualizado: "t1", contenido: cuerpo.ya_tengo ? null : d}; },
         resumen_uso: () => ({activos: 1, vuelven: 1, visitas: 14, secciones: [{nombre: "inicio", personas: 1, veces: 20}, {nombre: "trades", personas: 1, veces: 4}],
           salidas: [{nombre: "inicio", veces: 9}, {nombre: "trades", veces: 5}],
           comentarios: [{nombre: "Ana", cuando: "2026-12-24T15:00:00Z", pantalla: "inicio", texto: "No entendí el 54% <b>x</b>"}],
@@ -63,7 +60,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 
   await p.evaluate(() => { location.hash = "#trades"; }); await p.waitForTimeout(100);
   await p.evaluate(() => { location.hash = "#senal/" + encodeURIComponent("hor|EUR/USD|123"); }); await p.waitForTimeout(100);
-  assert.deepEqual(await p.evaluate(async () => [await Cuenta.leer("estado.json"), await Cuenta.leer("estado.json")]), [{hola: 1}, {hola: 1}]); ok("lee datos y reutiliza lo que no cambió");
+  assert.deepEqual(await p.evaluate(async () => [await Cuenta.leer("prueba.json"), await Cuenta.leer("prueba.json")]), [{hola: 1}, {hola: 1}]); ok("lee datos y reutiliza lo que no cambió");
   await p.evaluate(() => Cuenta.comentar()); await p.fill("textarea", "Me perdí"); await p.click(".enviar"); await p.waitForSelector("text=Gracias"); await p.click(".volver");
   assert.deepEqual(p.llamadas.find(x => x[0] === "enviar_comentario")[1], {texto_comentario: "Me perdí", en_pantalla: "senal"}); ok("comentario enviado");
   await p.evaluate(() => Cuenta.abrir()); await p.waitForSelector(".fuera"); assert.equal(await p.locator(".uso").count(), 0); await foto(p, "cuenta");
@@ -71,6 +68,16 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   const ev = p.llamadas.filter(x => x[0] === "registrar_uso").flatMap(x => x[1].lista).map(e => e.tipo + ":" + e.detalle);
   assert(["entrada:", "seccion:inicio", "seccion:trades", "senal:hor"].every(x => ev.includes(x)), ev.join()); assert(!ev.join().includes("EUR")); ok("uso anotado: " + ev.join("  "));
   assert.deepEqual(p.errores, []);
+
+  // la app pinta con la copia privada, sin pedir la pública; si el bot aún no la subió, usa la pública de respaldo
+  const vacio = {mercados: [], proximas: [], alertas: [], trades: [], recientes: [], estrategias: [], sesiones: []};
+  const deBot = process.env.DATOS ? n => JSON.parse(fs.readFileSync(path.join(process.env.DATOS, n))) : n => n === "estado.json" ? {generado: new Date().toISOString(), ...vacio} : null;
+  p = await abrir({...ANA, acepto: true}, {datos: deBot}); await p.waitForFunction(() => localStorage.getItem("estado")); await p.waitForTimeout(500);
+  assert.equal(p.publicas.filter(u => u.includes("/estado.json")).length, 0); await p.click("#bvEntrar"); await p.evaluate(() => document.getElementById("alarma").classList.remove("on")); await foto(p, "app-con-cuenta");
+  await p.evaluate(() => { location.hash = "#ajustes"; }); assert(await p.isVisible("[data-cuenta=abrir]")); await foto(p, "ajustes");
+  await p.click("[data-cuenta=abrir]"); await p.waitForSelector(".fuera"); assert.deepEqual(p.errores, []); ok("la app lee la copia privada y Mi cuenta abre desde Ajustes");
+  p = await abrir({...ANA, acepto: true}, {datos: () => null}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(500);
+  assert(p.publicas.some(u => u.includes("/estado.json"))); ok("sin copia privada todavía, usa la pública");
 
   p = await abrir({...ANA, acepto: true}); await p.waitForFunction(() => Cuenta.yo); await p.evaluate(() => { localStorage.setItem("codigo", "x"); Cuenta.abrir(); });
   await p.click(".borrar"); await p.click(".si"); await p.waitForSelector(".google"); assert(nombres(p).includes("borrar_mi_cuenta"));

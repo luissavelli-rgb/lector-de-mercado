@@ -188,11 +188,20 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
 }
 
 // ---------- datos ----------
+// Con cuentas encendidas los datos salen de la copia privada, después de entrar. La pública queda solo como
+// respaldo mientras el bot no haya subido la privada.
+async function bajar(url, archivo, cadaMs) {
+  if (window.Cuenta && window.Cuenta.activa) {
+    await window.Cuenta.lista;
+    try { return structuredClone(await window.Cuenta.leer(archivo)); } catch (x) { if (x.message !== "sin_datos") throw x; }
+  }
+  const r = await fetch(url + "?t=" + Math.floor(Date.now() / cadaMs), {cache: "no-store"});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
 async function cargar() {
   try {
-    const r = await fetch(URL_ESTADO + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"});
-    if (!r.ok) throw new Error(r.status);
-    E = await r.json();
+    E = await bajar(URL_ESTADO, "estado.json", 60000);
     localStorage.setItem("estado", JSON.stringify(E));
   } catch (x) {
     if (!E) { try { E = JSON.parse(localStorage.getItem("estado") || "null"); } catch (y) {} }
@@ -201,7 +210,7 @@ async function cargar() {
   else q("estadoTop").innerHTML = '<span class="punto"></span>el bot está preparando los datos…';
 }
 async function cargarDesc() {
-  try { const r = await fetch(URL_DESC + "?t=" + Math.floor(Date.now() / 600000), {cache: "no-store"}); if (r.ok) desc = await r.json(); } catch (x) {}
+  try { desc = await bajar(URL_DESC, "descubrimientos.json", 600000); } catch (x) {}
 }
 
 // alertas nuevas (señal o "se acerca") → sonido + aviso
@@ -583,7 +592,7 @@ async function criptoVivo() {
 }
 async function cargarCripto() {
   if (!C || Date.now() - ultArchivo > 55000) {
-    try { const r = await fetch(URL_CRIPTO + "?t=" + Math.floor(Date.now() / 60000), {cache: "no-store"}); if (r.ok) { C = await r.json(); ultArchivo = Date.now(); } } catch (x) {}
+    try { C = await bajar(URL_CRIPTO, "cripto.json", 60000); ultArchivo = Date.now(); } catch (x) {}
   }
   if (!C) return;
   await criptoVivo();
