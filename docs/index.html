@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=29">
+<link rel="stylesheet" href="app.css?v=31">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -71,7 +71,7 @@ a{color:var(--azul)}
   <button class="atras" id="atras" type="button" aria-label="Volver" hidden>‹</button>
   <div class="marca"><img src="icono-192.png" alt=""><div><b>Lector <span>de Mercado</span></b>
     <small id="estadoTop"><span class="punto"></span>cargando…</small></div></div>
-  <button class="icono-btn" id="btnSonido" type="button" aria-label="Sonido">🔔</button>
+  <button class="icono-btn" id="btnAjustes" type="button" data-ir="ajustes" aria-label="Avisos y ajustes">🔔</button>
 </header>
 
 <section class="pantalla" id="p-inicio">
@@ -80,35 +80,28 @@ a{color:var(--azul)}
     <button class="btn-oro" id="btnNoti" type="button">Activar</button>
   </div>
   <div class="riesgo-caja" id="riesgoCaja" hidden></div>
-  <div class="seccion" style="margin-top:4px">📡 Ahora mismo · todas las señales</div>
-  <div class="lista" id="ahoraLista" style="margin-bottom:12px"><div class="vacio">Cargando…</div></div>
+  <nav class="filtros-modo" aria-label="Qué mercados ver">
+    <button class="fchip on" data-ir="inicio">Todas</button>
+    <button class="fchip" data-ir="mercados">Forex y oro<span class="fnum" data-n="merc"></span></button>
+    <button class="fchip" data-ir="cripto">Cripto 24/7<span class="fnum" data-n="cripto"></span></button>
+  </nav>
   <div class="hero" id="hero"><div class="etq">Próxima oportunidad</div><div class="que">Cargando…</div></div>
-  <div class="menu">
-    <button class="op" data-ir="mercados"><span class="num verde" id="nMerc">—</span><div class="ico">🟢</div><b>Mercados abiertos</b><small>Cuáles abrir en Exnova ahora</small></button>
-    <button class="op" data-ir="proximas"><span class="num amarillo" id="nProx">—</span><div class="ico">⏰</div><b>Próximas oportunidades</b><small>Con cuenta regresiva</small></button>
-    <button class="op" data-ir="estrategias"><span class="num" id="nEst">4</span><div class="ico">🧠</div><b>Estrategias</b><small>Cómo funciona cada una y su %</small></button>
-    <button class="op" data-ir="eficiencia"><span class="num" id="nEf">🔒</span><div class="ico">📊</div><b>Eficiencia</b><small>Todo lo que el bot ha marcado</small></button>
-    <button class="op ancho" data-ir="descubrimientos"><span class="num">🧪</span><div class="ico">🔬</div><b>Nuevos descubrimientos</b><small>Patrones de los últimos 7 días, en prueba</small></button>
-  </div>
-  <button class="op ancho" data-ir="cripto"><span class="num amarillo" id="nCripto">🧪</span><div class="ico">🌙</div>
-    <b>Fuera de horario</b><small>Bitcoin y Ethereum reales, 24/7: noches y fines de semana. En prueba.</small></button>
-  <button class="op ancho impulso-btn" data-ir="impulso"><span class="num rojo" id="nImp">sin ventaja</span><div class="ico">🎲</div>
-    <b>Tengo ganas de operar</b><small>Solo las estrategias que superaron 54% en datos nuevos, con cuenta regresiva.</small></button>
-  <div class="tarjeta avisos-caja">
-    <b>🔔 Tus avisos</b>
-    <div id="estadoAvisos" class="estado-avisos"></div>
-    <div id="tiposAvisos" class="tipos-avisos"></div>
-    <div class="fila-btn"><button class="btn-oro" id="btnProbar" type="button">Probar alarma</button>
-      <button class="btn-linea" id="btnProbarGano" type="button">🏆 Probar ganada</button></div>
-    <div class="sub" style="margin:8px 0 0">Ganadas y perdidas llegan solo a quien entró a 📊 Eficiencia con el código de miembros.</div>
-    <div class="sub" style="margin:8px 0 0">Para que suenen fuerte: sube el volumen, quita el modo silencio y, en Android, deja las notificaciones de esta app en "Sonido y ventana emergente".</div>
-  </div>
-  <div class="pie-app">Educativo: no es una recomendación de inversión. Los precios pueden ir 1–2 min atrás de Exnova.<br>
-    <a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Herramienta avanzada (análisis completo)</a></div>
+  <div class="seccion" style="margin-top:4px">📡 Ahora mismo</div>
+  <div class="lista" id="ahoraLista" style="margin-bottom:12px"><div class="vacio">Cargando…</div></div>
+  <button class="fila-ir" data-ir="proximas"><span>⏰ Todas las de hoy, con cuenta regresiva</span><b id="nProx">—</b></button>
+  <button class="fila-ir" data-ir="trades"><span>💹 Trades corriendo y terminados</span><b id="nTrades">0</b></button>
+  <div hidden><span id="nMerc"></span><span id="nCripto"></span><span id="nEst"></span><span id="nEf"></span><span id="nImp"></span></div>
+  <button class="confundio" data-cuenta="comentar" type="button" hidden>¿Qué te confundió?</button>
+  <p class="nota">Solo análisis educativo. No es consejo financiero ni una recomendación de inversión.</p>
 </section>
 
 <section class="pantalla" id="p-mercados" hidden>
-  <div class="tit">🟢 Mercados abiertos</div>
+  <nav class="filtros-modo" aria-label="Qué mercados ver">
+    <button class="fchip" data-ir="inicio">Todas</button>
+    <button class="fchip on" data-ir="mercados">Forex y oro<span class="fnum" data-n="merc"></span></button>
+    <button class="fchip" data-ir="cripto">Cripto 24/7<span class="fnum" data-n="cripto"></span></button>
+  </nav>
+  <div class="tit">🟢 Forex y oro</div>
   <p class="sub">Ábrelos en Exnova (no OTC). 🟢 se mueve ahora · ⚪ abierto pero tranquilo · 🔒 en Exnova solo hay OTC a esta hora.</p>
   <div class="lista" id="listaMerc"></div>
   <div id="listaRep" style="margin-top:12px"></div>
@@ -148,12 +141,54 @@ a{color:var(--azul)}
   <p class="nota">Solo análisis educativo. No es consejo financiero ni una recomendación de inversión.</p>
 </section>
 <section class="pantalla" id="p-senal" hidden></section>
+<section class="pantalla" id="p-trades" hidden>
+  <div class="tit">💹 Trades</div>
+  <p class="sub">Todas las operaciones del bot que están corriendo ahora: forex, oro y cripto.</p>
+  <div id="tradesCuerpo"></div>
+</section>
 <section class="pantalla" id="p-cripto" hidden>
-  <div class="tit">🌙 Fuera de horario</div>
+  <nav class="filtros-modo" aria-label="Qué mercados ver">
+    <button class="fchip" data-ir="inicio">Todas</button>
+    <button class="fchip" data-ir="mercados">Forex y oro<span class="fnum" data-n="merc"></span></button>
+    <button class="fchip on" data-ir="cripto">Cripto 24/7<span class="fnum" data-n="cripto"></span></button>
+  </nav>
+  <div class="tit">🌙 Cripto 24/7</div>
   <p class="sub">Cripto real (no OTC), abierta día y noche, también sábado y domingo.</p>
   <div id="criptoCuerpo"></div>
 </section>
 
+<section class="pantalla" id="p-aprender" hidden>
+  <div class="tit">Aprender</div>
+  <a class="velitas" href="https://luissavelli-rgb.github.io/velitas/" target="_blank" rel="noopener">
+    <b>¿Empiezas desde cero? Aprende en Velitas</b>
+    <span>Qué es una vela, cómo funciona el pago, cómo practicar en demo y cómo no perder dinero.</span></a>
+  <button class="fila-ir" data-ir="estrategias"><span>🧠 Cómo funciona cada señal y su %</span><b>›</b></button>
+  <button class="fila-ir" data-ir="descubrimientos"><span>🔬 Nuevos descubrimientos (en prueba)</span><b>›</b></button>
+  <div class="caja"><h3>Cómo usar la app</h3><ol style="margin:0;padding-left:20px">
+    <li><b>Inicio</b> te dice qué viene y cuánto falta. Toca una señal para ver por qué y cómo hacerla.</li>
+    <li><b>Trades</b> muestra lo que está corriendo, con su gráfico, y cómo terminó.</li>
+    <li><b>Resultados</b> dice si funciona: el registro del bot y el % de cada estrategia.</li>
+    <li>Practica siempre en <b>demo</b> primero, con un monto fijo, sin doblar después de perder.</li></ol></div>
+  <button class="confundio" data-cuenta="comentar" type="button" hidden>¿Qué te confundió?</button>
+</section>
+<section class="pantalla" id="p-ajustes" hidden>
+  <div class="tit">Avisos y ajustes</div>
+  <button class="fila-ir" data-cuenta="abrir" type="button" hidden><span>👤 Mi cuenta</span><b>›</b></button>
+  <button class="fila-ir" id="btnSonido" type="button"><span id="txtSonido">Sonido de la app</span><b id="icoSonido">🔔</b></button>
+  <div class="tarjeta avisos-caja">
+    <b>🔔 Tus avisos</b>
+    <div id="estadoAvisos" class="estado-avisos"></div>
+    <div id="tiposAvisos" class="tipos-avisos"></div>
+    <div class="fila-btn"><button class="btn-oro" id="btnProbar" type="button">Probar alarma</button>
+      <button class="btn-linea" id="btnProbarGano" type="button">🏆 Probar ganada</button></div>
+    <div class="sub" style="margin:8px 0 0">Ganadas y perdidas llegan solo a quien entró a 📊 Eficiencia con el código de miembros.</div>
+    <div class="sub" style="margin:8px 0 0">Para que suenen fuerte: sube el volumen, quita el modo silencio y, en Android, deja las notificaciones de esta app en "Sonido y ventana emergente".</div>
+  </div>
+  <button class="fila-ir" data-ir="mercados"><span>🚫 Mercados que no están en Exnova</span><b>›</b></button>
+  <a class="fila-ir" href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener"><span>🔬 Análisis avanzado (herramienta completa)</span><b>↗</b></a>
+  <a class="fila-ir" href="https://luissavelli-rgb.github.io/velitas/" target="_blank" rel="noopener"><span>📚 Velitas: aprende desde cero</span><b>↗</b></a>
+  <div class="pie-app">Educativo: no es una recomendación de inversión. Los precios pueden ir 1–2 min atrás de Exnova.</div>
+</section>
 <section class="pantalla" id="p-descubrimientos" hidden>
   <div class="tit">🔬 Nuevos descubrimientos</div>
   <p class="sub">Cada semana el bot revisa sus aciertos y busca patrones nuevos. Todo lo de aquí está <b>en prueba</b>:
@@ -164,8 +199,9 @@ a{color:var(--azul)}
 <main id="reg" class="pantalla" hidden>
   <div style="display:flex;align-items:center;gap:10px">
     <img src="icono-192.png" alt="" width="40" height="40" style="border-radius:10px">
-    <div><h1>📊 Eficiencia</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
+    <div><h1>📊 Resultados</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
   </div>
+  <button class="fila-ir" data-ir="estrategias" style="margin-top:12px"><span>🧠 % de cada estrategia</span><b>›</b></button>
 
   <section id="bloqueo" class="tarjeta" style="margin-top:16px">
     <b>Solo para miembros</b>
@@ -546,6 +582,22 @@ if ("serviceWorker" in navigator) {
   <div class="al-caja"><div class="al-ico">🔔</div><div class="al-t"></div><div class="al-x"></div>
     <button class="btn-oro" id="alVer" type="button">Ver señal</button><button class="al-cerrar" id="alCerrar" type="button">Cerrar</button></div>
 </div>
-<script src="app.js?v=29"></script>
+<nav class="tabbar" id="tabbar" aria-label="Secciones">
+  <button data-ir="inicio" data-tab="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Inicio</button>
+  <button data-ir="trades" data-tab="trades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Trades<i class="tab-num" id="tabTrades" hidden></i></button>
+  <button data-ir="resultados" data-tab="resultados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resultados</button>
+  <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
+</nav>
+<div class="bienvenida" id="bienvenida" hidden>
+  <div class="bv-caja">
+    <div class="bv-etq">BIENVENIDA</div>
+    <h2>¿Empiezas desde cero en trading?</h2>
+    <p>Esta app muestra señales en mercados reales para practicar en demo. Si nunca has operado, empieza por lo básico.</p>
+    <a class="btn-oro bv-si" href="https://luissavelli-rgb.github.io/velitas/" target="_blank" rel="noopener">Sí, quiero aprender desde cero</a>
+    <button class="btn-linea bv-no" id="bvEntrar" type="button">Ya sé lo básico, entrar</button>
+    <small>Solo educativo. No es consejo financiero.</small>
+  </div>
+</div>
+<script src="app.js?v=31"></script>
 </body>
 </html>

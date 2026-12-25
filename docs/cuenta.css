@@ -1,0 +1,20 @@
+.cta-fondo{position:fixed;inset:0;z-index:900;overflow:auto;background:#0a1630;color:#f8fafc;display:flex;padding:24px 18px;
+  padding-top:calc(24px + env(safe-area-inset-top));font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.cta-caja{width:100%;max-width:400px;margin:auto}
+.cta-caja img{width:64px;height:64px;border-radius:16px;display:block;margin:0 0 20px}
+.cta-caja h1{font-size:1.6rem;line-height:1.2;margin:0 0 8px}
+.cta-caja p{margin:0 0 16px;color:#b8c5de}
+.cta-caja a{color:#f5d77a}
+.cta-caja ul{margin:0 0 16px;padding-left:20px;color:#b8c5de}
+.cta-bt{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border:0;border-radius:12px;
+  background:#f5d77a;color:#1a1300;font:inherit;font-weight:700;margin:8px 0;cursor:pointer}
+.cta-bt.google{background:#fff;color:#1f1f1f}
+.cta-bt.linea{background:transparent;color:#f8fafc;border:1px solid #3a5698}
+.cta-bt.peligro{background:transparent;color:#ff9ba1;border:1px solid #8b3a45}
+.cta-bt:disabled{opacity:.45;cursor:default}
+.cta-bt:focus-visible,.cta-caja input:focus-visible,.cta-caja textarea:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
+.cta-check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
+.cta-check input{width:22px;height:22px;flex:0 0 auto;margin:1px 0 0;padding:0;accent-color:#f5d77a}
+.cta-caja textarea{width:100%;min-height:120px;border-radius:12px;border:1px solid #3a5698;background:#081127;color:#f8fafc;font:inherit;padding:12px;box-sizing:border-box}
+.cta-error{color:#ff9ba1;min-height:1.5em;margin-top:8px}
+.cta-caja svg{width:20px;height:20px;flex:0 0 auto}
