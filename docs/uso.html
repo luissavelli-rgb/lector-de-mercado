@@ -58,8 +58,8 @@ const q = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const NOMBRES = {inicio: "Inicio", mercados: "Mercados", proximas: "Próximas", estrategias: "Estrategias", estrategia: "Una estrategia",
   eficiencia: "Eficiencia", descubrimientos: "Descubrimientos", impulso: "Tengo ganas", cripto: "Fuera de horario", trades: "Trades",
-  resultados: "Resultados", aprender: "Aprender"};
-const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "eficiencia", "estrategias", "proximas", "mercados", "cripto", "descubrimientos", "impulso"];
+  resultados: "Resultados", aprender: "Aprender", ajustes: "Avisos y ajustes"};
+const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "resultados", "aprender", "ajustes"];
 const nom = s => NOMBRES[s] || s;
 const fecha = f => new Date(f).toLocaleString("es-CO", {timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
 const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;

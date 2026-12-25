@@ -167,12 +167,13 @@ async function mandar() {
   try { await rpc("registrar_uso", {lista: lote}); }
   catch (e) { if (!e.code) cola = lote.concat(cola).slice(-200); }   // sin red: se reintenta; si el servidor lo rechazó, no
 }
+const IGUALES = {eficiencia: "resultados", impulso: "inicio"};      // direcciones viejas de la misma pantalla
 function anotarPantalla() {
   const [s, id] = ruta();
   // de una señal o un trade solo se anota la estrategia, no cuál operación fue
   if (id && s === "senal") api.evento("senal", id.split("|")[0]);
   else if (id && s === "trades") api.evento("trade", id.split("|")[0]);
-  else api.evento("seccion", s);
+  else api.evento("seccion", IGUALES[s] || s);
 }
 function anotarEntrada() {
   api.evento("entrada");
