@@ -1,0 +1,36 @@
+name: Investigación cripto con vencimientos de Exnova
+
+on:
+  push:
+    branches: [claude/project-thread-ahq0ps]
+    paths: [investigacion/cripto_venc.py, .github/workflows/cripto_venc.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  investigar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: dia
+        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: datos_cache
+          key: cripto1m-${{ steps.dia.outputs.hoy }}
+      - run: python investigacion/cripto_venc.py 300
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add investigacion/cripto_venc_resultados.md
+          git commit -q -m "Resultados: cripto con vencimientos de Exnova" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME} || true
+          git push origin HEAD:${GITHUB_REF_NAME}
