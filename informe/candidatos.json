@@ -34,5 +34,41 @@
   "visto": "2026-12-24T00:13:19Z",
   "al_verlo_n": 15,
   "al_verlo_pct": 93.3
+ },
+ {
+  "mercado": "EUR/USD",
+  "slot": "07:20",
+  "min": 5,
+  "dir": "PUT",
+  "visto": "2026-12-26T11:48:55Z",
+  "al_verlo_n": 15,
+  "al_verlo_pct": 86.7
+ },
+ {
+  "mercado": "EUR/JPY",
+  "slot": "06:45",
+  "min": 15,
+  "dir": "CALL",
+  "visto": "2026-12-26T11:48:55Z",
+  "al_verlo_n": 15,
+  "al_verlo_pct": 86.7
+ },
+ {
+  "mercado": "EUR/USD",
+  "slot": "06:20",
+  "min": 15,
+  "dir": "PUT",
+  "visto": "2026-12-26T11:48:55Z",
+  "al_verlo_n": 15,
+  "al_verlo_pct": 80.0
+ },
+ {
+  "mercado": "EUR/USD",
+  "slot": "07:15",
+  "min": 15,
+  "dir": "PUT",
+  "visto": "2026-12-26T11:48:55Z",
+  "al_verlo_n": 15,
+  "al_verlo_pct": 80.0
  }
 ]
