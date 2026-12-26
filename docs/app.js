@@ -859,7 +859,7 @@ function lineaItem(o, esAlerta) {
                        : `<b data-t="${T(o.entrada)}">—</b><small>para entrar</small>`;
     urge = ` data-urge="${T(o.entrada)}"`;
     if (s > 6 * 3600) cls += " gris";
-    if (o.exnova_cerrado) { cls += " gris"; t2 = "🔒 A esa hora en Exnova solo hay OTC: no se avisa · " + t2; urge = ""; }
+    if (o.exnova_cerrado) { cls += " gris"; t2 = (o.cerrado_por ? "🔒 " + esc(o.cerrado_por) + ": no se avisa · " : "🔒 A esa hora en Exnova solo hay OTC: no se avisa · ") + t2; urge = ""; }
   }
   if (o.bloqueo) { cls = "gris"; urge = ""; t2 = esc(o.bloqueo_txt || "⏸ Regla de riesgo: no se toma") + " · " + t2; }
   return `<button class="item ${cls}"${urge} data-ir="senal/${encodeURIComponent(o.id)}">
