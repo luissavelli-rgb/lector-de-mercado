@@ -38,7 +38,7 @@ from vencimientos import disponibles, elegir                       # noqa: E402
 import historial                                      # noqa: E402
 import cripto_vivo                                    # noqa: E402
 
-VERSION = "robot-v1"
+VERSION = "robot-v1.1"
 REPO = "luissavelli-rgb/lector-de-mercado"
 RAMA_DATOS = "real"
 ARCHIVO_REMOTO = "operaciones_reales.enc"
@@ -150,6 +150,7 @@ class Robot:
         self.ex = Exnova(cfg["correo"], cfg["clave"], cfg["modo"])
         self.velas = {}
         self.ultima_ronda = None
+        self.estado_mercados, self.rondas, self.senales_vistas, self.t_latido = {}, 0, 0, time.time()
         self.t_resultados = 0.0
         self.cambio = True
         self.t_subida = 0.0
@@ -245,10 +246,20 @@ class Robot:
             mercados += [(m, n, True) for m, n in CRIPTO.items()]
         grupos = {ESTRATEGIAS[x] for x in self.cfg["estrategias"]}
         entrada = pd.Timestamp(T, unit="s", tz="UTC")
+        self.rondas += 1
         for mercado, nombres, es_cripto in mercados:
             activo = next((n for n in nombres if abiertos.get("turbo", {}).get(n) or abiertos.get("binary", {}).get(n)), None)
+            estado = "abierto" if activo else "cerrado"
+            if self.estado_mercados.get(mercado) != estado:
+                n0 = activo or nombres[0]
+                log.info("%s %s en Exnova (1-5 min: %s · cada 15 min: %s)", mercado, estado.upper(),
+                         "sí" if abiertos.get("turbo", {}).get(n0) else "no", "sí" if abiertos.get("binary", {}).get(n0) else "no")
+                self.estado_mercados[mercado] = estado
             if not activo:
-                continue      # cerrado en Exnova (real): no hay nada que operar
+                if not es_cripto:
+                    continue  # forex/oro cerrado en Exnova (noches, fines de semana): no hay nada que operar
+                # cripto es 24/7: si Exnova lo muestra cerrado, igual calculo la señal y la anoto como omitida
+                activo = nombres[0]
             try:
                 m5 = self.velas_de(mercado, activo, self.ex.hora())
             except TiempoAgotado:
@@ -262,6 +273,7 @@ class Robot:
             if es_cripto:
                 for cierre, dirc, precio in cripto_vivo.senales(m5):
                     if cierre == entrada:
+                        self.senales_vistas += 1
                         self.intentar(T, mercado, activo, GRUPO_CRIPTO, f"🌙 {mercado} · rompe 5 h → regreso", dirc,
                                       cripto_vivo.VENC, precio, m5.index[-1], abiertos, pagos)
             else:
@@ -269,6 +281,7 @@ class Robot:
                 if s.empty:
                     continue
                 for r in s[(s.entrada == entrada) & s.grupo.isin(grupos)].itertuples():
+                    self.senales_vistas += 1
                     self.intentar(T, mercado, activo, r.grupo, r.patron, r.dir, int(r.min), float(r.precio_entrada), r.vela,
                                   abiertos, pagos)
 
@@ -447,6 +460,8 @@ class Robot:
                  ",".join(self.cfg["estrategias"]), " + cripto" if self.cfg["cripto"] else "")
         self.subir(forzar=True)
         t_saldo = time.time()
+        self.rondas = self.senales_vistas = 0
+        self.t_latido = time.time()
         while True:
             if not self.ex.conectado():
                 log.warning("Se cayó la conexión con Exnova; reconecto.")
@@ -475,6 +490,12 @@ class Robot:
                 raise
             except Exception:
                 log.exception("Error leyendo resultados (sigo)")
+            if time.time() - self.t_latido > 3600:
+                abiertos = [m for m, e in self.estado_mercados.items() if e == "abierto"]
+                log.info("💓 Sigo vivo · última hora: %d rondas, %d señales · abiertos en Exnova: %s",
+                         self.rondas, self.senales_vistas, ", ".join(abiertos) or "ninguno")
+                self.rondas = self.senales_vistas = 0
+                self.t_latido = time.time()
             if time.time() - t_saldo > 300:
                 self.saldo, t_saldo = self.ex.saldo(), time.time()
             self.subir()
