@@ -38,7 +38,7 @@ from vencimientos import disponibles, elegir                       # noqa: E402
 import historial                                      # noqa: E402
 import cripto_vivo                                    # noqa: E402
 
-VERSION = "robot-v1.1"
+VERSION = "robot-v1.2"
 REPO = "luissavelli-rgb/lector-de-mercado"
 RAMA_DATOS = "real"
 ARCHIVO_REMOTO = "operaciones_reales.enc"
@@ -303,6 +303,8 @@ class Robot:
              "grupo": grupo, "patron": patron, "dir": dirc, "min": int(mins), "monto": self.cfg["monto"],
              "moneda": self.moneda, "solicitada": iso(T), "vence": iso(vence), "precio_senal": precio,
              "estado": "omitida", "motivo": "", "version": VERSION}
+        if self.cfg["modo"] == "PRACTICE":      # solo se anota para medirlo (multitud.py); no cambia ninguna decisión
+            f["multitud"] = self.ex.multitud(activo)
         hoy = self.hoy(ahora)
         # pérdida del día contando lo que ya está en juego: si todas las abiertas salieran mal, ¿pasaría el límite?
         perdido = -sum(x.get("ganancia") or 0 for x in hoy if x["estado"] in ("gano", "perdio", "empate"))
@@ -497,10 +499,16 @@ class Robot:
                 raise
             except Exception:
                 log.exception("Error leyendo resultados (sigo)")
+            if self.cfg["modo"] == "PRACTICE" and 60 <= ahora - T <= 240:    # lejos del cierre de vela, para no estorbar
+                self.ex.seguir_multitud([n for ns in {**ACTIVOS, **(CRIPTO if self.cfg["cripto"] else {})}.values() for n in ns])
             if time.time() - self.t_latido > 3600:
                 abiertos = [m for m, e in self.estado_mercados.items() if e == "abierto"]
                 log.info("💓 Sigo vivo · última hora: %d rondas, %d señales · abiertos en Exnova: %s",
                          self.rondas, self.senales_vistas, ", ".join(abiertos) or "ninguno")
+                if self.cfg["modo"] == "PRACTICE":
+                    gente = {m: self.ex.multitud(n[0]) for m, n in {**ACTIVOS, **CRIPTO}.items()}
+                    log.info("👥 Multitud (valor de Exnova, segundos de antigüedad): %s",
+                             {m: g for m, g in gente.items() if g} or "sin datos")
                 self.rondas = self.senales_vistas = 0
                 self.t_latido = time.time()
             if time.time() - t_saldo > 300:
