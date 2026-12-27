@@ -15,6 +15,10 @@ import pandas as pd
 log = logging.getLogger("robot")
 
 
+# tipos de opción en los que se pide el % de la multitud (nombres de la librería; el que Exnova no conozca, no llega)
+INSTRUMENTOS_MULTITUD = ("turbo-option", "binary-option", "blitz-option")
+
+
 class TiempoAgotado(Exception):
     """Exnova no respondió a tiempo. El robot se reinicia solo (iniciar_robot.bat) para no dejar hilos colgados."""
 
@@ -45,6 +49,7 @@ class Exnova:
         self.correo, self.clave, self.modo = correo, clave, modo
         self.api = None
         self._abiertos, self._pagos, self._t_info = {}, {}, 0.0
+        self._multitud_en, self._t_multitud = None, 0.0
 
     # ---------- sesión ----------
     def conectar(self, pedir_codigo=input):
@@ -107,6 +112,37 @@ class Exnova:
         df.index = pd.to_datetime(df["from"].astype("int64"), unit="s", utc=True)
         df = df.rename(columns={"max": "high", "min": "low"})[["open", "high", "low", "close"]].astype(float)
         return df[~df.index.duplicated(keep="last")].sort_index()
+
+    # ---------- multitud (qué % de los traders va a subir): SOLO se anota, nunca decide una operación ----------
+    def seguir_multitud(self, activos):
+        """Pide a Exnova el % de la multitud. Una vez por conexión; si falla, reintenta a los 10 min. Nunca lanza error."""
+        interna = getattr(self.api, "api", None)
+        if interna is None or interna is self._multitud_en or time.time() - self._t_multitud < 600:
+            return
+        self._t_multitud = time.time()
+
+        def pedir():
+            import exnovaapi.constants as OP_code
+            for activo in activos:
+                ident = OP_code.ACTIVES.get(activo)
+                for instrumento in INSTRUMENTOS_MULTITUD if ident is not None else ():
+                    interna.subscribe_Traders_mood(ident, instrumento)
+
+        try:
+            con_limite(10, pedir)
+            self._multitud_en = interna
+        except Exception as e:  # noqa: BLE001
+            log.warning("No pude pedir el %% de la multitud (el robot sigue igual): %r", e)
+
+    def multitud(self, activo):
+        """{instrumento: [valor de Exnova 0-1, segundos desde que llegó]}. Vacío si no hay dato: nunca se inventa."""
+        try:
+            import exnovaapi.constants as OP_code
+            ident, ahora = OP_code.ACTIVES.get(activo), time.time()
+            return {ins: [round(float(v), 4), round(ahora - t, 1)]
+                    for (a, ins), (v, t) in list(self.api.api.traders_mood_detalle.items()) if a == ident}
+        except Exception:  # noqa: BLE001
+            return {}
 
     # ---------- operar ----------
     def comprar(self, monto, activo, direccion, opcion, vence_ts):
