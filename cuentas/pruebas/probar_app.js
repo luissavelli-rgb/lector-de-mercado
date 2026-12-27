@@ -50,7 +50,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   assert.deepEqual(p.llamadas, []); await p.click(".google"); await p.waitForTimeout(500);
   assert.deepEqual(p.llamadas[0], ["authorize", "google"]); ok("sin sesión pide Google y no registra nada antes");
 
-  p = await abrir({invitado: false, acepto: false}); await p.waitForSelector("text=Todavía no tienes invitación"); await foto(p, "sin-invitacion");
+  p = await abrir({invitado: false, acepto: false}); await p.waitForSelector("text=Te falta el enlace de invitación"); await foto(p, "sin-invitacion");
   assert.deepEqual([...new Set(nombres(p))], ["mi_cuenta"]); ok("sin invitación no entra");
 
   p = await abrir(ANA); await p.waitForSelector(".aceptar"); await foto(p, "permiso");
@@ -68,7 +68,9 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   assert(!nombres(p).includes("leer_datos") && !nombres(p).includes("registrar_uso"));
   assert.equal(p.llamadas.find(x => x[0] === "registrarme")[1].codigo, "bueno"); assert.equal(await p.evaluate(() => localStorage.getItem("cta_codigo")), null); assert.deepEqual(p.errores, []);
   p.yo = {...p.yo, pendiente: false, invitado: true}; await p.click(".revisar"); await p.waitForFunction(() => window.Cuenta && Cuenta.yo);
-  p = await abrir(nadie, {hash: "?i=viejo"}); await p.waitForSelector("text=Este enlace ya no sirve"); await foto(p, "enlace-viejo"); ok("con el enlace pide su cuenta, espera y entra al ser aprobada; con uno viejo no");
+  p = await abrir(nadie, {hash: "?i=viejo"}); await p.waitForSelector("text=Este enlace ya no sirve"); await foto(p, "enlace-viejo"); await p.fill("#ctaEnlace", "hola que tal"); await p.click(".seguir"); await p.waitForSelector("text=Ese no parece el enlace");
+  await p.fill("#ctaEnlace", "Entra aquí: https://luissavelli-rgb.github.io/lector-de-mercado/?i=bueno"); await p.click(".seguir"); await p.waitForSelector("#ctaUsuario");
+  ok("con el enlace pide su cuenta, espera y entra al ser aprobada; con uno viejo no");
   p = previa;
 
   await p.evaluate(() => { location.hash = "#trades"; }); await p.waitForTimeout(100);
