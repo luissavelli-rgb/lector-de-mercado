@@ -115,6 +115,7 @@ class ExnovaAPI(object):  # pylint: disable=too-many-instance-attributes
     buy_id = None
     buy_order_id = None
     traders_mood = {}  # get hight(put) %
+    traders_mood_detalle = {}  # lector-de-mercado: (activo, instrumento) -> (valor, hora en que llegó)
     technical_indicators = {}
     order_data = None
     positions = None

@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from datos import MERCADOS, velas_5m, mercado_abierto, horario_sesiones, SESIONES_POR_MERCADO
+from datos import MERCADOS, velas_5m, mercado_abierto, festivo, horario_sesiones, SESIONES_POR_MERCADO
 from horarios import proximos, HORARIOS, ANTES, por_que_horario, NOTAS
 from lectura import zonas_entrada, radar_mercado
 import rebote15
@@ -238,18 +238,29 @@ def recientes(previas: list, als: list, prox: list, ahora: pd.Timestamp) -> list
     return list(d.values())
 
 
+SIN_PRECIO_MIN = 30   # si la última vela de un mercado tiene más de 30 min, ese mercado está quieto (festivo, cierre raro)
+
+
+def sin_precio(df, ahora: pd.Timestamp) -> bool:
+    return df is None or not len(df) or df.index[-1] < ahora - pd.Timedelta(minutes=SIN_PRECIO_MIN)
+
+
 def estado(m5s: dict, ahora: pd.Timestamp, previas: list = ()) -> dict:
     abierto = bool(mercado_abierto(ahora))
+    quietos = {m for m in MERCADOS if sin_precio(m5s.get(m), ahora)} if abierto else set()
+    if quietos:
+        print("  sin precio reciente:", ", ".join(sorted(quietos)))
     ses = horario_sesiones(ahora)
     abiertas = {n for n, a, c, ab in ses if ab}
     mercados = []
     for m in MERCADOS:
         df = m5s.get(m)
         fila = {"nombre": m, "dec": _dec(m), "sesiones": SESIONES_POR_MERCADO[m],
-                "se_mueve": abierto and bool(set(SESIONES_POR_MERCADO[m]) & abiertas)}
+                "se_mueve": abierto and m not in quietos and bool(set(SESIONES_POR_MERCADO[m]) & abiertas),
+                "sin_precio": m in quietos}
         ex = exnova.estado(m, ahora)
         fila["exnova"] = ex
-        fila["operable"] = abierto and ex["abierto"]          # se puede abrir en Exnova (real, no OTC)
+        fila["operable"] = abierto and m not in quietos and ex["abierto"]          # se puede abrir en Exnova (real, no OTC)
         if df is not None and len(df) > 60:
             piso, techo = niveles(df)
             hoy = df[df.index >= ahora.normalize()]
@@ -262,14 +273,19 @@ def estado(m5s: dict, ahora: pd.Timestamp, previas: list = ()) -> dict:
     prox = []
     for h in proximos(ahora, horas=36):
         t1, t2, t3 = por_que_horario(h["mercado"], h["slot"], h["min"], h["dir"], h["n"], h["win"], h["meses"])
+        # festivo ese día, o el mercado lleva >30 min sin precio y la entrada es en la próxima hora: no se avisa
+        cerrado_por = ("Festivo: el mercado real no opera hoy" if festivo(h["entrada"]) else
+                       "El mercado lleva más de 30 min sin precio" if h["mercado"] in quietos
+                       and h["entrada"] <= ahora + pd.Timedelta(minutes=60) else None)
         prox.append({"id": f"hor|{h['mercado']}|{h['slot']}|{h['entrada'].date()}", "estrategia": "hor", "mercado": h["mercado"],
                      "dir": h["dir"], "min": h["min"], "pct": h["antes"][0] if h["antes"] else h["win"],
                      "n": h["antes"][1] if h["antes"] else h["n"], "pct_estudio": h["win"], "meses": h["meses"], "slot": h["slot"],
                      "probado": h["probado"],
                      "vela": _iso(h["vela"]), "entrada": _iso(h["entrada"]), "vence": _iso(h["vence"]),
-                     "exnova_cerrado": not exnova.abierto(h["mercado"], h["entrada"]),
+                     "exnova_cerrado": bool(cerrado_por) or not exnova.abierto(h["mercado"], h["entrada"]),
+                     "cerrado_por": cerrado_por,
                      "por_que": [t1, t2, t3], "nota": NOTAS.get(h["mercado"], "")})
-    als = [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora)] if abierto else []
+    als = [a for a in alertas(m5s, ahora) if exnova.abierto(a["mercado"], ahora) and a["mercado"] not in quietos] if abierto else []
     # Regla de riesgo (riesgo.py) apagada el 18 dic 2026 a pedido de la usuaria: se avisan todas las señales
     # de las 4 estrategias probadas. Para volver a encenderla: USAR_REGLA_RIESGO = True.
     reg = None

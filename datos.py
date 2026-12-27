@@ -37,9 +37,19 @@ def noticias():
         return None
 
 
+FESTIVOS = {(12, 25), (1, 1)}   # Navidad y Año Nuevo: el mercado real de divisas y oro no opera (día de Nueva York)
+
+
+def festivo(ahora=None) -> bool:
+    ny = pd.Timestamp(ahora or datetime.now(timezone.utc)).tz_convert("America/New_York")
+    return (ny.month, ny.day) in FESTIVOS
+
+
 def mercado_abierto(ahora=None):
-    """El mercado real de divisas cierra del viernes 5 p.m. al domingo 5 p.m. (hora de Nueva York)."""
+    """El mercado real de divisas cierra del viernes 5 p.m. al domingo 5 p.m. (hora de Nueva York) y en los festivos."""
     ahora = ahora or datetime.now(timezone.utc)
+    if festivo(ahora):
+        return False
     ny = pd.Timestamp(ahora).tz_convert("America/New_York")
     if ny.day_of_week == 5:
         return False
