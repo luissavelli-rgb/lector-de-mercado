@@ -275,7 +275,7 @@ class Robot:
                     if cierre == entrada:
                         self.senales_vistas += 1
                         self.intentar(T, mercado, activo, GRUPO_CRIPTO, f"🌙 {mercado} · rompe 5 h → regreso", dirc,
-                                      cripto_vivo.VENC, precio, m5.index[-1], abiertos, pagos)
+                                      self.venc_cripto(T), precio, m5.index[-1], abiertos, pagos)
             else:
                 s = historial.senales(m5, mercado)
                 if s.empty:
@@ -284,6 +284,13 @@ class Robot:
                     self.senales_vistas += 1
                     self.intentar(T, mercado, activo, r.grupo, r.patron, r.dir, int(r.min), float(r.precio_entrada), r.vela,
                                   abiertos, pagos)
+
+    @staticmethod
+    def venc_cripto(T: int) -> int:
+        """🌙 cripto: la marca de Exnova (:00/:15/:30/:45) más cercana a 10 min o más → 10, 15 o 20 min.
+        Probado en investigacion/cripto_venc_resultados.md: 58.4% en los meses que la regla no vio (igual que 10 min
+        exactos), y así se puede operar cada señal, no 1 de cada 3. Aprobado por el dueño para la demo (26 dic)."""
+        return int(((T + 600 + 899) // 900 * 900 - T) // 60)
 
     def intentar(self, T, mercado, activo, grupo, patron, dirc, mins, precio, vela, abiertos, pagos):
         clave = f"{mercado}|{pd.Timestamp(vela).strftime('%Y-%m-%dT%H:%MZ')}|{patron}|{dirc}|{int(mins)}"
