@@ -14,7 +14,7 @@ body{margin:0;background:#0a1630;color:#f8fafc;font:16px/1.5 system-ui,-apple-sy
 main{max-width:760px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 60px}
 a{color:#f5d77a}h1{font-size:1.6rem;margin:12px 0 14px}h2{font-size:1.15rem;margin:36px 0 4px}
 .nota{color:#b8c5de;font-size:.92rem;margin:0 0 12px}
-.rango{display:flex;gap:8px}.rango button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3a5698;background:none;color:#f8fafc;font:inherit}
+.rango{display:flex;gap:8px;margin-top:20px}.rango button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3a5698;background:none;color:#f8fafc;font:inherit}
 .rango button[aria-pressed=true]{background:#f8fafc;color:#0a1630;font-weight:700}
 .cifras{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0 0;padding:16px 0;border-block:1px solid #25407e}
 .cifras b{display:block;font-size:2rem;line-height:1.1}.cifras span{color:#b8c5de;font-size:.88rem}
@@ -24,28 +24,37 @@ a{color:#f5d77a}h1{font-size:1.6rem;margin:12px 0 14px}h2{font-size:1.15rem;marg
 .persona{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #25407e}
 .persona div{min-width:0}.persona b{overflow-wrap:anywhere}.persona small{display:block;color:#b8c5de;font-size:.88rem;overflow-wrap:anywhere}
 .persona button{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #3a5698;background:none;color:#f8fafc;font:inherit}
+.persona .dos{display:flex;gap:8px;flex:0 0 auto}.persona .si{background:#f5d77a;color:#1a1300;border-color:#f5d77a;font-weight:700}
 form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 form label{font-size:.88rem;color:#b8c5de}form input{display:block;width:100%;min-height:46px;margin-top:4px;border-radius:10px;border:1px solid #3a5698;background:#081127;color:#f8fafc;font:inherit;padding:0 12px}
 form button{grid-column:1/-1;min-height:48px;border:0;border-radius:12px;background:#f5d77a;color:#1a1300;font:inherit;font-weight:700}
 button{cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
 blockquote{margin:0;padding:12px 0;border-bottom:1px solid #25407e;white-space:pre-wrap;overflow-wrap:anywhere}blockquote small{display:block;color:#b8c5de}
-#aviso{min-height:1.5em}
-@media(max-width:480px){form{grid-template-columns:1fr}}
+.aviso{min-height:1.5em}
+#enlace{display:grid;grid-template-columns:1fr 1fr;gap:10px}#enlace input{grid-column:1/-1;min-height:46px;border-radius:10px;border:1px solid #3a5698;background:#081127;color:#f8fafc;font:inherit;padding:0 12px;min-width:0}
+#enlace button{min-height:48px;border-radius:12px;font:inherit}#copiar{grid-column:1/-1;border:0;background:#f5d77a;color:#1a1300;font-weight:700}
+#enlace .sec{border:1px solid #3a5698;background:none;color:#f8fafc}#enlace.apagado #enlaceUrl,#enlace.apagado #copiar{display:none}
+@media(max-width:480px){.pide{flex-direction:column;align-items:stretch}.persona .dos button{flex:1}form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main hidden>
   <a href="./">‹ Volver a la app</a>
   <h1>Uso de la app</h1>
+  <div id="solicitudes"></div><div id="avisoSol" role="status"></div>
   <div class="rango" role="group" aria-label="Periodo"><button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button></div>
   <div class="cifras" id="cifras"></div>
   <h2>Qué secciones usan</h2><p class="nota">Personas que abrieron cada una. Las que nadie abre salen en cero.</p><div id="secciones"></div>
   <h2>Dónde terminan la visita</h2><p class="nota">La última sección que vieron antes de irse.</p><div id="salidas"></div>
   <h2>Qué les confundió</h2><div id="comentarios"></div>
-  <h2>Personas invitadas</h2><p class="nota">Solo entran estos correos. Tu propio uso no cuenta en los números de arriba.</p>
+  <h2>Enlace para invitar</h2><p class="nota" id="enlaceNota"></p>
+  <div id="enlace"><input id="enlaceUrl" readonly aria-label="Enlace para invitar"><button id="copiar">Copiar enlace</button>
+    <button class="sec" id="cambiar">Crear uno nuevo</button><button class="sec" id="prender"></button></div>
+  <div id="avisoEnlace" class="aviso" role="status"></div>
+  <h2>Personas con cuenta</h2><p class="nota">Tu propio uso no cuenta en los números de arriba. También puedes dar acceso a un correo sin enviar el enlace.</p>
   <form id="invitar"><label>Correo de Google<input name="correo" type="email" required autocomplete="off"></label>
     <label>Nombre<input name="nombre" maxlength="80" autocomplete="off"></label><button>Invitar</button></form>
-  <div id="aviso" role="status"></div>
+  <div id="aviso" class="aviso" role="status"></div>
   <div id="personas"></div>
 </main>
 <script>window.CUENTA_SIN_MEDIR = true;</script>
@@ -58,8 +67,8 @@ const q = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const NOMBRES = {inicio: "Inicio", mercados: "Mercados", proximas: "Próximas", estrategias: "Estrategias", estrategia: "Una estrategia",
   eficiencia: "Eficiencia", descubrimientos: "Descubrimientos", impulso: "Tengo ganas", cripto: "Fuera de horario", trades: "Trades",
-  resultados: "Resultados", aprender: "Aprender"};
-const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "eficiencia", "estrategias", "proximas", "mercados", "cripto", "descubrimientos", "impulso"];
+  resultados: "Resultados", aprender: "Aprender", ajustes: "Avisos y ajustes"};
+const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "resultados", "aprender", "ajustes"];
 const nom = s => NOMBRES[s] || s;
 const fecha = f => new Date(f).toLocaleString("es-CO", {timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
 const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -84,25 +93,51 @@ async function pintar() {
   q("salidas").innerHTML = u.salidas.length ? barras(u.salidas, x => x.veces, x => pl(x.veces, "visita", "visitas")) : '<p class="nota">Todavía no hay visitas.</p>';
   q("comentarios").innerHTML = u.comentarios.length ? u.comentarios.map(c => `<blockquote>${esc(c.texto)}<small>${esc(c.nombre)}, en ${esc(nom(c.pantalla))}, ${fecha(c.cuando)}</small></blockquote>`).join("")
     : '<p class="nota">Nadie ha escrito todavía.</p>';
-  q("personas").innerHTML = u.personas.map(p => `<div class="persona"><div><b>${esc(p.nombre || p.correo)}</b><small>${esc(p.correo)}</small>
+  const piden = u.personas.filter(p => p.pendiente);
+  q("solicitudes").innerHTML = piden.length ? `<h2>Por aprobar</h2><p class="nota">Les dijimos que tendrán respuesta en un máximo de 24 horas.</p>` + piden.map(p => `<div class="persona pide"><div><b>${esc(p.usuario)}</b>
+    <small>${esc(p.nombre ? `${p.nombre} · ${p.correo}` : p.correo)}</small><small>Lo pidió: ${fecha(p.pidio)}</small></div>
+    <div class="dos"><button class="si" data-correo="${esc(p.correo)}" data-accion="aprobar">Aprobar</button><button data-correo="${esc(p.correo)}" data-accion="rechazar">Rechazar</button></div></div>`).join("") : "";
+  q("personas").innerHTML = u.personas.filter(p => !p.pendiente).map(p => `<div class="persona"><div><b>${esc(p.usuario || p.nombre || p.correo)}</b><small>${esc(p.usuario && p.nombre ? `${p.nombre} · ${p.correo}` : p.correo)}</small>
     <small>${!p.activo ? "Sin acceso" : !p.entro ? "Todavía no ha entrado" : p.es_admin ? "Administra la app" : p.ultima ? `Última vez: ${fecha(p.ultima)} · ${pl(p.dias, "día", "días")} con uso, ${pl(p.senales, "señal abierta", "señales abiertas")}, ${pl(p.trades, "trade abierto", "trades abiertos")}` : "Entró, pero no ha aceptado o no tiene uso"}</small></div>
     ${p.es_admin ? "" : `<button data-correo="${esc(p.correo)}" data-accion="${p.activo ? "quitar" : "volver"}">${p.activo ? "Quitar" : "Invitar de nuevo"}</button>`}</div>`).join("");
 }
-async function hacer(nombre, datos, bien) {
-  try { await Cuenta.rpc(nombre, datos); q("aviso").textContent = bien; await pintar(); return true; }
-  catch (e) { q("aviso").textContent = "No se pudo guardar. Revisa el correo y tu internet."; return false; }
+async function hacer(nombre, datos, bien, donde = "aviso") {
+  try { await Cuenta.rpc(nombre, datos); q(donde).textContent = bien; await pintar(); return true; }
+  catch (e) { q(donde).textContent = "No se pudo guardar. Revisa el correo y tu internet."; return false; }
 }
 document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { dias = +b.dataset.d; pintar(); });
 q("invitar").onsubmit = async e => {
   e.preventDefault(); const f = e.target, correo = f.correo.value.trim();
   if (await hacer("invitar", {correo_nuevo: correo, nombre_nuevo: f.nombre.value}, `${correo} ya puede entrar. Envíale tú el enlace de la app.`)) f.reset();
 };
-q("personas").onclick = e => {
+q("personas").onclick = q("solicitudes").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const c = b.dataset.correo;
-  if (b.dataset.accion === "quitar") hacer("quitar_invitacion", {correo_fuera: c}, `${c} ya no puede entrar.`);
+  if (b.dataset.accion === "aprobar") hacer("invitar", {correo_nuevo: c, nombre_nuevo: ""}, `${c} ya puede entrar.`, "avisoSol");
+  else if (b.dataset.accion === "rechazar") hacer("quitar_invitacion", {correo_fuera: c}, `Rechazaste a ${c}. No puede entrar.`, "avisoSol");
+  else if (b.dataset.accion === "quitar") hacer("quitar_invitacion", {correo_fuera: c}, `${c} ya no puede entrar.`);
   else hacer("invitar", {correo_nuevo: c, nombre_nuevo: ""}, `${c} puede entrar otra vez.`);
 };
+// ---------- enlace para que la gente se registre sola ----------
+function verEnlace(x) {
+  q("enlace").classList.toggle("apagado", !x.activo);
+  q("enlaceUrl").value = `${new URL("./", location.href).href}?i=${x.codigo}`;
+  q("enlaceNota").textContent = x.activo ? "Quien lo abra puede pedir su cuenta con Google y elegir su nombre de usuario. Nadie entra hasta que lo apruebes aquí."
+    : "El enlace está apagado: nadie nuevo puede registrarse. Quienes ya tienen cuenta siguen entrando.";
+  q("prender").textContent = x.activo ? "Apagar enlace" : "Encender enlace";
+  q("prender").dataset.accion = x.activo ? "apagar" : "encender";
+}
+async function enlace(accion, bien) {
+  try { verEnlace(await Cuenta.rpc("enlace", {accion})); q("avisoEnlace").textContent = bien; }
+  catch (e) { q("avisoEnlace").textContent = "No se pudo. Revisa tu internet."; }
+}
+q("copiar").onclick = async () => {
+  try { await navigator.clipboard.writeText(q("enlaceUrl").value); q("avisoEnlace").textContent = "Enlace copiado."; }
+  catch (e) { q("enlaceUrl").select(); q("avisoEnlace").textContent = "Mantén presionado el enlace para copiarlo."; }
+};
+q("cambiar").onclick = () => enlace("cambiar", "Listo. El enlace anterior ya no sirve.");
+q("prender").onclick = e => enlace(e.currentTarget.dataset.accion, "");
+enlace("ver", "");
 pintar();
 })();
 </script>

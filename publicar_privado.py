@@ -1,4 +1,4 @@
-"""Sube los datos en vivo a Supabase, donde solo los leen las personas invitadas.
+"""Sube los datos en vivo a Supabase, donde solo los leen las personas con cuenta, y avisa si alguien pidió entrar.
 
 Uso: python publicar_privado.py est/estado.json est/cripto.json ...
 Sin los secretos SUPABASE_URL y SUPABASE_SECRET_KEY no hace nada."""
@@ -15,7 +15,21 @@ def pedir(url, llave, ruta, cuerpo, extra=None):
         cab["Authorization"] = f"Bearer {llave}"
     req = urllib.request.Request(url.rstrip("/") + "/rest/v1/" + ruta, json.dumps(cuerpo).encode(), cab, method="POST")
     with urllib.request.urlopen(req, timeout=20) as r:
-        r.read()
+        texto = r.read()
+    return json.loads(texto) if texto else None
+
+
+def avisar_solicitudes(url, llave):
+    """Avisa al teléfono de quien administra que alguien pidió su cuenta. El aviso no lleva nombres ni correos."""
+    n = pedir(url, llave, "rpc/solicitudes_nuevas", {})
+    clave = os.environ.get("ONESIGNAL_KEY")
+    if not n or not clave:
+        return
+    import notify
+    titulo = "👤 Una persona pide entrar" if n == 1 else f"👤 {n} personas piden entrar"
+    if notify.enviar(clave, titulo, "Toca para aprobar o rechazar. Espera respuesta en 24 horas.", "solicitudes", ttl=86400, dato="solicitud",
+                     filtros=[{"field": "tag", "key": "admin", "relation": "=", "value": "1"}], url=notify.URL_APP + "uso.html"):
+        pedir(url, llave, "rpc/solicitudes_nuevas", {"marcar": True})
 
 
 def main(rutas):
@@ -33,6 +47,7 @@ def main(rutas):
     if filas:
         pedir(url, llave, "datos_vivos?on_conflict=archivo", filas, {"Prefer": "resolution=merge-duplicates,return=minimal"})
     pedir(url, llave, "rpc/borrar_viejo", {})
+    avisar_solicitudes(url, llave)
     print(f"privado: {len(filas)} archivos")
     return 0
 

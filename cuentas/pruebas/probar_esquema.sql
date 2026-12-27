@@ -13,13 +13,14 @@ begin if a is distinct from b then raise exception '%: % <> %', que, a, b; end i
 create function pg_temp.soy(n int) returns void language sql as $$
   select set_config('request.jwt.claim.sub', case when n = 0 then '' else '00000000-0000-0000-0000-00000000000' || n end, false) $$;
 
-insert into auth.users select ('00000000-0000-0000-0000-00000000000' || n)::uuid from generate_series(1, 5) n;
+insert into auth.users select ('00000000-0000-0000-0000-00000000000' || n)::uuid from generate_series(1, 6) n;
 insert into auth.identities values
  ('00000000-0000-0000-0000-000000000001', 'google', '{"email":"Admin@x.co","email_verified":true}'),
  ('00000000-0000-0000-0000-000000000002', 'google', '{"email":"ana@x.co","email_verified":true}'),
  ('00000000-0000-0000-0000-000000000003', 'google', '{"email":"extrana@x.co","email_verified":true}'),
  ('00000000-0000-0000-0000-000000000004', 'email',  '{"email":"ana@x.co","email_verified":true}'),   -- se hace pasar por Ana
- ('00000000-0000-0000-0000-000000000005', 'google', '{"email":"beto@x.co","email_verified":true}');
+ ('00000000-0000-0000-0000-000000000005', 'google', '{"email":"beto@x.co","email_verified":true}'),
+ ('00000000-0000-0000-0000-000000000006', 'google', '{"email":"caro@x.co","email_verified":true,"full_name":"Caro Ruiz"}');
 insert into invitados (correo, nombre, es_admin) values ('admin@x.co', 'Admin', true);
 insert into datos_vivos values ('estado.json', '{"a":1}');
 
@@ -31,16 +32,16 @@ set role authenticated;
 select pg_temp.soy(3);
 select pg_temp.igual(mi_cuenta()->>'invitado', 'false', 'extraña no invitada');
 select pg_temp.falla('select leer_datos(''estado.json'')', 'sin_invitacion');
-select pg_temp.falla('select aceptar_politica(''2026-12-24'', true)', 'sin_invitacion');
+select pg_temp.falla('select aceptar_politica(''2026-12-27'', true)', 'sin_invitacion');
 select pg_temp.falla('select * from invitados', 'permission denied');
 select pg_temp.falla('select * from eventos', 'permission denied');
 select pg_temp.falla('insert into datos_vivos values (''x'', ''1'')', 'permission denied');
 select pg_temp.falla('select interno.acepto()', 'permission denied');
 select pg_temp.soy(1);
 select pg_temp.falla('select resumen_uso(30)', 'falta_permiso');
-select pg_temp.falla('select aceptar_politica(''2026-12-24'', false)', 'mayor_de_edad');
+select pg_temp.falla('select aceptar_politica(''2026-12-27'', false)', 'mayor_de_edad');
 select pg_temp.falla('select aceptar_politica(''2020'', true)', 'version_vieja');
-select aceptar_politica('2026-12-24', true);
+select aceptar_politica('2026-12-27', true);
 select invitar(' Ana@X.co ', 'Ana'), invitar('beto@x.co', 'Beto');
 select pg_temp.falla('select invitar(''sincorreo'', '''')', 'check');
 select pg_temp.falla('select quitar_invitacion(''ADMIN@x.co'')', 'eres_tu');
@@ -48,7 +49,7 @@ select pg_temp.soy(4);
 select pg_temp.igual(mi_cuenta()->>'invitado', 'false', 'correo de Ana sin Google no entra');
 select pg_temp.soy(2);
 select pg_temp.falla('select leer_datos(''estado.json'')', 'falta_permiso');
-select aceptar_politica('2026-12-24', true);
+select aceptar_politica('2026-12-27', true);
 select pg_temp.igual(leer_datos('estado.json')->'contenido'->>'a', '1', 'Ana lee los datos');
 select pg_temp.igual(leer_datos('estado.json', (leer_datos('estado.json')->>'actualizado')::timestamptz)->>'contenido', null, 'sin cambios no repite el contenido');
 select pg_temp.falla('select borrar_viejo()', 'permission denied');
@@ -89,4 +90,58 @@ select pg_temp.igual((select count(*) from eventos where usuario::text like '%2'
   pg_temp.igual((select count(*) from comentarios), 0::bigint, 'comentarios borrados'),
   pg_temp.igual((select count(*) from eventos where detalle = 'viejo'), 0::bigint, 'más de 12 meses borrado'),
   pg_temp.igual((select count(*) from invitados where correo = 'ana@x.co'), 0::bigint, 'su correo también se borra');
+
+-- enlace para registrarse
+set role anon;
+select pg_temp.falla('select registrarme(''x'', ''caro'', ''2026-12-27'', true)', 'permission denied');
+select pg_temp.falla('select enlace()', 'permission denied');
+set role authenticated;
+select pg_temp.soy(1);
+select pg_temp.igual((select mi_cuenta()->>'usuario'), null, 'la admin todavía no tiene usuario');
+select registrarme('', 'Admin', '2026-12-27', true);
+select pg_temp.igual((select mi_cuenta()->>'usuario'), 'admin', 'quien ya estaba invitado elige usuario sin enlace');
+create temp table k as select enlace()->>'codigo' c;
+select pg_temp.soy(6);
+select pg_temp.falla('select enlace()', 'sin_invitacion');
+select pg_temp.falla('select registrarme(''malo'', ''caro'', ''2026-12-27'', true)', 'sin_invitacion');
+select pg_temp.falla('select registrarme(null, ''caro'', ''2026-12-27'', true)', 'sin_invitacion');
+select pg_temp.falla(format('select registrarme(%L, ''c a'', ''2026-12-27'', true)', c), 'usuario_invalido') from k;
+select pg_temp.falla(format('select registrarme(%L, ''ADMIN'', ''2026-12-27'', true)', c), 'usuario_ocupado') from k;
+select pg_temp.falla(format('select registrarme(%L, ''caro'', ''2026-12-27'', false)', c), 'mayor_de_edad') from k;
+select pg_temp.igual(mi_cuenta()->>'invitado', 'false', 'un registro fallido no deja cuenta');
+select registrarme(c, ' Caro.R ', '2026-12-27', true) from k;
+select pg_temp.igual(mi_cuenta() - 'version', '{"invitado":false,"nombre":"","usuario":"caro.r","pendiente":true,"por_aprobar":null,"es_admin":false,"acepto":true}'::jsonb, 'Caro queda por aprobar');
+select pg_temp.falla('select leer_datos(''estado.json'')', 'sin_invitacion');
+select pg_temp.falla('select invitar(''caro@x.co'', '''')', 'sin_invitacion');
+select pg_temp.falla('select solicitudes_nuevas()', 'permission denied');
+reset role; set role service_role;
+select pg_temp.igual(solicitudes_nuevas(true), 1, 'el bot ve una solicitud'), pg_temp.igual(solicitudes_nuevas(), 0, 'no se avisa dos veces');
+reset role; set role authenticated;
+select pg_temp.soy(1);
+select pg_temp.igual(mi_cuenta()->>'por_aprobar', '1', 'la admin ve una por aprobar');
+select invitar('caro@x.co', '');
+select pg_temp.igual(mi_cuenta()->>'por_aprobar', '0', 'aprobada');
+select pg_temp.soy(6);
+select pg_temp.igual(mi_cuenta()->>'invitado', 'true', 'Caro ya entra');
+select pg_temp.igual(leer_datos('estado.json')->'contenido'->>'a', '1', 'Caro lee los datos');
+select pg_temp.falla('select enlace(''cambiar'')', 'solo_admin');
+select pg_temp.soy(4);
+select pg_temp.falla(format('select registrarme(%L, ''falsa'', ''2026-12-27'', true)', c), 'sin_invitacion') from k;
+select pg_temp.soy(1);
+select quitar_invitacion('caro@x.co');
+select pg_temp.soy(6);
+select pg_temp.igual(puedo_registrarme(c), false, 'a quien se quitó, el enlace no le devuelve el acceso') from k;
+select pg_temp.falla(format('select registrarme(%L, ''caro2'', ''2026-12-27'', true)', c), 'sin_invitacion') from k;
+select pg_temp.soy(3);
+select pg_temp.igual(puedo_registrarme(c), true, 'el enlace encendido sirve') from k;
+select pg_temp.soy(1);
+select pg_temp.igual((select enlace('apagar')->>'activo'), 'false', 'enlace apagado');
+select pg_temp.soy(3);
+select pg_temp.igual(puedo_registrarme(c), false, 'enlace apagado no registra') from k;
+select pg_temp.soy(1);
+select enlace('encender');
+select pg_temp.igual((select enlace('cambiar')->>'codigo') <> c, true, 'enlace nuevo') from k;
+select pg_temp.falla('select enlace(''otra'')', 'accion_invalida');
+select pg_temp.soy(3);
+select pg_temp.igual(puedo_registrarme(c), false, 'el enlace viejo ya no sirve') from k;
 \echo TODO BIEN

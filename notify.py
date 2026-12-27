@@ -40,11 +40,11 @@ def quienes(tipo, solo_miembros=False):
     return f
 
 
-def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None, tipo="senal", solo_miembros=False, dato=None, filtros=None):
+def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None, tipo="senal", solo_miembros=False, dato=None, filtros=None, url=None):
     body = {"app_id": APP_ID, "target_channel": "push", "filters": filtros or quienes(tipo, solo_miembros),
             "data": {"tipo": dato or (tipo if isinstance(tipo, str) else tipo[0])},
             "headings": {"en": titulo, "es": titulo}, "contents": {"en": cuerpo, "es": cuerpo},
-            "web_url": URL_APP + "#" + ruta, "ttl": ttl,
+            "web_url": url or URL_APP + "#" + ruta, "ttl": ttl,
             "chrome_web_icon": URL_APP + "icono-192.png", "chrome_web_badge": URL_APP + "insignia-96.png",
             "priority": 10,                          # prioridad alta: despierta el teléfono (Android en reposo)
             "ios_interruption_level": "time_sensitive",
