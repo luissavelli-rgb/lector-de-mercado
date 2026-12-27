@@ -18,3 +18,6 @@
 .cta-caja textarea{width:100%;min-height:120px;border-radius:12px;border:1px solid #3a5698;background:#081127;color:#f8fafc;font:inherit;padding:12px;box-sizing:border-box}
 .cta-error{color:#ff9ba1;min-height:1.5em;margin-top:8px}
 .cta-caja svg{width:20px;height:20px;flex:0 0 auto}
+.cta-campo{display:block;color:#f8fafc;font-weight:600;margin:16px 0 0}
+.cta-campo input{display:block;width:100%;min-height:50px;margin-top:6px;border-radius:12px;border:1px solid #3a5698;background:#081127;color:#f8fafc;font:inherit;padding:0 12px;box-sizing:border-box}
+.cta-caja .cta-ayuda{font-size:.9rem;margin:6px 0 20px}

@@ -58,10 +58,12 @@ function sincronizarEtiquetas() {   // la app cerrada recibe solo los tipos ence
     const poner = {}, quitar = [];
     for (const [t] of TIPOS_AV) quiere(t) ? quitar.push("no_" + t) : (poner["no_" + t] = "1");
     if (localStorage.getItem("miembro") === "1") poner.miembro = "1";
+    if (window.Cuenta && window.Cuenta.yo) window.Cuenta.yo.es_admin ? (poner.admin = "1") : quitar.push("admin");   // avisos de "alguien pide entrar"
     if (Object.keys(poner).length) OneSignal.User.addTags(poner);
     if (quitar.length) OneSignal.User.removeTags(quitar);
   } catch (x) {}
 }
+if (window.Cuenta && window.Cuenta.lista) window.Cuenta.lista.then(sincronizarEtiquetas);
 window.marcarMiembro = () => { localStorage.setItem("miembro", "1"); sincronizarEtiquetas(); };
 
 // ---------- sonidos (WebAudio, sin archivos): marimba para señales, campanitas agudas para ganadas ----------
