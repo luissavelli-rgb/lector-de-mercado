@@ -147,6 +147,9 @@ class Robot:
         self.filas = [json.loads(x) for x in self.ruta.read_text(encoding="utf-8").splitlines() if x.strip()] \
             if self.ruta.exists() else []
         self.ids = {f["id"] for f in self.filas}
+        if self.filas and (n := reparar_juntadas(self.filas)):
+            log.info("Corregí %d resultados que Exnova había juntado (mismo mercado y vencimiento)", n)
+            self.guardar()
         self.ex = Exnova(cfg["correo"], cfg["clave"], cfg["modo"])
         self.velas = {}
         self.ultima_ronda = None
@@ -394,21 +397,23 @@ class Robot:
                     f["motivo"] = "no apareció entre las cerradas de Exnova: revisar a mano"
                     self.guardar()
                 continue
-            win = str(op.get("win", "")).lower()
-            monto = float(op.get("amount", f["monto"]) or f["monto"])
-            if win == "win":
-                f["estado"], f["ganancia"] = "gano", round(float(op.get("win_amount", 0)) - monto, 4)
-            elif win == "equal":
-                f["estado"], f["ganancia"] = "empate", 0.0
-            else:
-                f["estado"], f["ganancia"] = "perdio", -monto
             f["id_exnova"] = f.get("id_exnova") or (op.get("id")[0] if isinstance(op.get("id"), list) else op.get("id"))
             f["cierre"] = _simple(op)
             # Exnova da el precio de cierre en exp_value multiplicado por 1.000.000 (3619920000 = 3619.92)
             if isinstance(op.get("exp_value"), (int, float)) and op["exp_value"] > 0:
                 f["precio_cierre"] = op["exp_value"] / 1e6
-            if not f.get("precio_apertura") and isinstance(op.get("value"), (int, float)) and op["value"] > 0:
+            if not f.get("precio_apertura") and isinstance(op.get("value"), (int, float)) and op["value"] > 0 \
+                    and int(op.get("count", 1) or 1) <= 1:
                 f["precio_apertura"] = op["value"]
+            if not resultado_propio(f):
+                win = str(op.get("win", "")).lower()
+                monto = float(op.get("amount", f["monto"]) or f["monto"])
+                if win == "win":
+                    f["estado"], f["ganancia"] = "gano", round(float(op.get("win_amount", 0)) - monto, 4)
+                elif win == "equal":
+                    f["estado"], f["ganancia"] = "empate", 0.0
+                else:
+                    f["estado"], f["ganancia"] = "perdio", -monto
             log.info("%s %s %s %s → %s (%+.2f)", "🟢" if f["estado"] == "gano" else "🔴", f["grupo"], f["mercado"], f["dir"],
                      f["estado"], f["ganancia"])
             self.guardar()
@@ -559,6 +564,38 @@ def revisar(robot: Robot, comprar=False):
             print("Resultado:", _simple(c))
             return
     print("No encontré el resultado todavía: míralo en el historial de Exnova.")
+
+
+def resultado_propio(f: dict) -> bool:
+    """Exnova junta en UNA cerrada las operaciones del mismo mercado y vencimiento (cierre.count = 2, montos sumados,
+    un solo win/loose). En ese caso cada operación se decide con SU precio de apertura contra el de cierre, y se cobra
+    su monto × su pago. Devuelve True si la resolvió así."""
+    c = f.get("cierre") or {}
+    if int(c.get("count", 1) or 1) <= 1:
+        return False
+    p0, p1, pago = f.get("precio_apertura"), f.get("precio_cierre"), f.get("pago")
+    if not (isinstance(p0, (int, float)) and isinstance(p1, (int, float)) and isinstance(pago, (int, float))):
+        return False
+    sube = f["dir"].upper() == "CALL"
+    if p1 == p0:
+        f["estado"], f["ganancia"] = "empate", 0.0
+    elif (p1 > p0) == sube:
+        f["estado"], f["ganancia"] = "gano", round(f["monto"] * pago, 4)
+    else:
+        f["estado"], f["ganancia"] = "perdio", -float(f["monto"])
+    f["resuelta_por_precio"] = True
+    return True
+
+
+def reparar_juntadas(filas: list) -> int:
+    """Corrige filas ya guardadas a las que se les dio el resultado juntado de Exnova."""
+    n = 0
+    for f in filas:
+        if f.get("estado") in ("gano", "perdio", "empate") and not f.get("resuelta_por_precio"):
+            antes = (f["estado"], f.get("ganancia"))
+            if resultado_propio(f) and antes != (f["estado"], f.get("ganancia")):
+                n += 1
+    return n
 
 
 def _simple(d):
