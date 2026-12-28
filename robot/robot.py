@@ -38,7 +38,7 @@ from vencimientos import disponibles, elegir                       # noqa: E402
 import historial                                      # noqa: E402
 import cripto_vivo                                    # noqa: E402
 
-VERSION = "robot-v1.2"
+VERSION = "robot-v1.3"
 REPO = "luissavelli-rgb/lector-de-mercado"
 RAMA_DATOS = "real"
 ARCHIVO_REMOTO = "operaciones_reales.enc"
