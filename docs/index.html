@@ -8,7 +8,8 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=32">
+<link rel="stylesheet" href="app.css?v=35">
+<link rel="stylesheet" href="cuenta.css?v=35">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -567,10 +568,27 @@ $("instalar").onclick = async () => {
 };
 $("cerrarBanner").onclick = () => { ocultar(); localStorage.setItem("sinBannerHasta", String(Date.now() + 7 * 864e5)); };
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(r => r.update()).catch(() => {});
-  // cuando sale una versión nueva, la app se recarga sola una vez
+  // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
+  // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
+  // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
+  const SW_V = "lector-v35";
+  navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
+  const versionSW = () => new Promise(fin => {
+    const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
+    if (!sw) return fin(null);
+    c.port1.onmessage = e => fin(e.data); setTimeout(() => fin(null), 2000);
+    sw.postMessage("version", [c.port2]);
+  });
+  // se recarga sola solo si el service worker nuevo es de otra versión, y una sola vez por versión
   let recargada = !navigator.serviceWorker.controller;   // primera visita: no recargar
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recargada) { recargada = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (recargada) return;
+    recargada = true;
+    versionSW().then(v => {
+      if (!v || v === SW_V || sessionStorage.getItem("recargo") === v) return;
+      sessionStorage.setItem("recargo", v); location.reload();
+    });
+  });
 }
 </script>
 <div class="toast" id="toast"></div>
@@ -598,6 +616,8 @@ if ("serviceWorker" in navigator) {
     <small>Solo educativo. No es consejo financiero.</small>
   </div>
 </div>
-<script src="app.js?v=32"></script>
+<script src="cuenta-config.js?v=35"></script>
+<script src="cuenta.js?v=35"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

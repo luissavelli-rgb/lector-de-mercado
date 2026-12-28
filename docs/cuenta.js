@@ -1,5 +1,5 @@
 "use strict";
-// Cuentas personales: entrada con Google solo para invitados, permiso de datos y registro de uso.
+// Cuentas personales: entrada con Google para quien tenga el enlace o la invitación, nombre de usuario, permiso de datos y registro de uso.
 // Se carga después de cuenta-config.js. Si la configuración está incompleta no hace nada.
 //   Cuenta.lista            promesa: se cumple cuando la persona ya puede usar la app
 //   Cuenta.leer(archivo)    datos en vivo protegidos ("estado.json", "cripto.json"…)
@@ -40,9 +40,12 @@ async function rpc(nombre, datos) {
 const recarga = () => location.reload();          // replace() con un #ancla no recargaría
 
 // ---------- entrada ----------
+// El enlace para registrarse es la dirección de la app con ?i=CODIGO. Se guarda porque Google nos saca de la página.
+const codigo = () => localStorage.getItem("cta_codigo") || "";
 function pedirEntrada(motivo) {
-  pantalla(`<h1>Entra a Lector de Mercado</h1>
-    <p>Por ahora solo entran personas invitadas. Usa la cuenta de Google con la que te invitaron.</p>
+  pantalla(`${codigo() ? `<h1>Crea tu cuenta en Lector de Mercado</h1>
+    <p>Te invitaron. Entra con tu cuenta de Google y elige tu nombre de usuario. No creas otra contraseña. Aprobamos cada cuenta en un máximo de 24 horas.</p>` : `<h1>Entra a Lector de Mercado</h1>
+    <p>Usa la cuenta de Google con la que te registraste. Si todavía no tienes cuenta, pide el enlace de invitación.</p>`}
     <button class="cta-bt google" type="button">${G} Continuar con Google</button>
     <p><a href="privacidad.html">Privacidad: qué datos guardamos</a></p>`);
   if (motivo) error(motivo);
@@ -55,34 +58,64 @@ function pedirEntrada(motivo) {
   };
 }
 function sinInvitacion(correo) {
-  pantalla(`<h1>Todavía no tienes invitación</h1>
-    <p>Entraste como <b>${esc(correo)}</b>, y ese correo no está en la lista. Pide que lo agreguen a
-    <a href="mailto:${esc(R.correo)}?subject=${encodeURIComponent("Quiero entrar a Lector de Mercado")}">${esc(R.correo)}</a>.</p>
-    <button class="cta-bt otra" type="button">Usar otra cuenta</button>
-    <button class="cta-bt linea revisar" type="button">Ya me invitaron: revisar</button>
+  const viejo = !!codigo();
+  pantalla(`<h1>${viejo ? "Este enlace ya no sirve" : "Te falta el enlace de invitación"}</h1>
+    <p>Entraste como <b>${esc(correo)}</b>, y ese correo todavía no tiene cuenta.
+      ${viejo ? "Pide uno nuevo a quien te invitó y pégalo aquí." : "Pega aquí el enlace que te enviaron para pedir tu cuenta."}</p>
+    <label class="cta-campo">Enlace de invitación<input id="ctaEnlace" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <button class="cta-bt seguir" type="button">Continuar</button>
+    <button class="cta-bt linea otra" type="button">Usar otra cuenta</button>
+    <button class="cta-bt linea revisar" type="button">Ya me aprobaron: revisar</button>
     <button class="cta-bt peligro borrar" type="button">Borrar mis datos</button>`);
+  el(".seguir").onclick = () => {
+    const t = el("#ctaEnlace").value.trim(), c = (t.match(/[?&]i=([\w-]+)/) || t.match(/^([\w-]{6,40})$/) || [])[1];
+    if (!c) return error("Ese no parece el enlace de invitación. Cópialo completo, tal como te llegó.");
+    localStorage.setItem("cta_codigo", c); recarga();
+  };
   el(".otra").onclick = salir;
   el(".revisar").onclick = recarga;
   el(".borrar").onclick = confirmarBorrado;
 }
+function esperando(yo) {
+  pantalla(`<h1>Recibimos tu solicitud, ${esc(yo.usuario)}</h1>
+    <p>Una persona la revisa. Tendrás respuesta en un máximo de 24 horas.</p>
+    <p>No te llega un correo: vuelve a abrir la app y, si ya te aprobaron, entras directo.</p>
+    <button class="cta-bt revisar" type="button">Ver si ya me aprobaron</button>
+    <button class="cta-bt linea otra" type="button">Usar otra cuenta</button>
+    <button class="cta-bt peligro borrar" type="button">Cancelar y borrar mis datos</button>`);
+  el(".revisar").onclick = recarga;
+  el(".otra").onclick = salir;
+  el(".borrar").onclick = confirmarBorrado;
+}
 function pedirPermiso(yo) {
-  pantalla(`<h1>Antes de empezar</h1>
+  pantalla(`<h1>${yo.usuario ? "Actualizamos la política de privacidad" : "Crea tu cuenta"}</h1>
+    <label class="cta-campo">Nombre de usuario<input id="ctaUsuario" value="${esc(yo.usuario || "")}" maxlength="20" autocomplete="username"
+      autocapitalize="none" spellcheck="false" aria-describedby="ctaAyuda"></label>
+    <p id="ctaAyuda" class="cta-ayuda">De 3 a 20 letras sin tilde, números, punto o guion bajo.</p>
     <p>Para darte acceso y mejorar la app guardamos:</p>
-    <ul><li>Tu nombre y correo de Google.</li>
+    <ul><li>Tu nombre y correo de Google, y tu nombre de usuario.</li>
       <li>Cuándo entras, qué secciones, señales y trades abres, y qué avisos tienes encendidos.</li>
       <li>Los comentarios que nos escribas.</li></ul>
     <p>No guardamos tu cuenta de Exnova, tu saldo ni tu ubicación. Puedes borrar todo cuando quieras en "Mi cuenta".</p>
     <label class="cta-check"><input type="checkbox" id="ctaDatos"><span>Autorizo a ${esc(R.nombre)} a usar estos datos según la
       <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
     <label class="cta-check"><input type="checkbox" id="ctaEdad"><span>Tengo 18 años o más.</span></label>
-    <button class="cta-bt aceptar" type="button" disabled>Aceptar y entrar</button>
+    <button class="cta-bt aceptar" type="button" disabled>${yo.usuario ? "Aceptar y entrar" : yo.invitado ? "Crear mi cuenta" : "Enviar solicitud"}</button>
     <button class="cta-bt linea no" type="button">No acepto</button>`);
-  const a = el("#ctaDatos"), b = el("#ctaEdad"), ok = el(".aceptar");
-  a.onchange = b.onchange = () => { ok.disabled = !(a.checked && b.checked); };
+  const a = el("#ctaDatos"), b = el("#ctaEdad"), n = el("#ctaUsuario"), ok = el(".aceptar");
+  const usuario = () => n.value.trim().toLowerCase();
+  a.onchange = b.onchange = n.oninput = () => { error(""); ok.disabled = !(a.checked && b.checked && /^[a-z0-9._]{3,20}$/.test(usuario())); };
   ok.onclick = async () => {
     ok.disabled = true;
-    try { await rpc("aceptar_politica", {version_leida: yo.version, mayor_de_edad: b.checked}); recarga(); }
-    catch (e) { ok.disabled = false; error(SIN_RED); }
+    try {
+      await rpc("registrarme", {codigo: codigo(), usuario_nuevo: usuario(), version_leida: yo.version, mayor_de_edad: b.checked});
+      localStorage.removeItem("cta_codigo"); recarga();
+    } catch (e) {
+      ok.disabled = false;
+      if (/usuario_ocupado/.test(e.message)) { error("Ese nombre de usuario ya está en uso. Prueba con otro."); n.focus(); }
+      else if (e.code === "42501" || /version_vieja/.test(e.message)) recarga();      // el enlace o la política cambió mientras tanto
+      else error(SIN_RED);
+    }
   };
   el(".no").onclick = salir;
 }
@@ -92,12 +125,12 @@ async function salir() {
   olvidar(); recarga();
 }
 function olvidar() {   // en un teléfono compartido no quedan las señales ni el código de miembros de la persona anterior
-  ["cta_yo", "estado", "codigo", "codigoReal", "miembro"].forEach(k => localStorage.removeItem(k));
+  ["cta_yo", "cta_codigo", "estado", "codigo", "codigoReal", "miembro"].forEach(k => localStorage.removeItem(k));
   sessionStorage.removeItem("codigo");
 }
 function confirmarBorrado() {
   pantalla(`<h1>¿Borrar tu cuenta?</h1>
-    <p>Se borran tu correo, tu registro de uso, tus comentarios y tu invitación. No se puede deshacer, y para volver a entrar te tendrán que invitar otra vez.</p>
+    <p>Se borran tu correo, tu registro de uso, tu nombre de usuario y tus comentarios. No se puede deshacer, y para volver a entrar necesitarás un enlace de invitación.</p>
     <button class="cta-bt peligro si" type="button">Sí, borrar todo</button>
     <button class="cta-bt linea no" type="button">Cancelar</button>`);
   el(".no").onclick = () => api.yo ? cerrar() : recarga();
@@ -116,8 +149,8 @@ function confirmarBorrado() {
 // ---------- panel ----------
 api.abrir = () => {
   if (!api.yo) return;
-  pantalla(`<h1>${esc(api.yo.nombre || "Mi cuenta")}</h1><p>${esc(api.yo.correo)}</p>
-    ${api.yo.es_admin ? '<button class="cta-bt uso" type="button">Uso de la app e invitados</button>' : ""}
+  pantalla(`<h1>${esc(api.yo.usuario || api.yo.nombre || "Mi cuenta")}</h1><p>${esc(api.yo.correo)}</p>
+    ${api.yo.es_admin ? `<button class="cta-bt uso" type="button">Uso de la app y personas${api.yo.por_aprobar ? ` (${api.yo.por_aprobar} por aprobar)` : ""}</button>` : ""}
     <button class="cta-bt linea coment" type="button">¿Qué te confundió?</button>
     <button class="cta-bt linea fuera" type="button">Cerrar sesión</button>
     <button class="cta-bt peligro borrar" type="button">Borrar mi cuenta</button>
@@ -167,12 +200,13 @@ async function mandar() {
   try { await rpc("registrar_uso", {lista: lote}); }
   catch (e) { if (!e.code) cola = lote.concat(cola).slice(-200); }   // sin red: se reintenta; si el servidor lo rechazó, no
 }
+const IGUALES = {eficiencia: "resultados", impulso: "inicio"};      // direcciones viejas de la misma pantalla
 function anotarPantalla() {
   const [s, id] = ruta();
   // de una señal o un trade solo se anota la estrategia, no cuál operación fue
   if (id && s === "senal") api.evento("senal", id.split("|")[0]);
   else if (id && s === "trades") api.evento("trade", id.split("|")[0]);
-  else api.evento("seccion", s);
+  else api.evento("seccion", IGUALES[s] || s);
 }
 function anotarEntrada() {
   api.evento("entrada");
@@ -214,6 +248,10 @@ async function arrancar() {
     sb = window.supabase.createClient(C.url, C.llave, {auth: {flowType: "pkce", detectSessionInUrl: true, persistSession: true},
       global: {fetch: (u, o = {}) => fetch(u, {...o, keepalive: String(u).includes("/rpc/registrar_uso")})}});
     const vuelve = new URLSearchParams(location.search);
+    if (vuelve.get("i")) {
+      localStorage.setItem("cta_codigo", vuelve.get("i").slice(0, 40));
+      history.replaceState(null, "", location.pathname + location.hash);
+    }
     const {data: {session}} = await sb.auth.getSession();
     if (vuelve.has("code") || vuelve.has("error")) {
       history.replaceState(null, "", location.pathname + (sessionStorage.getItem("cta_ruta") || location.hash));
@@ -223,8 +261,13 @@ async function arrancar() {
     if (!session) return pedirEntrada(vuelve.has("error") ? "No se completó la entrada con Google. Intenta de nuevo." : "");
     const yo = await rpc("mi_cuenta");
     const correo = session.user.email || "";
-    if (!yo.invitado) { olvidar(); return sinInvitacion(correo); }
-    if (!yo.acepto) return pedirPermiso(yo);
+    if (yo.pendiente) { localStorage.removeItem("cta_codigo"); return esperando(yo); }
+    if (!yo.invitado) {
+      if (codigo() && await rpc("puedo_registrarme", {codigo: codigo()})) return pedirPermiso(yo);
+      sinInvitacion(correo); return olvidar();
+    }
+    if (!yo.acepto || !yo.usuario) return pedirPermiso(yo);
+    localStorage.removeItem("cta_codigo");
     api.yo = {...yo, correo};
     cerrar(); if (!window.CUENTA_SIN_MEDIR) medir(); listo(api.yo);
   } catch (e) {

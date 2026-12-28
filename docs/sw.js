@@ -1,13 +1,15 @@
 // Notificaciones push (OneSignal). Si no carga, la app sigue funcionando igual.
 try { importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js"); } catch (e) {}
 // Guarda la página para abrirla rápido; los datos del registro siempre se piden frescos.
-const CACHE = "lector-v32";
-const ARCHIVOS = ["./", "index.html", "app.css?v=32", "app.js?v=32", "manifest.webmanifest", "icono-192.png", "icono-512.png", "apple-touch-icon.png", "insignia-96.png"];
+const CACHE = "lector-v35";
+const ARCHIVOS = ["./", "index.html", "app.css?v=35", "app.js?v=35", "cuenta.css?v=35", "cuenta-config.js?v=35", "cuenta.js?v=35", "supabase-2.121.0.js", "manifest.webmanifest", "icono-192.png", "icono-512.png", "apple-touch-icon.png", "insignia-96.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
 });
+// la página pregunta qué versión trae este service worker: solo se recarga si de verdad hay una versión nueva
+self.addEventListener("message", e => { if (e.data === "version" && e.ports && e.ports[0]) e.ports[0].postMessage(CACHE); });
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) return;            // el registro (GitHub) va directo a la red
