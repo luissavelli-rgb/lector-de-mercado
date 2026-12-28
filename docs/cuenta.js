@@ -58,12 +58,20 @@ function pedirEntrada(motivo) {
   };
 }
 function sinInvitacion(correo) {
-  pantalla(`<h1>${codigo() ? "Este enlace ya no sirve" : "Todavía no tienes invitación"}</h1>
-    <p>Entraste como <b>${esc(correo)}</b>, y ese correo no tiene cuenta. Pide un enlace de invitación a
-    <a href="mailto:${esc(R.correo)}?subject=${encodeURIComponent("Quiero entrar a Lector de Mercado")}">${esc(R.correo)}</a>.</p>
-    <button class="cta-bt otra" type="button">Usar otra cuenta</button>
-    <button class="cta-bt linea revisar" type="button">Ya me invitaron: revisar</button>
+  const viejo = !!codigo();
+  pantalla(`<h1>${viejo ? "Este enlace ya no sirve" : "Te falta el enlace de invitación"}</h1>
+    <p>Entraste como <b>${esc(correo)}</b>, y ese correo todavía no tiene cuenta.
+      ${viejo ? "Pide uno nuevo a quien te invitó y pégalo aquí." : "Pega aquí el enlace que te enviaron para pedir tu cuenta."}</p>
+    <label class="cta-campo">Enlace de invitación<input id="ctaEnlace" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <button class="cta-bt seguir" type="button">Continuar</button>
+    <button class="cta-bt linea otra" type="button">Usar otra cuenta</button>
+    <button class="cta-bt linea revisar" type="button">Ya me aprobaron: revisar</button>
     <button class="cta-bt peligro borrar" type="button">Borrar mis datos</button>`);
+  el(".seguir").onclick = () => {
+    const t = el("#ctaEnlace").value.trim(), c = (t.match(/[?&]i=([\w-]+)/) || t.match(/^([\w-]{6,40})$/) || [])[1];
+    if (!c) return error("Ese no parece el enlace de invitación. Cópialo completo, tal como te llegó.");
+    localStorage.setItem("cta_codigo", c); recarga();
+  };
   el(".otra").onclick = salir;
   el(".revisar").onclick = recarga;
   el(".borrar").onclick = confirmarBorrado;
