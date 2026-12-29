@@ -103,8 +103,10 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   const senal = {id: "gig|USD/JPY|x", estrategia: "gig", tipo: "senal", mercado: "USD/JPY", dir: "PUT", min: 30, pct: 56.6, n: 1263, precio: 1.08, vela: min(-6), hasta: min(5), texto: "x", por_que: "x"};
   const conAnalisis = {...vacio, generado: min(0), mercado_abierto: true, alertas: [senal],
     mercados: [mercado("EUR/USD"), mercado("USD/JPY"), mercado("GBP/USD", {operable: false, exnova: {abierto: false, abre: min(90)}})]};
+  const moneda = (nombre, mas) => ({...mercado(nombre), dec: 1, precio: 87000, piso: 86000, techo: 88000, atr: 90, cerca: null, ...mas});
+  const deCripto = {generado: min(0), estudio: {prueba: 58.2}, activas: [], registro: {n: 0, g: 0, ultimas: []}, monedas: [moneda("Bitcoin"), moneda("Ethereum", {precio: 87990, cerca: "techo"})]};
   const lectura = {es_grafico: true, mercado: "EUR/USD", mercado_escrito: "EUR/USD", otc: false, vela: "1 min", precio: 1.0801, se_ve: ["Viene bajando <b>x</b>.", "Las últimas velas son pequeñas."]};
-  p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {hash: "#analisis", datos: n => n === "estado.json" ? conAnalisis : null}); await p.waitForFunction(() => localStorage.getItem("estado"));
+  p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {hash: "#analisis", datos: n => ({"estado.json": conAnalisis, "cripto.json": deCripto})[n] || null}); await p.waitForFunction(() => localStorage.getItem("estado"));
   await p.evaluate(() => { const a = document.getElementById("alarma"); a.classList.remove("on"); localStorage.setItem("bienvenida", "1"); });
   assert(await p.isVisible("#tabbar [data-tab=analisis].on")); await p.waitForSelector("text=para y mira"); await foto(p, "analisis-inicio");
   assert.equal(await p.getAttribute("#anCamara", "capture"), "environment"); assert.equal(await p.getAttribute("#anGaleria", "capture"), null);
@@ -123,6 +125,8 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   t = await analizar({lectura: {...lectura, es_grafico: false}, quedan: 4}); assert(/No veo un gráfico/.test(t));
   t = await analizar({error: "limite_persona"}, 429); assert(/Ya usaste tus fotos de hoy/.test(t)); t = await analizar({}, 404); assert(/no está disponible/.test(t));
   await p.selectOption("#anMercado", "EUR/USD"); await p.waitForSelector("text=La paciencia también es operar"); assert.equal(p.llamadas.filter(x => x[0] === "leer-foto").length, 9);
+  await p.selectOption("#anMercado", "Bitcoin"); await p.waitForSelector("text=Cuando una vela de 5 min cierre por encima de"); assert(/Ahora no/.test(await dice()));
+  await p.selectOption("#anMercado", "Ethereum"); await p.waitForSelector("text=Espera: está cerca del techo");
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(p.errores, []); ok("análisis: foto, corrección, OTC, precio distinto, cerrado, límite y sin foto");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}); await p.waitForFunction(() => Cuenta.yo); await p.evaluate(() => { localStorage.setItem("codigo", "x"); Cuenta.abrir(); });
