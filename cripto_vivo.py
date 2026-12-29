@@ -25,6 +25,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+import pronostico
+
 MONEDAS = {"Bitcoin": ("BTCUSDT", "BTC-USD", 1), "Ethereum": ("ETHUSDT", "ETH-USD", 2)}   # nombre: (Binance, Coinbase, decimales)
 N = 60                 # velas de 5 min que forman el techo/piso (5 horas)
 VENC = 10              # minutos
@@ -205,6 +207,10 @@ def main():
                         "piso": round(piso, dec), "atr": round(atr, dec), "cerca": cerca, "ultima": _iso(df.index[-1] + pd.Timedelta(minutes=5)),
                         "velas": [[_iso(t), *(round(float(x), dec) for x in r)] for t, r in
                                   zip(df.index[-72:], df[["open", "high", "low", "close"]].values[-72:])]})
+        try:                                          # 📷 Análisis en vivo
+            monedas[-1]["pronostico"] = pronostico.ahora(df, nombre, EQ)
+        except Exception as ex:
+            print(f"  pronóstico {nombre}: {ex!r}")
         for o in reg["ops"]:
             if o["moneda"] == nombre and ahora - pd.Timestamp(o["vela"]) <= pd.Timedelta(minutes=VALE_MIN):
                 activas.append({**o, "hasta": _iso(pd.Timestamp(o["vela"]) + pd.Timedelta(minutes=VALE_MIN))})

@@ -14,6 +14,15 @@ Entrada con Google: quien tiene el enlace pide su cuenta y elige usuario, y una 
 
 Si cambia `docs/privacidad.html`, cambiar también `version_politica` en la tabla `ajustes`: todos vuelven a aceptar.
 
+## 📷 Análisis en vivo (leer fotos)
+La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), que comprueba la cuenta y el límite con `pedir_foto()` y le pide a Claude que diga qué mercado y qué gráfico se ven. El consejo lo arma la app con nuestras señales, y los % salen de `pronosticos.json` (`investigacion/pronostico_medir.py`; resultados en `investigacion/pronostico_resultados.md`). Sin la función encendida, la pestaña funciona eligiendo el mercado a mano.
+1. Correr `esquema.sql` y poner la versión nueva de la política: `update ajustes set valor = '2026-12-29' where clave = 'version_politica';` (hacerlo cuando `privacidad.html` ya esté publicada: todos vuelven a aceptar).
+2. En Supabase, Edge Functions > Secrets: `ANTHROPIC_API_KEY`, creada en la consola de Anthropic con un límite de gasto. Nunca va en este repositorio.
+3. Publicar la función `leer-foto` (archivos `index.ts`, `lector.ts` y `servir.ts`) con la verificación de JWT encendida.
+- Límites por día (hora de Bogotá), en la tabla `ajustes`: `fotos_por_persona` (10) y `fotos_total` (100).
+- Modelo: secreto opcional `MODELO_FOTO`; si no está, `claude-opus-5-6`.
+
 ## Pruebas
+- `deno test --allow-net --allow-env --allow-read cuentas/pruebas/probar_foto.ts`: la función de fotos, con una IA simulada.
 - `sh cuentas/pruebas/probar_esquema.sh`: permisos y funciones en un Postgres temporal.
 - `node cuentas/pruebas/probar_app.js`: pantallas en un navegador, con un Supabase simulado.

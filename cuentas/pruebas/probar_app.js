@@ -23,6 +23,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       if (r.request().method() === "OPTIONS") return r.fulfill({status: 200, headers: cors});
       if (u.pathname.includes("/authorize")) { p.llamadas.push(["authorize", u.searchParams.get("provider")]); return r.fulfill({body: "google"}); }
       const cuerpo = r.request().postDataJSON() || {}; p.llamadas.push([n, cuerpo]);
+      if (n === "leer-foto") return r.fulfill({status: p.foto[0], headers: cors, contentType: "application/json", body: JSON.stringify(p.foto[1])});
       const resp = {mi_cuenta: () => p.yo, registrarme: () => { p.yo = {...p.yo, pendiente: !p.yo.invitado, acepto: true, usuario: cuerpo.usuario_nuevo}; return null; },
         puedo_registrarme: () => cuerpo.codigo === "bueno", enlace: () => ({codigo: cuerpo.accion === "cambiar" ? "nuevo2" : "bueno", activo: cuerpo.accion !== "apagar"}),
         borrar_mi_cuenta: () => { p.yo = {invitado: false}; return null; },
@@ -93,6 +94,36 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   await p.click("[data-cuenta=abrir]"); await p.waitForSelector(".fuera"); assert.deepEqual(p.errores, []); ok("la app lee la copia privada y Mi cuenta abre desde Ajustes");
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {datos: () => null}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(500);
   assert.equal(p.publicas.length, 0); assert.deepEqual(p.errores, []); ok("sin datos todavía, espera sin pedir una copia pública");
+
+  // 📷 Análisis en vivo: la foto la lee la IA (simulada); el consejo y los % salen de nuestros datos
+  const min = n => new Date(Date.now() + n * 60e3).toISOString();
+  const fila = (m, que, sube) => ({min: m, que, lado: sube >= 50 ? "sube" : "baja", sube, baja: 99.6 - sube, margen: 1.2, n: 8123, abajo: -0.0004, arriba: 0.0005});
+  const mercado = (nombre, mas) => ({nombre, dec: 5, precio: 1.08, piso: 1.07, techo: 1.09, atr: 0.0004, operable: true, se_mueve: true, sesiones: [], exnova: {abierto: true}, velas: [],
+    pronostico: {vela: min(-6), situacion: ["sin tendencia clara", "fuerza equilibrada", "precio en medio del rango de 5 h"], filas: [fila(5, "moneda", 50.2), fila(10, "moneda", 49.6), fila(30, "leve", 52), {min: 60, que: "sin_datos"}, fila(240, "moneda", 50.4)]}, ...mas});
+  const senal = {id: "gig|USD/JPY|x", estrategia: "gig", tipo: "senal", mercado: "USD/JPY", dir: "PUT", min: 30, pct: 56.6, n: 1263, precio: 1.08, vela: min(-6), hasta: min(5), texto: "x", por_que: "x"};
+  const conAnalisis = {...vacio, generado: min(0), mercado_abierto: true, alertas: [senal],
+    mercados: [mercado("EUR/USD"), mercado("USD/JPY"), mercado("GBP/USD", {operable: false, exnova: {abierto: false, abre: min(90)}})]};
+  const lectura = {es_grafico: true, mercado: "EUR/USD", mercado_escrito: "EUR/USD", otc: false, vela: "1 min", precio: 1.0801, se_ve: ["Viene bajando <b>x</b>.", "Las últimas velas son pequeñas."]};
+  p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {hash: "#analisis", datos: n => n === "estado.json" ? conAnalisis : null}); await p.waitForFunction(() => localStorage.getItem("estado"));
+  await p.evaluate(() => { const a = document.getElementById("alarma"); a.classList.remove("on"); localStorage.setItem("bienvenida", "1"); });
+  assert(await p.isVisible("#tabbar [data-tab=analisis].on")); await p.waitForSelector("text=para y mira"); await foto(p, "analisis-inicio");
+  assert.equal(await p.getAttribute("#anCamara", "capture"), "environment"); assert.equal(await p.getAttribute("#anGaleria", "capture"), null);
+  const imagen = path.join(DOCS, "icono-512.png"), dice = () => p.innerText("#anCuerpo");
+  const analizar = async (cuerpo, estado = 200) => { p.foto = [estado, cuerpo]; await p.setInputFiles("#anCamara", imagen); await p.waitForFunction(() => !document.getElementById("anCamara").disabled); return dice(); };
+  let t = await analizar({lectura, quedan: 9});
+  assert(p.llamadas.find(x => x[0] === "leer-foto")[1].imagen.startsWith("/9j/"));
+  assert(/Ahora no: no hay una ventaja clara/.test(t) && /en medio/.test(t) && /subió 50,2%/.test(t) && /Muy pocos casos/.test(t) && /misma cantidad pequeña/.test(t) && /quedan 9/.test(t), t); assert.equal(await p.locator("#anCuerpo li b").count(), 0);
+  if (SALIDA) await p.screenshot({path: `${SALIDA}/analisis-resultado.png`, fullPage: true});
+  await p.selectOption("#anCorregir", "USD/JPY"); assert(/Posible entrada: ⬇️ PUT 30 min/.test(await dice())); await p.waitForTimeout(700); await foto(p, "analisis-entrada");
+  t = await analizar({lectura: {...lectura, otc: true}, quedan: 8}); assert(/es OTC/.test(t) && !/subió/.test(t)); await foto(p, "analisis-otc");
+  t = await analizar({lectura: {...lectura, precio: 1.2}, quedan: 7}); assert(/no coincide con el precio real/.test(t));
+  t = await analizar({lectura: {...lectura, mercado: "GBP/USD"}, quedan: 7}); assert(/mercado real está cerrado/.test(t) && /Abre/.test(t));
+  t = await analizar({lectura: {...lectura, mercado: "otro", mercado_escrito: "EUR/GBP"}, quedan: 6}); assert(/EUR\/GBP/.test(t) && /no tengo datos/.test(t));
+  t = await analizar({lectura: {...lectura, mercado: "no_se_ve"}, quedan: 5}); assert(/¿Cuál es\?/.test(t));
+  t = await analizar({lectura: {...lectura, es_grafico: false}, quedan: 4}); assert(/No veo un gráfico/.test(t));
+  t = await analizar({error: "limite_persona"}, 429); assert(/Ya usaste tus fotos de hoy/.test(t)); t = await analizar({}, 404); assert(/no está disponible/.test(t));
+  await p.selectOption("#anMercado", "EUR/USD"); await p.waitForSelector("text=La paciencia también es operar"); assert.equal(p.llamadas.filter(x => x[0] === "leer-foto").length, 9);
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(p.errores, []); ok("análisis: foto, corrección, OTC, precio distinto, cerrado, límite y sin foto");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}); await p.waitForFunction(() => Cuenta.yo); await p.evaluate(() => { localStorage.setItem("codigo", "x"); Cuenta.abrir(); });
   await p.click(".borrar"); await p.click(".si"); await p.waitForSelector(".google"); assert(nombres(p).includes("borrar_mi_cuenta"));

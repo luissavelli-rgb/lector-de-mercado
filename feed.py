@@ -21,6 +21,7 @@ from horarios import proximos, HORARIOS, ANTES, por_que_horario, NOTAS
 from lectura import zonas_entrada, radar_mercado
 import rebote15
 import exnova
+import pronostico
 import rebote30
 import riesgo
 
@@ -269,6 +270,10 @@ def estado(m5s: dict, ahora: pd.Timestamp, previas: list = ()) -> dict:
                          "atr": r6(_atr(df)), "cambio_hoy": (100 * (float(df.close.iloc[-1]) / float(hoy.open.iloc[0]) - 1)) if len(hoy) else None,
                          "velas": [[_iso(t), *(round(float(x), 6) for x in r)] for t, r in
                                    zip(df.index[-VELAS_GRAFICO:], df[["open", "high", "low", "close"]].values[-VELAS_GRAFICO:])]})
+            try:                                      # 📷 Análisis en vivo: qué pasó después cuando el gráfico estaba así
+                fila["pronostico"] = pronostico.ahora(df, m, EQUILIBRIO)
+            except Exception as ex:
+                print(f"  pronóstico {m}: {ex!r}")
         mercados.append(fila)
     prox = []
     for h in proximos(ahora, horas=36):

@@ -187,8 +187,7 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
 }
 
 // ---------- datos ----------
-// Con cuentas encendidas los datos salen de la copia privada, después de entrar. La pública queda solo como
-// respaldo mientras el bot no haya subido la privada.
+// Con cuentas encendidas los datos salen de la copia privada, después de entrar. No hay copia pública.
 async function bajar(archivo) {           // solo con cuenta: ya no hay copia pública
   if (!window.Cuenta) throw new Error("sin_cuenta");
   await window.Cuenta.lista;
@@ -201,7 +200,7 @@ async function cargar() {
   } catch (x) {
     if (!E) { try { E = JSON.parse(localStorage.getItem("estado") || "null"); } catch (y) {} }
   }
-  if (E) { avisarNuevas(); pintar(); }
+  if (E) { avisarNuevas(); pintar(); anMercados(); }
   else q("estadoTop").innerHTML = '<span class="punto"></span>el bot está preparando los datos…';
 }
 async function cargarDesc() {
@@ -1136,13 +1135,184 @@ function dibujar(cv, o, m) {
   c.fillRect(ax - 4, ay + (sube ? -28 : 8), 8, 20);
 }
 
+// ---------- 📷 Análisis en vivo ----------
+// La IA solo LEE la foto (qué mercado, qué velas). El consejo sale de nuestras señales y los % de pronosticos.json
+// (qué pasó después cuando el gráfico estaba así, en meses que no se usaron para elegir). La IA no opina a dónde va el precio.
+let analisis = null;            // {lect, foto, quedan}
+const AN_CRIPTO = ["Bitcoin", "Ethereum"];
+const AN_TIEMPO = {5: "5 min", 10: "10 min", 30: "30 min", 60: "1 hora", 240: "4 horas"};
+const AN_ERROR = {
+  limite_persona: "Ya usaste tus fotos de hoy. Mañana tienes más. Mientras tanto puedes elegir el mercado aquí arriba, sin foto.",
+  limite_total: "Hoy se acabaron las fotos de la app. Mañana hay más. Mientras tanto puedes elegir el mercado aquí arriba, sin foto.",
+  sin_llave: "El lector de fotos todavía no está encendido. Puedes elegir el mercado aquí arriba, sin foto.",
+  no_disponible: "El lector de fotos no está disponible ahora. Puedes elegir el mercado aquí arriba, sin foto.",
+  foto_mala: "No pude abrir esa imagen. Prueba con otra foto.",
+  ia: "No se pudo leer la foto. Intenta de nuevo en un momento.",
+  sin_red: "No hay conexión. Revisa tu internet y vuelve a intentar.",
+};
+function anOpciones(actual) {
+  const ns = [...((E && E.mercados) || []).map(m => m.nombre), ...AN_CRIPTO];
+  return `<option value="">${actual === undefined ? "Elegir…" : "Es OTC u otro"}</option>` + ns.map(n => `<option${n === actual ? " selected" : ""}>${esc(n)}</option>`).join("");
+}
+function anMercados() {                   // la lista llega con los datos del bot
+  const sel = q("anMercado"), total = ((E && E.mercados) || []).length + AN_CRIPTO.length + 1;
+  if (sel.options.length !== total) sel.innerHTML = anOpciones();
+}
+async function anReducir(archivo) {        // máx. 1280 px en JPEG: gasta menos y borra los datos ocultos (ubicación)
+  const url = URL.createObjectURL(archivo);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  } catch (x) { throw new Error("foto_mala"); }
+  finally { URL.revokeObjectURL(url); }
+}
+async function anFoto(ev) {
+  const archivo = ev.target.files[0]; ev.target.value = "";
+  if (!archivo) return;
+  const cuerpo = q("anCuerpo"), botones = [q("anCamara"), q("anGaleria")];
+  botones.forEach(b => { b.disabled = true; });
+  analisis = null;
+  cuerpo.innerHTML = '<div class="vacio">Preparando la foto…</div>';
+  try {
+    const foto = await anReducir(archivo);
+    cuerpo.innerHTML = `<img class="an-foto" src="${foto}" alt="Tu foto"><div class="vacio">Leyendo tu foto. Tarda unos segundos: respira, no hay afán.</div>`;
+    const [r] = await Promise.all([window.Cuenta.funcion("leer-foto", {imagen: foto.split(",")[1]}), cargar(), cargarCripto()]);
+    analisis = {lect: r.lectura, foto, quedan: r.quedan, t: Date.now()};
+    pintarAnalisis(true);
+  } catch (x) {
+    cuerpo.innerHTML = `<div class="aviso-imp">${AN_ERROR[x.message] || AN_ERROR.ia}</div>`;
+  } finally { botones.forEach(b => { b.disabled = false; }); }
+}
+q("anCamara").onchange = q("anGaleria").onchange = anFoto;
+q("anMercado").onchange = async ev => {
+  const n = ev.target.value; if (!n) return;
+  analisis = {lect: {es_grafico: true, mercado: n, otc: false}, t: Date.now()};
+  await Promise.all([cargar(), cargarCripto()]);
+  pintarAnalisis(true);
+};
+q("anCuerpo").addEventListener("change", ev => {      // la persona corrige el mercado que leyó la IA
+  if (ev.target.id !== "anCorregir" || !analisis) return;
+  const n = ev.target.value;
+  Object.assign(analisis.lect, n ? {mercado: n, otc: false, corregido: true} : {mercado: "otro", corregido: true});
+  pintarAnalisis(true);
+});
+// Dónde está el precio entre el piso y el techo de 5 h
+function anLugar(m) {
+  const pos = (m.precio - m.piso) / (m.techo - m.piso);
+  return !(m.techo > m.piso) ? "" : pos < 0.15 ? "cerca del piso" : pos > 0.85 ? "cerca del techo" : "en medio";
+}
+// {tipo: "si" | "espera" | "no", titulo, texto, senal?}: solo dice "posible entrada" con una señal nuestra activa
+function dictamen(lect) {
+  const ahora = Date.now(), n = lect.mercado, cripto = AN_CRIPTO.includes(n);
+  if (lect.otc) return {tipo: "no", titulo: "✋ No operes este gráfico: es OTC",
+    texto: "El precio OTC lo fabrica el bróker. No hay otra fuente para comprobarlo, así que nadie puede decirte con datos qué va a pasar. Busca el mismo mercado sin la palabra OTC."};
+  const m = cripto ? C && (C.monedas || []).find(x => x.nombre === n && x.precio != null) : merc(n);
+  if (!m || m.precio == null) return {tipo: "no", titulo: "✋ Aquí no entres: no tengo datos de este mercado",
+    texto: "Solo mido 6 pares de divisas, oro, Bitcoin y Ethereum. Sin datos sería adivinar."};
+  const F = v => cripto ? nf(v) : fmtP(v, n), sal = {m, F, cripto};
+  const viejo = ahora - T(cripto ? (m.vivo && C.vivo) || C.generado : E.generado) > 15 * 60000;
+  if (viejo) return {...sal, tipo: "no", titulo: "✋ Espera: mis datos no están al día", texto: "El bot lleva más de 15 minutos sin actualizar. Sin datos frescos no hay consejo honesto."};
+  if (!cripto && !m.operable) {
+    const abre = m.exnova && m.exnova.abre && T(m.exnova.abre) > ahora ? ` Abre ${dia(T(m.exnova.abre))} a las ${hora(T(m.exnova.abre))}.` : "";
+    return {...sal, tipo: "no", titulo: "✋ Ahora no: el mercado real está cerrado", texto: `Lo que veas moverse en ${n} a esta hora en Exnova es OTC.${abre}`};
+  }
+  if (lect.precio && m.atr && Math.abs(lect.precio - m.precio) > 5 * m.atr) return {...sal, tipo: "no", titulo: "✋ Espera: tu foto no coincide con el precio real",
+    texto: `En tu foto leí ${F(lect.precio)} y el precio real está en ${F(m.precio)}. Puede ser una foto vieja, un gráfico OTC o que leí mal. Revisa el nombre del mercado y toma otra.`};
+  const {al, hor} = E ? todas() : {al: [], hor: []};
+  const sen = cripto ? (C.activas || []).find(a => a.moneda === n && T(a.hasta) > ahora) : al.find(a => a.mercado === n && a.tipo === "senal" && PROBADAS.includes(a.estrategia) && T(a.hasta) > ahora);
+  if (sen) return {...sal, tipo: "si", titulo: `🟢 Posible entrada: ${flecha(sen.dir)} ${sen.min || 10} min`, ruta: (cripto ? "trades/" : "senal/") + encodeURIComponent(sen.id),
+    texto: `Hay una señal nuestra activa. En casos parecidos acertó ${Math.round(cripto ? C.estudio.prueba : sen.pct)} de cada 100, así que también pierde seguido. Vale hasta las ${hora(T(sen.hasta))}. Si llegas tarde, déjala pasar.`};
+  const cer = !cripto && al.find(a => a.mercado === n && a.tipo === "cerca" && PROBADAS.includes(a.estrategia) && T(a.hasta) > ahora);
+  if (cer) return {...sal, tipo: "espera", titulo: "⏳ Espera: se puede estar formando una señal", ruta: "senal/" + encodeURIComponent(cer.id),
+    texto: `Entra ${flecha(cer.dir)} ${cer.min} min SOLO si ${cer.regla || "se confirma"}. Si no pasa, no entres.`};
+  const h = hor.find(p => p.mercado === n && T(p.entrada) > ahora);
+  if (h && T(h.entrada) - ahora < 3600000) return {...sal, tipo: "espera", titulo: `⏳ Espera hasta las ${hora(T(h.entrada))}`, ruta: "senal/" + encodeURIComponent(h.id),
+    texto: `A esa hora este mercado tiene un horario con señal: ${flecha(h.dir)} ${h.min} min. Antes de esa hora no hay motivo para entrar.`};
+  const lugar = anLugar(m);
+  if (cripto && m.cerca) return {...sal, tipo: "espera", titulo: `⏳ Espera: está cerca del ${m.cerca}`,
+    texto: `Solo hay señal si la vela de 5 min CIERRA ${m.cerca === "techo" ? "por encima de " + F(m.techo) + ": ⬇️ PUT" : "por debajo de " + F(m.piso) + ": ⬆️ CALL"} 10 min. Si no cierra ahí, no entres.`};
+  return {...sal, tipo: "no", titulo: "✋ Ahora no: no hay una ventaja clara", prox: h,
+    texto: lugar === "en medio" ? "El precio está en medio: ni cerca del piso ni cerca del techo. Desde aquí es adivinar."
+      : lugar ? `El precio está ${lugar}, pero todavía no hay una señal. Estar cerca no basta: a veces rebota y a veces lo rompe.` : "Ninguna de nuestras señales está activa en este mercado."};
+}
+function anCuando(d, n) {                 // cuándo sí
+  const li = [];
+  if (d.ruta) li.push(`<button class="btn-oro" data-ir="${esc(d.ruta)}">Ver la señal y su porqué</button>`);
+  if (d.cripto && d.tipo !== "si") li.push(`Cuando una vela de 5 min cierre por encima de <b>${d.F(d.m.techo)}</b> (⬇️ PUT) o por debajo de <b>${d.F(d.m.piso)}</b> (⬆️ CALL).`);
+  if (d.prox) li.push(`El próximo horario de ${esc(n)}: <b>${dia(T(d.prox.entrada))} a las ${hora(T(d.prox.entrada))}</b>, ${flecha(d.prox.dir)} ${d.prox.min} min.`);
+  if (!d.cripto && d.tipo !== "si") li.push("De 7 a 11 a. m. (Bogotá) salen la mayoría de nuestras señales. Si activas los avisos, te llega una alarma y no tienes que estar mirando.");
+  const otra = E && impLecturas().find(o => o.mercado !== n);
+  if (d.tipo === "no" && otra) li.push(`Ahora lo más cercano es <b>${esc(otra.mercado)}</b>. <button class="mini" data-ir="senal/${encodeURIComponent(otra.id)}">Verlo</button>`);
+  return li.map(x => `<div class="g-fila"><span class="g-ico">🕒</span><div>${x}</div></div>`).join("");
+}
+function anFilas(d) {
+  const p = d.m && d.m.pronostico;
+  if (!p) return '<p class="nota">Ahora no tengo una medición para este mercado. Prefiero decírtelo que inventar un número.</p>';
+  const nombre = {moneda: "🪙 Moneda al aire", leve: "Leve hacia LADO: no alcanza", ventaja: "Se inclina hacia LADO"};
+  const filas = p.filas.map(f => {
+    if (f.que === "sin_datos") return `<div class="an-fila"><div class="an-cab">${AN_TIEMPO[f.min]}<small>Muy pocos casos para medirlo</small></div></div>`;
+    const dec = v => v.toLocaleString("es-CO", {maximumFractionDigits: 1});
+    return `<div class="an-fila"><div class="an-cab">${AN_TIEMPO[f.min]}<small>${nombre[f.que].replace("LADO", f.lado === "sube" ? "arriba" : "abajo")}</small></div>
+      <div class="an-barra"><i class="s" style="width:${f.sube}%"></i><i class="b" style="width:${f.baja}%"></i></div>
+      <div class="an-det"><span class="sube">⬆️ subió ${dec(f.sube)}%</span><span class="baja">⬇️ bajó ${dec(f.baja)}%</span></div>
+      <p class="nota">8 de cada 10 veces terminó entre ${d.F(d.m.precio + f.abajo)} y ${d.F(d.m.precio + f.arriba)}. ${f.n.toLocaleString("es-CO")} casos, margen ±${dec(f.margen)}.</p></div>`;
+  }).join("");
+  const todas = p.filas.every(f => f.que === "moneda" || f.que === "sin_datos");
+  return `<p class="nota" style="margin-top:0">Situación al cerrar la vela de las ${hora(T(p.vela) + 300000)}: ${p.situacion.map(esc).join(", ")}. Esto fue lo que pasó después, otras veces que estuvo así:</p>${filas}
+    <p class="nota">${todas ? "<b>Todos los tiempos salen casi 50 y 50. Nadie sabe hacia dónde va desde aquí</b>, y eso también es información: es momento de esperar. " : ""}Para no perder con pago de 85% necesitas acertar más de 54%. Es lo que pasó antes, no una promesa. Si quieres ver si sigue igual, toma otra foto en unos minutos.</p>`;
+}
+function anAntes(n, d) {                  // compara con la foto anterior del mismo mercado (hasta 4 h)
+  let a = null; try { a = JSON.parse(localStorage.getItem("fotoAntes") || "null"); } catch (x) {}
+  if (!a || a.n !== n || Date.now() - a.t > 4 * 3600000 || Date.now() - a.t < 60000 || a.p == null || !d.m) return "";
+  const dif = d.m.precio - a.p, mov = Math.abs(dif) < 0.3 * (d.m.atr || 0) ? "casi no se ha movido" : dif > 0 ? "subió" : "bajó";
+  return `<div class="caja">🔁 <b>Tu análisis de las ${hora(a.t)}</b> decía «${esc(a.titulo)}». Desde entonces el precio ${mov}. ${a.tipo === d.tipo ? "El consejo sigue igual." : "El consejo cambió."}</div>`;
+}
+function pintarAnalisis(nuevo) {
+  const sel = q("anMercado");
+  anMercados();
+  const el = q("anCuerpo");
+  if (analisis && Date.now() - analisis.t > 10 * 60000) { analisis = null; el.innerHTML = ""; sel.value = ""; }   // ya no vale: toca otra foto
+  if (!analisis) {
+    if (!el.innerHTML) el.innerHTML = `<div class="caja"><h3>Antes de entrar, para y mira</h3>El mercado no siempre está en su mejor momento, y no siempre te da una oportunidad.
+      Muchas veces el precio no está cerca del piso ni del techo. Operar es saber esperar el momento correcto, no entrar porque tienes ganas o porque quieres recuperar.</div>`;
+    return;
+  }
+  const {lect: L, foto, quedan} = analisis, n = L.mercado;
+  const cab = foto ? `<img class="an-foto" src="${foto}" alt="Tu foto">` : "", rest = quedan == null ? "" : `<p class="nota">Te quedan ${quedan} fotos hoy.</p>`;
+  if (!L.es_grafico) { el.innerHTML = `${cab}<div class="aviso-imp">No veo un gráfico de precios en esta foto. Acércate, evita los reflejos y que se vea el nombre del mercado. También puedes subir una captura.</div>${rest}`; return; }
+  const corr = foto ? `<label class="an-elige">${n === "no_se_ve" ? "No alcanzo a leer el mercado. ¿Cuál es?" : "¿Leí mal el mercado?"} <select id="anCorregir">${anOpciones(L.otc ? "" : n)}</select></label>` : "";
+  if (n === "no_se_ve" && !L.otc) { el.innerHTML = cab + `<div class="aviso-imp">Falta saber qué mercado es.</div>` + corr + rest; return; }
+  const d = dictamen(L), nombre = AN_CRIPTO.includes(n) || merc(n) ? n : L.mercado_escrito || "este mercado";
+  const antes = anAntes(n, d);
+  const no = [["Entrar solo por ganas o por desespero", "Si no hay señal, no hacer nada es una decisión, y muchas veces la mejor."],
+    ["Entrar para recuperar lo que perdiste", "El mercado no sabe cuánto perdiste. La siguiente entrada no te debe nada."],
+    ["Perseguir una vela que ya corrió", "Cuando la ves grande, el movimiento ya pasó."]];
+  if (d.tipo === "si") no.unshift(["Entrar tarde", "La señal dura unos minutos. Después ya no es la misma."]);
+  el.innerHTML = `<div class="an-dict ${d.tipo}"><b class="g">${esc(d.titulo)}</b>${esc(d.texto.replace(/m\.\./g, "m."))}</div>${antes}${cab}
+    ${foto ? `<div class="caja"><h3>Lo que veo en tu foto</h3><b>${esc(nombre)}${L.otc ? " (OTC)" : ""}</b>${L.vela && L.vela !== "no_se_ve" ? ` · velas de ${esc(L.vela)}` : ""}
+      ${(L.se_ve || []).length ? `<ul style="margin:6px 0 0;padding-left:20px">${L.se_ve.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>${corr}` : `<div class="seccion">${esc(nombre)}</div>`}
+    <div class="caja guia"><h3>Qué esperar para entrar</h3>${anCuando(d, nombre)}</div>
+    <div class="caja guia"><h3>Qué no hacer ahora</h3>${no.map(([a, b]) => `<div class="g-fila g-no"><span class="g-ico">✋</span><div><div class="g-si">${a}</div><div class="g-haz">${b}</div></div></div>`).join("")}</div>
+    ${d.m && !L.otc ? `<div class="caja"><h3>Qué pasó antes cuando estaba así</h3>${anFilas(d)}</div>` : ""}
+    <div class="caja"><h3>La paciencia también es operar</h3>El mercado no siempre da oportunidades. Haz la cuenta: si entras 100 veces al azar con pago de 85%, ganas unas 50 y pierdes unas 50.
+      Recibes 50 × 0,85 = 42,5 y pierdes 50. <b>Terminas 7,5 apuestas abajo, aunque aciertes la mitad.</b> Entrar más veces no lo arregla.
+      <br><br><b>Menos entradas, mejores momentos y siempre la misma cantidad pequeña</b>, 1 o 2% de tu saldo. Hasta nuestras mejores señales pierden unas 4 de cada 10,
+      y es normal perder 5 seguidas alguna vez en 100 entradas. Si apuestas fuerte en la que «se ve segura», una sola racha te deja sin nada.</div>
+    ${rest}<p class="nota">Solo análisis educativo. No es consejo financiero.</p>`;
+  if (nuevo) el.scrollIntoView({behavior: "smooth", block: "start"});
+  if (nuevo && d.m) localStorage.setItem("fotoAntes", JSON.stringify({n, t: Date.now(), p: d.m.precio, tipo: d.tipo, titulo: d.titulo}));
+}
+
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "aprender", "ajustes"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes"];
 // v31: 4 pestañas. Direcciones viejas siguen funcionando: resultados = eficiencia; 🎲 "Tengo ganas" se quitó (mismas señales que Inicio)
 const ALIAS = {resultados: "eficiencia", impulso: "inicio"};
-const PESTANA = {inicio: "inicio", mercados: "inicio", cripto: "inicio", proximas: "inicio", senal: "inicio", trades: "trades",
+const PESTANA = {inicio: "inicio", mercados: "inicio", cripto: "inicio", proximas: "inicio", senal: "inicio", trades: "trades", analisis: "analisis",
   eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender"};
-const RAIZ = ["inicio", "mercados", "cripto", "trades", "eficiencia", "aprender"];   // sin botón ‹ atrás
+const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender"];   // sin botón ‹ atrás
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
@@ -1158,6 +1328,7 @@ function mostrar() {
   if (E && p === "estrategia") pintarEstrategia(r[1]);
   if (p === "descubrimientos" && !desc) cargarDesc().then(pintarDesc);
   if (p === "cripto") cargarCripto();
+  if (p === "analisis") pintarAnalisis();
   if (p === "trades") { pintarTrades(); if (r[1]) { tradePendiente = decodeURIComponent(r[1]); abrirTradePendiente(); } }
   if (p === "senal" && (r[1] || "").startsWith("imp")) cargarImp();
   window.scrollTo(0, 0);
