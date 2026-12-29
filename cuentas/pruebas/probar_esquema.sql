@@ -144,4 +144,7 @@ select pg_temp.igual((select enlace('cambiar')->>'codigo') <> c, true, 'enlace n
 select pg_temp.falla('select enlace(''otra'')', 'accion_invalida');
 select pg_temp.soy(3);
 select pg_temp.igual(puedo_registrarme(c), false, 'el enlace viejo ya no sirve') from k;
+select pg_temp.soy(1);
+select pg_temp.falla('select * from estado_bot', 'permission denied');
+select pg_temp.falla('select * from datos_vivos', 'permission denied');
 \echo TODO BIEN

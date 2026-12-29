@@ -9,8 +9,8 @@ Entrada con Google: quien tiene el enlace pide su cuenta y elige usuario, y una 
 3. Agregar a la primera persona administradora desde el editor SQL de Supabase (no guardar su correo en este repositorio, que es público):
    `insert into invitados (correo, nombre, es_admin) values ('correo en minúsculas', 'Nombre', true);`
 4. En GitHub, Settings > Secrets > Actions: `SUPABASE_SECRET_KEY`. El bot sube los datos desde que se relanza y avisa al teléfono de quien administra cuando alguien pide entrar.
-5. La app lee la copia privada con `Cuenta.leer()`. Si el bot todavía no la subió, usa la pública.
-6. **Hasta dejar de publicar `estado.json` y `cripto.json` en la rama `estado`, las señales siguen siendo públicas aunque la app pida entrar.**
+5. La app lee los datos con `Cuenta.leer()`. No hay copia pública: con las cuentas apagadas, la app no muestra señales.
+6. El bot guarda su memoria (avisos ya enviados, registro de cripto) en la tabla `estado_bot` con `estado_bot.py`. Si no puede traerla al arrancar, no sigue. Reemplaza a la rama `estado`, que era pública.
 
 Si cambia `docs/privacidad.html`, cambiar también `version_politica` en la tabla `ajustes`: todos vuelven a aceptar.
 

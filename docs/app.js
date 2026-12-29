@@ -2,9 +2,6 @@
 // Lector · app de miembros. Lee estado.json (lo escribe el bot cada 5 min) y lo muestra en un menú sencillo.
 // Solo análisis educativo: no opera en ningún broker.
 (() => {
-const URL_ESTADO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/estado.json";
-const URL_CRIPTO = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/cripto.json";
-const URL_DESC = "https://raw.githubusercontent.com/luissavelli-rgb/lector-de-mercado/estado/descubrimientos.json";
 const ONESIGNAL_APP_ID = "6ce3c065-308f-441a-93df-3530433f5234";   // OneSignal (Web, integración "Custom code")
 const GRUPO = {hor: "⏰ Horarios", gig: "⚡ Vela gigante", reb: "🔄 Rebote 15m", r30: "🧲 Rebote 30m"};
 const q = id => document.getElementById(id);
@@ -192,18 +189,14 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
 // ---------- datos ----------
 // Con cuentas encendidas los datos salen de la copia privada, después de entrar. La pública queda solo como
 // respaldo mientras el bot no haya subido la privada.
-async function bajar(url, archivo, cadaMs) {
-  if (window.Cuenta && window.Cuenta.activa) {
-    await window.Cuenta.lista;
-    try { return structuredClone(await window.Cuenta.leer(archivo)); } catch (x) { if (x.message !== "sin_datos") throw x; }
-  }
-  const r = await fetch(url + "?t=" + Math.floor(Date.now() / cadaMs), {cache: "no-store"});
-  if (!r.ok) throw new Error(r.status);
-  return r.json();
+async function bajar(archivo) {           // solo con cuenta: ya no hay copia pública
+  if (!window.Cuenta) throw new Error("sin_cuenta");
+  await window.Cuenta.lista;
+  return structuredClone(await window.Cuenta.leer(archivo));
 }
 async function cargar() {
   try {
-    E = await bajar(URL_ESTADO, "estado.json", 60000);
+    E = await bajar("estado.json");
     localStorage.setItem("estado", JSON.stringify(E));
   } catch (x) {
     if (!E) { try { E = JSON.parse(localStorage.getItem("estado") || "null"); } catch (y) {} }
@@ -212,7 +205,7 @@ async function cargar() {
   else q("estadoTop").innerHTML = '<span class="punto"></span>el bot está preparando los datos…';
 }
 async function cargarDesc() {
-  try { desc = await bajar(URL_DESC, "descubrimientos.json", 600000); } catch (x) {}
+  try { desc = await bajar("descubrimientos.json"); } catch (x) {}
 }
 
 // alertas nuevas (señal o "se acerca") → sonido + aviso
@@ -594,7 +587,7 @@ async function criptoVivo() {
 }
 async function cargarCripto() {
   if (!C || Date.now() - ultArchivo > 55000) {
-    try { C = await bajar(URL_CRIPTO, "cripto.json", 60000); ultArchivo = Date.now(); } catch (x) {}
+    try { C = await bajar("cripto.json"); ultArchivo = Date.now(); } catch (x) {}
   }
   if (!C) return;
   await criptoVivo();
