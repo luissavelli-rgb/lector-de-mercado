@@ -84,15 +84,15 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   assert(["entrada:", "seccion:inicio", "seccion:trades", "senal:hor"].every(x => ev.includes(x)), ev.join()); assert(!ev.join().includes("EUR")); ok("uso anotado: " + ev.join("  "));
   assert.deepEqual(p.errores, []);
 
-  // la app pinta con la copia privada, sin pedir la pública; si el bot aún no la subió, usa la pública de respaldo
+  // la app pinta con la copia privada, y nunca pide una pública, tampoco si el bot aún no la subió
   const vacio = {mercados: [], proximas: [], alertas: [], trades: [], recientes: [], estrategias: [], sesiones: []};
   const deBot = process.env.DATOS ? n => JSON.parse(fs.readFileSync(path.join(process.env.DATOS, n))) : n => n === "estado.json" ? {generado: new Date().toISOString(), ...vacio} : null;
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {datos: deBot}); await p.waitForFunction(() => localStorage.getItem("estado")); await p.waitForTimeout(500);
-  assert.equal(p.publicas.filter(u => u.includes("/estado.json")).length, 0); await p.click("#bvEntrar"); await p.evaluate(() => document.getElementById("alarma").classList.remove("on")); await foto(p, "app-con-cuenta");
+  assert.equal(p.publicas.length, 0); await p.click("#bvEntrar"); await p.evaluate(() => document.getElementById("alarma").classList.remove("on")); await foto(p, "app-con-cuenta");
   await p.evaluate(() => { location.hash = "#ajustes"; }); assert(await p.isVisible("[data-cuenta=abrir]")); await foto(p, "ajustes");
   await p.click("[data-cuenta=abrir]"); await p.waitForSelector(".fuera"); assert.deepEqual(p.errores, []); ok("la app lee la copia privada y Mi cuenta abre desde Ajustes");
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {datos: () => null}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(500);
-  assert(p.publicas.some(u => u.includes("/estado.json"))); ok("sin copia privada todavía, usa la pública");
+  assert.equal(p.publicas.length, 0); assert.deepEqual(p.errores, []); ok("sin datos todavía, espera sin pedir una copia pública");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}); await p.waitForFunction(() => Cuenta.yo); await p.evaluate(() => { localStorage.setItem("codigo", "x"); Cuenta.abrir(); });
   await p.click(".borrar"); await p.click(".si"); await p.waitForSelector(".google"); assert(nombres(p).includes("borrar_mi_cuenta"));

@@ -52,15 +52,22 @@ create table if not exists public.datos_vivos (       -- lo que antes era públi
   actualizado timestamptz not null default now()
 );
 
+create table if not exists public.estado_bot (         -- memoria del bot entre vueltas; las cuentas no la leen
+  archivo     text primary key,
+  contenido   text not null,
+  actualizado timestamptz not null default now()
+);
+
 alter table public.ajustes         enable row level security;
 alter table public.invitados       enable row level security;
 alter table public.consentimientos enable row level security;
 alter table public.eventos         enable row level security;
 alter table public.comentarios     enable row level security;
 alter table public.datos_vivos     enable row level security;
+alter table public.estado_bot      enable row level security;
 revoke all on public.ajustes, public.invitados, public.consentimientos, public.eventos,
-              public.comentarios, public.datos_vivos from anon, authenticated;
-grant select, insert, update on public.datos_vivos to service_role;
+              public.comentarios, public.datos_vivos, public.estado_bot from anon, authenticated;
+grant select, insert, update on public.datos_vivos, public.estado_bot to service_role;
 
 -- Funciones internas (esquema aparte, que la API no publica)
 create schema if not exists interno;

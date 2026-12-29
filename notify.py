@@ -29,7 +29,7 @@ def flecha(d):
 
 PROBADAS = {"hor", "gig", "reb", "r30"}
 NOMBRES = {"gig": ("⚡", "Vela gigante"), "reb": ("🔄", "Rebote 15m"), "r30": ("🧲", "Rebote 30m")}   # las que superaron 54% en datos nuevos
-RESULTADOS = []   # se guardan en avisos_estado.json (público, sin claves) para ver si los avisos llegan
+RESULTADOS = []   # se guardan en avisos_estado.json (privado) para ver si los avisos llegan
 
 
 def quienes(tipo, solo_miembros=False):
@@ -60,7 +60,8 @@ def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None, tipo="s
         recibieron = js.get("recipients")
     except Exception as x:   # sin red: se reintenta en la próxima vuelta
         ok, detalle, recibieron = False, f"sin conexión: {x}"[:200], None
-    print(("  enviado " if ok else "  ERROR ") + titulo + ("" if ok else f" · {detalle}"))
+    print(("  aviso enviado" if ok else "  ERROR en un aviso") +   # sin el título: los registros de Actions son públicos
+          ("" if ok else f" · {detalle}"))
     RESULTADOS.append({"t": datetime.now(timezone.utc).isoformat(timespec="seconds"), "titulo": titulo, "ok": ok,
                        "programado": cuando.isoformat(timespec="seconds") if cuando else None, "error": detalle or None,
                        "recibieron": recibieron})
