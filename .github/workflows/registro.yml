@@ -54,9 +54,16 @@ jobs:
           else
             git worktree add --orphan -b registro reg
           fi
-          # estado de la app: rama aparte con un solo commit que se reemplaza (no crece)
+      - name: Traer la memoria del bot
+        env:
+          SUPABASE_URL: https://ifmxoqcwektyyeimixgu.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          # la primera vez la tabla está vacía y la memoria todavía vive en la rama "estado"; después esa rama se borra
           mkdir -p est
-          if git fetch --depth=1 origin estado; then git archive FETCH_HEAD | tar -x -C est; fi
+          python estado_bot.py traer est || {
+            [ $? = 3 ] && git fetch --depth=1 origin estado && git archive FETCH_HEAD | tar -x -C est && [ -s est/enviadas.json ]
+          }
       - name: Bucle de ~5 h 45 min (una vuelta cada 5 min)
         env:
           CLAVE_REGISTRO: ${{ secrets.CLAVE_REGISTRO }}
@@ -75,13 +82,7 @@ jobs:
             python cripto_vivo.py est/cripto.json est/cripto_registro.json || echo "cripto con error, sigo"
             python descubrimientos.py est/descubrimientos.json "$RUNNER_TEMP/lector" || echo "descubrimientos con error, sigo"
             python publicar_privado.py est/estado.json est/cripto.json est/descubrimientos.json || echo "privado con error, sigo"
-            if [ -f est/estado.json ]; then
-              (
-                cd est && rm -rf .git && git init -q -b estado && git add -A &&
-                git -c user.name=registro-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Estado $(date -u +%H:%MZ)" &&
-                for i in 1 2 3; do git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado && break; sleep $((i*5)); done
-              ) || echo "no se pudo subir el estado"
-            fi
+            python estado_bot.py guardar est || echo "memoria sin guardar, sigo"
             (
               cd reg
               git add operaciones.enc
@@ -98,11 +99,7 @@ jobs:
               sleep $(( 60 - $(date +%s) % 60 + 10 ))
               python cripto_vivo.py est/cripto.json est/cripto_registro.json > /dev/null || true
               python publicar_privado.py est/cripto.json || true
-              (
-                cd est && rm -rf .git && git init -q -b estado && git add -A &&
-                git -c user.name=registro-bot -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "Cripto $(date -u +%H:%MZ)" &&
-                git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado
-              ) || echo "no se pudo subir cripto"
+              python estado_bot.py guardar est > /dev/null || true
             done
             ahora=$(date +%s); [ $prox -gt $ahora ] && sleep $(( prox - ahora ))
           done

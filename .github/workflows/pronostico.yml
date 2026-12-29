@@ -1,0 +1,37 @@
+name: Medir los % de Análisis en vivo
+
+# Corre en GitHub, donde sí llegan los precios de Dukascopy y Binance, y guarda la tabla en la misma rama.
+on:
+  push:
+    branches: [claude/project-thread-903rku]
+    paths: [investigacion/pronostico_medir.py, .github/workflows/pronostico.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-registro.txt tabulate
+      - id: dia
+        run: echo "hoy=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: datos_cache
+          key: m5medio-4a-${{ steps.dia.outputs.hoy }}
+      - run: python investigacion/pronostico_medir.py 1460
+      - name: Guardar resultados
+        run: |
+          git config user.name "investigacion-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pronosticos.json investigacion/pronostico_resultados.md
+          git commit -q -m "Resultados: qué pasó después de cada situación del gráfico" || exit 0
+          git pull -q --rebase origin ${GITHUB_REF_NAME}
+          git push origin HEAD:${GITHUB_REF_NAME}

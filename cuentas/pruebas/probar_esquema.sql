@@ -144,4 +144,34 @@ select pg_temp.igual((select enlace('cambiar')->>'codigo') <> c, true, 'enlace n
 select pg_temp.falla('select enlace(''otra'')', 'accion_invalida');
 select pg_temp.soy(3);
 select pg_temp.igual(puedo_registrarme(c), false, 'el enlace viejo ya no sirve') from k;
+select pg_temp.soy(1);
+select pg_temp.falla('select * from estado_bot', 'permission denied');
+-- 📷 fotos: límite por persona y total
+select pg_temp.falla('select * from fotos', 'permission denied');
+select pg_temp.falla('select devolver_foto(1)', 'permission denied');
+reset role;
+update ajustes set valor = '2' where clave = 'fotos_por_persona';
+update ajustes set valor = '3' where clave = 'fotos_total';
+insert into fotos (usuario, cuando) values ('00000000-0000-0000-0000-000000000001', now() - interval '2 days');
+set role anon;
+select pg_temp.falla('select pedir_foto()', 'permission denied');
+set role authenticated;
+select pg_temp.soy(3);
+select pg_temp.falla('select pedir_foto()', 'sin_invitacion');
+select pg_temp.soy(1);
+create temp table f as select pedir_foto() r;
+select pg_temp.igual((select r->>'quedan' from f), '1', 'la foto de hace dos días no cuenta');
+select pg_temp.igual(pedir_foto()->>'quedan', '0', 'segunda foto');
+select pg_temp.falla('select pedir_foto()', 'limite_persona');
+grant select on f to service_role;
+reset role; set role service_role;
+select devolver_foto((select (r->>'id')::bigint from f));
+reset role; set role authenticated;
+select pg_temp.igual(pedir_foto()->>'quedan', '0', 'la foto devuelta se puede volver a usar');
+reset role;
+update ajustes set valor = '9' where clave = 'fotos_por_persona';
+update ajustes set valor = '2' where clave = 'fotos_total';
+set role authenticated;
+select pg_temp.falla('select pedir_foto()', 'limite_total');
+select pg_temp.falla('select * from datos_vivos', 'permission denied');
 \echo TODO BIEN
