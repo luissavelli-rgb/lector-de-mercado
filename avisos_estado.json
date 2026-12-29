@@ -1,0 +1,246 @@
+{
+"revisado": "2026-12-29T02:00:52+00:00",
+"ultimos": [
+{
+"t": "2026-12-28T17:00:52+00:00",
+"titulo": "❌ Perdida: USD/CAD ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T19:41:25+00:00",
+"titulo": "⏰ En 15 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-28T19:45:00+00:00",
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T19:50:52+00:00",
+"titulo": "⏰ En 5 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-28T19:55:00+00:00",
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T19:55:54+00:00",
+"titulo": "🟢 Entra en 1 min: USD/JPY",
+"ok": true,
+"programado": "2026-12-28T19:59:00+00:00",
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:01:12+00:00",
+"titulo": "✋ Cancelada: Bitcoin ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:01:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:05:12+00:00",
+"titulo": "🌙 Ahora: Ethereum ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:05:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:23:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:25:13+00:00",
+"titulo": "🌙 Ahora: Ethereum ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:25:13+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T20:25:54+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:05:52+00:00",
+"titulo": "🏆 ¡Ganada! USD/JPY ⬆️ CALL 60 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:07:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:15:54+00:00",
+"titulo": "🚨 Prepárate: Bitcoin cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:20:12+00:00",
+"titulo": "🌙 Ahora: Ethereum ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:20:12+00:00",
+"titulo": "✋ Cancelada: Bitcoin ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:21:12+00:00",
+"titulo": "🚨 Prepárate: Bitcoin cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:21:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:22:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:24:12+00:00",
+"titulo": "✋ Cancelada: Bitcoin ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:27:12+00:00",
+"titulo": "✋ Cancelada: Ethereum ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T21:27:12+00:00",
+"titulo": "🚨 Prepárate: Bitcoin cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T23:30:54+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T23:35:12+00:00",
+"titulo": "🌙 Ahora: Bitcoin ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T23:35:12+00:00",
+"titulo": "🌙 Ahora: Ethereum ⬇️ PUT 10 min",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T23:45:54+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T23:47:12+00:00",
+"titulo": "🚨 Prepárate: Bitcoin cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-28T23:50:12+00:00",
+"titulo": "✋ Cancelada: Ethereum ya no está cerca del techo",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+},
+{
+"t": "2026-12-29T01:11:12+00:00",
+"titulo": "🚨 Prepárate: Ethereum cerca del techo de 5 h",
+"ok": true,
+"programado": null,
+"error": null,
+"recibieron": null
+}
+],
+"ultimo_ok": "2026-12-29T01:11:12+00:00"
+}
