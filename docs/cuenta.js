@@ -95,7 +95,8 @@ function pedirPermiso(yo) {
     <p>Para darte acceso y mejorar la app guardamos:</p>
     <ul><li>Tu nombre y correo de Google, y tu nombre de usuario.</li>
       <li>Cuándo entras, qué secciones, señales y trades abres, y qué avisos tienes encendidos.</li>
-      <li>Los comentarios que nos escribas.</li></ul>
+      <li>Los comentarios que nos escribas.</li>
+      <li>Cuántas fotos analizas. La foto la lee una IA (Anthropic) y nosotros no la guardamos.</li></ul>
     <p>No guardamos tu cuenta de Exnova, tu saldo ni tu ubicación. Puedes borrar todo cuando quieras en "Mi cuenta".</p>
     <label class="cta-check"><input type="checkbox" id="ctaDatos"><span>Autorizo a ${esc(R.nombre)} a usar estos datos según la
       <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
@@ -125,7 +126,7 @@ async function salir() {
   olvidar(); recarga();
 }
 function olvidar() {   // en un teléfono compartido no quedan las señales ni el código de miembros de la persona anterior
-  ["cta_yo", "cta_codigo", "estado", "codigo", "codigoReal", "miembro"].forEach(k => localStorage.removeItem(k));
+  ["cta_yo", "cta_codigo", "estado", "fotoAntes", "codigo", "codigoReal", "miembro"].forEach(k => localStorage.removeItem(k));
   sessionStorage.removeItem("codigo");
 }
 function confirmarBorrado() {
@@ -237,6 +238,13 @@ api.leer = async archivo => {
   return guardados[archivo].contenido;
 };
 api.rpc = (n, d) => rpc(n, d);
+api.funcion = async (nombre, cuerpo) => {          // funciones del servidor, con la sesión de la persona
+  const {data, error: e} = await sb.functions.invoke(nombre, {body: cuerpo});
+  if (!e) return data;
+  let codigo = "";
+  try { codigo = (await e.context.json()).error; } catch (x) {}
+  throw new Error(codigo || (e.context && e.context.status ? "no_disponible" : "sin_red"));
+};
 
 // ---------- arranque ----------
 async function arrancar() {

@@ -8,8 +8,8 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=36">
-<link rel="stylesheet" href="cuenta.css?v=36">
+<link rel="stylesheet" href="app.css?v=37">
+<link rel="stylesheet" href="cuenta.css?v=37">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -158,6 +158,20 @@ a{color:var(--azul)}
   <div id="criptoCuerpo"></div>
 </section>
 
+<section class="pantalla" id="p-analisis" hidden>
+  <div class="tit">📷 Análisis en vivo</div>
+  <p class="sub">Toma una foto del gráfico y te digo qué esperar, qué no hacer y qué pasó antes cuando el mercado estaba así.</p>
+  <div id="anInicio">
+    <div class="fotos-btn">
+      <label class="btn-oro foto-grande"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.7"/></svg>Tomar foto
+        <input type="file" id="anCamara" accept="image/*" capture="environment"></label>
+      <label class="btn-linea foto-otra">🖼️ Subir una captura de pantalla<input type="file" id="anGaleria" accept="image/*"></label>
+    </div>
+    <p class="nota">La foto la lee una IA (Claude, de Anthropic). Nosotros no la guardamos. Si se ve tu saldo o tu nombre, tápalo antes. <a href="privacidad.html">Privacidad</a></p>
+    <label class="an-elige">¿Sin foto? Elige el mercado <select id="anMercado"></select></label>
+  </div>
+  <div id="anCuerpo" aria-live="polite"></div>
+</section>
 <section class="pantalla" id="p-aprender" hidden>
   <div class="tit">Aprender</div>
   <a class="velitas" href="https://luissavelli-rgb.github.io/velitas/" target="_blank" rel="noopener">
@@ -571,7 +585,7 @@ if ("serviceWorker" in navigator) {
   // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
   // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
   // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
-  const SW_V = "lector-v36";
+  const SW_V = "lector-v37";
   navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
   const versionSW = () => new Promise(fin => {
     const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
@@ -603,6 +617,7 @@ if ("serviceWorker" in navigator) {
 <nav class="tabbar" id="tabbar" aria-label="Secciones">
   <button data-ir="inicio" data-tab="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Inicio</button>
   <button data-ir="trades" data-tab="trades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Trades<i class="tab-num" id="tabTrades" hidden></i></button>
+  <button data-ir="analisis" data-tab="analisis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.7"/></svg>Análisis</button>
   <button data-ir="resultados" data-tab="resultados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resultados</button>
   <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
 </nav>
@@ -616,8 +631,8 @@ if ("serviceWorker" in navigator) {
     <small>Solo educativo. No es consejo financiero.</small>
   </div>
 </div>
-<script src="cuenta-config.js?v=36"></script>
-<script src="cuenta.js?v=36"></script>
-<script src="app.js?v=36"></script>
+<script src="cuenta-config.js?v=37"></script>
+<script src="cuenta.js?v=37"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

@@ -7,7 +7,8 @@ create table if not exists public.ajustes (
   valor text not null
 );
 insert into public.ajustes values ('version_politica', '2026-12-27'),
-  ('enlace_codigo', left(replace(gen_random_uuid()::text, '-', ''), 12)), ('enlace_activo', 'si') on conflict (clave) do nothing;
+  ('enlace_codigo', left(replace(gen_random_uuid()::text, '-', ''), 12)), ('enlace_activo', 'si'),
+  ('fotos_por_persona', '10'), ('fotos_total', '100') on conflict (clave) do nothing;   -- fotos de 📷 Análisis por día
 
 create table if not exists public.invitados (
   correo     text primary key check (correo = lower(btrim(correo)) and correo like '%_@_%'),
@@ -58,6 +59,13 @@ create table if not exists public.estado_bot (         -- memoria del bot entre 
   actualizado timestamptz not null default now()
 );
 
+create table if not exists public.fotos (              -- 📷 Análisis en vivo: solo cuenta cuántas; la foto no se guarda
+  id       bigint generated always as identity primary key,
+  usuario  uuid not null references auth.users(id) on delete cascade,
+  cuando   timestamptz not null default now()
+);
+create index if not exists fotos_cuando on public.fotos (cuando);
+
 alter table public.ajustes         enable row level security;
 alter table public.invitados       enable row level security;
 alter table public.consentimientos enable row level security;
@@ -65,8 +73,9 @@ alter table public.eventos         enable row level security;
 alter table public.comentarios     enable row level security;
 alter table public.datos_vivos     enable row level security;
 alter table public.estado_bot      enable row level security;
+alter table public.fotos           enable row level security;
 revoke all on public.ajustes, public.invitados, public.consentimientos, public.eventos,
-              public.comentarios, public.datos_vivos, public.estado_bot from anon, authenticated;
+              public.comentarios, public.datos_vivos, public.estado_bot, public.fotos from anon, authenticated;
 grant select, insert, update on public.datos_vivos, public.estado_bot to service_role;
 
 -- Funciones internas (esquema aparte, que la API no publica)
@@ -257,7 +266,33 @@ create or replace function public.borrar_viejo() returns void
 language sql security definer set search_path = '' as $$
   delete from public.eventos where cuando < now() - interval '12 months';
   delete from public.comentarios where cuando < now() - interval '12 months';
+  delete from public.fotos where cuando < now() - interval '12 months';
 $$;
+
+-- 📷 La función leer-foto la llama con la sesión de la persona antes de gastar en la IA: comprueba la cuenta y el límite del día (Bogotá).
+create or replace function public.pedir_foto() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare hoy timestamptz := date_trunc('day', now() at time zone 'America/Bogota') at time zone 'America/Bogota';
+  tope int := (select valor::int from public.ajustes where clave = 'fotos_por_persona'); mias int; nueva bigint;
+begin
+  perform interno.exigir();
+  perform pg_advisory_xact_lock(hashtext('pedir_foto'));      -- dos fotos a la vez no se saltan el límite
+  select count(*) into mias from public.fotos where usuario = auth.uid() and cuando >= hoy;
+  if mias >= tope then raise exception 'limite_persona'; end if;
+  if (select count(*) from public.fotos where cuando >= hoy) >= (select valor::int from public.ajustes where clave = 'fotos_total') then
+    raise exception 'limite_total';
+  end if;
+  insert into public.fotos (usuario) values (auth.uid()) returning id into nueva;
+  return jsonb_build_object('id', nueva, 'quedan', tope - mias - 1);
+end $$;
+
+-- Si la IA no respondió, la foto no cuenta. Solo la llama la función, nunca la app.
+create or replace function public.devolver_foto(foto bigint) returns void
+language sql security definer set search_path = '' as $$ delete from public.fotos where id = foto $$;
+revoke all on function public.pedir_foto() from public, anon;
+grant execute on function public.pedir_foto() to authenticated;
+revoke all on function public.devolver_foto(bigint) from public, anon, authenticated;
+grant execute on function public.devolver_foto(bigint) to service_role;
 
 -- El bot pregunta cuántas solicitudes faltan por avisar y, si el aviso salió, las marca.
 create or replace function public.solicitudes_nuevas(marcar boolean default false) returns int
