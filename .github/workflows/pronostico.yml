@@ -25,7 +25,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: datos_cache
-          key: m5-4a-${{ steps.dia.outputs.hoy }}
+          key: m5medio-4a-${{ steps.dia.outputs.hoy }}
       - run: python investigacion/pronostico_medir.py 1460
       - name: Guardar resultados
         run: |

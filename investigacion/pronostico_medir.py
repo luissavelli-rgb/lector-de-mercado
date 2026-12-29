@@ -1,6 +1,8 @@
 """Mide pronosticos.json: qué pasó 5, 10, 30, 60 min y 4 h después de cada situación del gráfico (ver pronostico.py).
 
 4 años de velas de 5 min: 6 pares de divisas y oro (Dukascopy) y Bitcoin y Ethereum (Binance).
+Divisas y oro con precio medio (compra+venta)/2: con solo el de compra, cuando el margen del bróker se abre al cambiar
+el día el precio parece caer y volver, y eso inventa una ventaja hacia arriba.
 Primeros 2/3 = entreno (¿hacia qué lado se inclina?), último 1/3 = prueba (lo único que ve la gente). Empate no cuenta
 ni como subida ni como bajada.
 Uso: python investigacion/pronostico_medir.py [dias]
@@ -18,15 +20,33 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ)); sys.path.insert(0, str(RAIZ / "investigacion"))
 import cripto  # noqa: E402
 import pronostico  # noqa: E402
-from datos import MERCADOS, velas_5m  # noqa: E402
+import dukascopy_python as duka  # noqa: E402
+from datos import MERCADOS  # noqa: E402
 
 CACHE = RAIZ / "datos_cache"
 EQ = 100 / 1.85
 
 
+def lado(inst, cual, fin):
+    df = duka.to_dataframe(duka.fetch_candles(instrument=inst, interval=5, time_unit=duka.TimeUnit.MINUTE, offer_side=cual,
+                                              start=fin - timedelta(days=30), end=fin, validate_instrument_name=False))
+    if df.empty:
+        return pd.DataFrame(columns=["open", "high", "low", "close"], index=pd.DatetimeIndex([], tz="UTC"), dtype=float)
+    df.index = pd.to_datetime(df.index, utc=True)
+    df = df[["open", "high", "low", "close"]].astype(float)
+    return df[~df.index.duplicated()]
+
+
+def medio(inst, fin):
+    b, a = lado(inst, duka.OfferSide.BID, fin), lado(inst, duka.OfferSide.ASK, fin)
+    j = b.join(a, rsuffix="_a", how="inner").dropna()
+    j = pd.DataFrame({c: (j[c] + j[c + "_a"]) / 2 for c in b.columns}, index=j.index)
+    return j[j.high > j.low]
+
+
 def bajar(inst, dias):
     CACHE.mkdir(exist_ok=True)
-    f = CACHE / f"m5_{inst.replace('/', '')}_{dias}.pkl"
+    f = CACHE / f"m5medio_{inst.replace('/', '')}_{dias}.pkl"
     if f.exists():
         return pd.read_pickle(f)
     fin = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -34,7 +54,7 @@ def bajar(inst, dias):
     while fin > ini:
         for i in range(6):
             try:
-                partes.append(velas_5m(inst, 30, hasta=fin))
+                partes.append(medio(inst, fin))
                 break
             except Exception as e:
                 print("  reintento", inst, fin.date(), repr(e)[:120], flush=True)
@@ -50,7 +70,7 @@ def bajar(inst, dias):
 
 def main():
     dias = int(sys.argv[1]) if len(sys.argv) > 1 else 1460
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(7) as ex:
         fx = dict(zip(MERCADOS, ex.map(lambda i: bajar(i, dias), MERCADOS.values())))
     grupos = {"divisas": {m: d for m, d in fx.items() if "XAU" not in m}, "oro": {m: d for m, d in fx.items() if "XAU" in m}}
     grupos["cripto"] = {n: cripto.bajar(s, dias).resample("5min", label="left", closed="left").agg(
