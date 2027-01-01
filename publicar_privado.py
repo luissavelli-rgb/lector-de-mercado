@@ -20,16 +20,22 @@ def pedir(url, llave, ruta, cuerpo, extra=None):
 
 
 def avisar_solicitudes(url, llave):
-    """Avisa al teléfono de quien administra que alguien pidió su cuenta. El aviso no lleva nombres ni correos."""
-    n = pedir(url, llave, "rpc/solicitudes_nuevas", {})
+    """Avisa al teléfono de quien administra que alguien pidió su cuenta: nombre y quién le invitó, nunca el correo ni el teléfono."""
+    piden = pedir(url, llave, "rpc/solicitudes_por_avisar", {})
     clave = os.environ.get("ONESIGNAL_KEY")
-    if not n or not clave:
+    if not piden or not clave:
         return
     import notify
-    titulo = "👤 Una persona pide entrar" if n == 1 else f"👤 {n} personas piden entrar"
-    if notify.enviar(clave, titulo, "Toca para aprobar o rechazar. Espera respuesta en 24 horas.", "solicitudes", ttl=86400, dato="solicitud",
+    una = piden[0]
+    if len(piden) == 1:
+        titulo = "👤 Una persona pide entrar"
+        cuerpo = una["nombre"] + (f". Le invitó: {una['invito']}" if una["invito"] else "") + ". Toca para aprobar o rechazar."
+    else:
+        titulo = f"👤 {len(piden)} personas piden entrar"
+        cuerpo = ", ".join(p["nombre"] for p in piden[:3]) + (" y más" if len(piden) > 3 else "") + ". Toca para aprobar o rechazar."
+    if notify.enviar(clave, titulo, cuerpo, "solicitudes", ttl=86400, dato="solicitud",
                      filtros=[{"field": "tag", "key": "admin", "relation": "=", "value": "1"}], url=notify.URL_APP + "uso.html"):
-        pedir(url, llave, "rpc/solicitudes_nuevas", {"marcar": True})
+        pedir(url, llave, "rpc/solicitudes_por_avisar", {"marcar": [p["correo"] for p in piden]})
 
 
 def main(rutas):
