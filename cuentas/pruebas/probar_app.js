@@ -195,6 +195,6 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   assert.equal(await p.locator("blockquote b").count(), 0); await p.fill("[name=correo]", "nueva@x.co"); await p.click("#invitar button");
   await p.waitForSelector("text=nueva@x.co ya puede entrar"); assert(nombres(p).includes("invitar") && !nombres(p).includes("registrar_uso"));
   await p.click("[data-correo='beto@x.co']"); await p.waitForSelector("text=beto@x.co ya no puede entrar"); assert.deepEqual(p.errores, []); ok("la administradora invita y quita");
-  await p.click("[data-correo='eva@x.co'][data-accion=sinlimite]"); await p.waitForSelector("text=eva@x.co tiene acceso sin límite"); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.click("[data-correo='eva@x.co'][data-accion=sinlimite]"); await p.waitForSelector("text=eva@x.co tiene acceso sin límite"); await p.click("[data-correo='eva@x.co'][data-accion=apagarlo]"); await p.waitForSelector("text=Apagaste el enlace de eva@x.co"); assert.deepEqual(p.llamadas.filter(x => x[0] === "enlace_de").at(-1)[1], {correo_de: "eva@x.co", apagar: true}); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await nav.close(); srv.close(); console.log("TODO BIEN");
 })().catch(e => { console.error(e); process.exit(1); });

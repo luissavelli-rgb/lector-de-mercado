@@ -35,7 +35,7 @@ blockquote{margin:0;padding:12px 0;border-bottom:1px solid #25407e;white-space:p
 #enlace{display:grid;grid-template-columns:1fr 1fr;gap:10px}#enlace input{grid-column:1/-1;min-height:46px;border-radius:10px;border:1px solid #3a5698;background:#081127;color:#f8fafc;font:inherit;padding:0 12px;min-width:0}
 #enlace button{min-height:48px;border-radius:12px;font:inherit}#copiar{grid-column:1/-1;border:0;background:#f5d77a;color:#1a1300;font-weight:700}
 #enlace .sec{border:1px solid #3a5698;background:none;color:#f8fafc}#enlace.apagado #enlaceUrl,#enlace.apagado #copiar{display:none}
-@media(max-width:480px){.pide{flex-direction:column;align-items:stretch}.persona .dos button{flex:1}form{grid-template-columns:1fr}}
+@media(max-width:480px){.pide{flex-direction:column;align-items:stretch}.persona .dos button{flex:1}#personas .pide .dos button{flex:1 1 40%}form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -119,9 +119,9 @@ async function pintar() {
   const estado = p => !p.activo || !p.prueba_hasta ? "" : `<small class="estado">${p.sigue ? "⭐ Quiere seguir. Su prueba terminó" : quedan(p) > 0 ? `En prueba: le ${quedan(p) === 1 ? "queda 1 día o menos" : `quedan ${quedan(p)} días`}` : "Su prueba terminó"}</small>
     ${p.telefono ? `<small>WhatsApp: <a href="https://wa.me/${wa(p.telefono)}" target="_blank" rel="noopener">${esc(p.telefono)}</a></small>` : ""}`;
   const orden = p => p.sigue ? 0 : p.activo && p.prueba_hasta ? 1 : p.activo ? 2 : 3;
-  q("personas").innerHTML = u.personas.filter(p => !p.pendiente).sort((a, b) => orden(a) - orden(b)).map(p => `<div class="persona${p.activo && p.prueba_hasta ? " pide" : ""}"><div><b>${esc(p.usuario || p.nombre || p.correo)}</b><small>${esc(p.usuario && p.nombre ? `${p.nombre} · ${p.correo}` : p.correo)}</small>
+  q("personas").innerHTML = u.personas.filter(p => !p.pendiente).sort((a, b) => orden(a) - orden(b)).map(p => `<div class="persona${p.activo && !p.es_admin && (p.prueba_hasta || p.entro) ? " pide" : ""}"><div><b>${esc(p.usuario || p.nombre || p.correo)}</b><small>${esc(p.usuario && p.nombre ? `${p.nombre} · ${p.correo}` : p.correo)}</small>
     <small>${!p.activo ? "Sin acceso" : !p.entro ? "Todavía no ha entrado" : p.es_admin ? "Administra la app" : p.ultima ? `Última vez: ${fecha(p.ultima)} · ${pl(p.dias, "día", "días")} con uso, ${pl(p.senales, "señal abierta", "señales abiertas")}, ${pl(p.trades, "trade abierto", "trades abiertos")}` : "Entró, pero no ha aceptado o no tiene uso"}</small>${invito(p) ? `<small>${invito(p)}</small>` : ""}${estado(p)}</div>
-    ${p.es_admin ? "" : `<div class="dos">${p.activo && p.prueba_hasta ? `<button data-correo="${esc(p.correo)}" data-accion="dias">7 días más</button><button data-correo="${esc(p.correo)}" data-accion="sinlimite">Sin límite</button>` : ""}
+    ${p.es_admin ? "" : `<div class="dos">${p.activo && p.entro && !(p.prueba_hasta && quedan(p) <= 0) ? `<button data-correo="${esc(p.correo)}" data-accion="${p.enlace_apagado ? "encenderlo" : "apagarlo"}">${p.enlace_apagado ? "Encender su enlace" : "Apagar su enlace"}</button>` : ""}${p.activo && p.prueba_hasta ? `<button data-correo="${esc(p.correo)}" data-accion="dias">7 días más</button><button data-correo="${esc(p.correo)}" data-accion="sinlimite">Sin límite</button>` : ""}
       <button data-correo="${esc(p.correo)}" data-accion="${p.activo ? "quitar" : "volver"}">${p.activo ? "Quitar" : "Invitar de nuevo"}</button></div>`}</div>`).join("");
 }
 async function hacer(nombre, datos, bien, donde = "aviso") {
@@ -140,6 +140,8 @@ q("personas").onclick = q("solicitudes").onclick = e => {
   else if (b.dataset.accion === "rechazar") hacer("quitar_invitacion", {correo_fuera: c}, `Rechazaste a ${c}. No puede entrar.`, "avisoSol");
   else if (b.dataset.accion === "dias") hacer("dar_acceso", {correo_de: c, dias: 7}, `${c} tiene 7 días más.`);
   else if (b.dataset.accion === "sinlimite") hacer("dar_acceso", {correo_de: c, dias: null}, `${c} tiene acceso sin límite.`);
+  else if (b.dataset.accion === "apagarlo") hacer("enlace_de", {correo_de: c, apagar: true}, `Apagaste el enlace de ${c}. Nadie más puede entrar con él.`);
+  else if (b.dataset.accion === "encenderlo") hacer("enlace_de", {correo_de: c, apagar: false}, `El enlace de ${c} funciona otra vez.`);
   else if (b.dataset.accion === "quitar") hacer("quitar_invitacion", {correo_fuera: c}, `${c} ya no puede entrar.`);
   else hacer("invitar", {correo_nuevo: c, nombre_nuevo: ""}, `${c} puede entrar otra vez.`);
 };
