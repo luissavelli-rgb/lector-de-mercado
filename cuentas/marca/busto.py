@@ -5,7 +5,7 @@ def busto(ella,h=.016,cuerpo=False):
     lo,hi=((-1.9,-1.75,-2.0) if cuerpo else (-2.2,-1.75,-3.5)),((1.9,1.5,1.62) if cuerpo else (2.2,1.5,1.62))
     X,Y,Z=rejilla(lo,hi,h);ax=np.abs(X)
     m={}
-    E=dict(ex=.335,ez=.06,r=.205,cy=-.665,a=.225,hu=.094,hl=.066,t=.20) if ella else dict(ex=.335,ez=.05,r=.19,cy=-.68,a=.205,hu=.068,hl=.054,t=.10)
+    E=dict(ex=.318,ez=.06,r=.205,cy=-.665,a=.238,hu=.074,hl=.058,t=.23) if ella else dict(ex=.318,ez=.05,r=.19,cy=-.68,a=.215,hu=.068,hl=.052,t=.12)
     cab=elip(X,Y,Z,(0,0,.05),(.80,.95,1.12)); 
     cab=smin(cab,elip(X,Y,Z,(0,-.28,-.55),(.56 if ella else .64,.62,.62)),.25)       # mandíbula
     cab=smin(cab,cono(ax,Y,Z,(.44,-.66,-.28),(.5,-.58,-.3),.2,.2),.2)                # pómulos
@@ -21,23 +21,24 @@ def busto(ella,h=.016,cuerpo=False):
     piel=smax(piel,-np.maximum(al,Y+.55),.018)
     m['piel']=np.maximum(piel,np.maximum(Z-.75,-.75-Z))
     pl=.5+.5*np.tanh((-.25-Z)*4)
-    pliegue=.030*np.abs(ruido(X*.9,Y*.5,(Z+.35*ax)*2.4,3.4,3))*pl+.010*ruido(X,Y,Z*1.6,6,8)*pl
+    pliegue=.034*np.abs(ruido(X*.7,Y*.4,(Z+.55*ax)*2.0,2.6,3))*pl
     zm=-.20+.13*np.exp(-(X/.14)**2)+.10*ax**2
     tenso=smin(cab,cono(X,Y,Z,(0,-.93,-.28),(0,-.72,-.95),.10,.20),.30)
     tenso=smin(tenso,cono(ax,Y,Z,(.10,-.90,-.30),(.42,-.56,-.45),.06,.02),.20)
     mas=smax(tenso-.05-pliegue,Z-zm,.045)
     m['mascara']=np.maximum(mas,-1.35-Z)
     venda=smax(cab-.06-.008*ruido(X,Y,Z*2,4,5),(.40-.05*ax-.10*ax**2)-Z,.045)
+    zl=Z-zm;m['filomas']=np.maximum(np.sqrt((tenso-.055-pliegue)**2+(zl+.045)**2)-.017,np.maximum(Y-.1,ax-.72))
     m['venda']=np.maximum(venda,Z-1.15)
     # capucha con abertura y caída sobre los hombros
     cap=elip(X,Y,Z,(0,.12,.12),(1.02,1.13,1.33))
-    cap=smin(cap,elip(X,Y,Z,(0,.42,.85),(.55,.72,.55)),.35)
+    cap=smin(cap,elip(X,Y,Z,(0,.36,.86),(.58,.74,.54)),.38)
     cap=smin(cap,cono(X,Y,Z,(0,.14,-.55),(0,.14,-1.05),.88,.80),.3)
     cap=smin(cap,cono(X,Y,Z,(0,.14,-1.0),(0,.14,-1.6),.78,.80),.2)
     baja=.5+.5*np.tanh((-.55-Z)*3)
     # pliegues largos que caen y se recogen en el cuello
     ang=np.arctan2(X,-(Y-.1))
-    fold=.045*np.abs(ruido(ang*2.6,Z*.35,Z*.2,2.2,11))*(.35+baja)+.035*baja*np.sin(Z*9.5+1.4*np.cos(ang*1.5+.6)+1.2*ruido(X,Y,Z,1.6,5))+.010*ruido(X,Y,Z,6,12)
+    fold=.050*np.abs(ruido(ang*2.0,Z*.28,Z*.15,1.9,11))*(.25+baja)+.030*baja*np.sin(Z*8+1.4*np.cos(ang*1.5+.6))
     capE=cap-fold
     ab=np.sqrt((X/.70)**2+((Z-.06)/np.where(Z>.06,.74,.86))**2)-1; ab=ab*.72
     frente=Y-.15
@@ -45,13 +46,13 @@ def busto(ella,h=.016,cuerpo=False):
     casc=smax(np.maximum(capE,-(cap+.075)),-hueco,.05)
     borde=-1.45
     m['capucha']=smax(casc,borde-Z,.05)
-    m['ribete']=np.maximum(np.sqrt((capE+.012)**2+ab**2)-.019,frente)
+    m['ribete']=np.maximum(np.sqrt((capE+.012)**2+ab**2)-.026,frente)
     # cuello envuelto
     def vuelta(z0,R,rr,tx,ty,fase):
         zz=Z-z0-tx*X-ty*Y; rad=np.sqrt((X/1.06)**2+(Y-.10)**2)
         an2=np.arctan2(X,-(Y-.1)); g=rr*(1+.12*np.sin(2*an2+fase))
         d=np.sqrt((rad-R)**2+(zz*.92)**2)-g
-        return d-.030*np.sin(np.arctan2(zz,rad-R)*5+2.2*an2+fase)-.022*np.abs(ruido(an2*3,zz*2,rad,2.0,int(fase*10)))
+        return d-.026*np.sin(np.arctan2(zz,rad-R)*4+1.6*an2+fase)
     cu=smin(vuelta(-1.16,.66,.21,.10,.16,.4),vuelta(-1.40,.76,.25,-.12,.12,2.),.035)
     cu=smin(cu,vuelta(-1.66,.80,.22,.06,.10,4.),.035)
     m['cuello']=cu
