@@ -517,7 +517,7 @@ insert into public.rangos values
   (1, '🌱', 'Semilla', '{}', 'Acceso a la comunidad'),
   (2, '🕯️', 'Aprendiz', '{"lecciones": 3, "dias_demo": 7}', 'Insignia y reto semanal'),
   (3, '📖', 'Constante', '{"dias_activos": 30, "anotaciones": 20}', '$5.000 de descuento, una sola vez'),
-  (4, '🧭', 'Guía', '{"dias_activos": 90, "ayudas": 10}', 'Clase privada al mes'),
+  (4, '🧭', 'Guía', '{"dias_activos": 90, "ayudas": 10}', 'Clase en grupo pequeño cada mes'),
   (5, '🛡️', 'Mentor', '{"elegido": 1}', 'App gratis mientras ayude a moderar') on conflict (orden) do nothing;
 create index if not exists practicas_usuario on public.practicas (usuario, id desc);
 alter table public.perfiles  enable row level security;
