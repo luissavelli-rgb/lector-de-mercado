@@ -13,7 +13,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`;
   const nav = await chromium.launch(), usuario = {id: "00000000-0000-0000-0000-000000000002", email: "ana@x.co", aud: "authenticated", app_metadata: {}, user_metadata: {full_name: "Ana Niño Ruíz"}};
   const abrir = async (yo, {config = CONFIG, sesion = true, hash = "", ua, datos = n => n === "prueba.json" ? {hola: 1} : null} = {}) => {
-    const ctx = await nav.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block", ...(ua ? {userAgent: ua} : {})}), p = await ctx.newPage(); p.setDefaultTimeout(6000);
+    const ctx = await nav.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: SALIDA ? 2 : 1, serviceWorkers: "block", ...(ua ? {userAgent: ua} : {})}), p = await ctx.newPage(); p.setDefaultTimeout(6000);
     p.llamadas = []; p.errores = []; p.publicas = []; p.yo = yo; p.on("pageerror", e => p.errores.push(e.message));
     await p.route(u => !u.href.startsWith(base), r => { const u = r.request().url(); if (/\/estado\/(estado|cripto|descubrimientos)\.json/.test(u)) p.publicas.push(u); return r.abort(); });
     await p.route(/cuenta-config\.js/, r => r.fulfill({contentType: "text/javascript", body: config}));
@@ -103,7 +103,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   const vacio = {mercados: [], proximas: [], alertas: [], trades: [], recientes: [], estrategias: [], sesiones: []};
   const deBot = process.env.DATOS ? n => JSON.parse(fs.readFileSync(path.join(process.env.DATOS, n))) : n => n === "estado.json" ? {generado: new Date().toISOString(), ...vacio} : null;
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {datos: deBot}); await p.waitForFunction(() => localStorage.getItem("estado")); await p.waitForTimeout(500);
-  assert.equal(p.publicas.length, 0); await p.click("#bvEntrar"); await p.evaluate(() => document.getElementById("alarma").classList.remove("on")); await foto(p, "app-con-cuenta");
+  assert.equal(p.publicas.length, 0); await p.click("#guia [data-salir]"); await foto(p, "app-con-cuenta");
   await p.evaluate(() => { location.hash = "#ajustes"; }); assert(await p.isVisible("[data-cuenta=abrir]")); await foto(p, "ajustes");
   await p.click("[data-cuenta=abrir]"); await p.waitForSelector(".fuera"); assert.deepEqual(p.errores, []); ok("la app lee la copia privada y Mi cuenta abre desde Ajustes");
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {datos: () => null}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(500);
@@ -142,6 +142,33 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   await p.selectOption("#anMercado", "Bitcoin"); await p.waitForSelector("text=Cuando una vela de 5 min cierre por encima de"); assert(/Ahora no/.test(await dice()));
   await p.selectOption("#anMercado", "Ethereum"); await p.waitForSelector("text=Espera: está cerca del techo");
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(p.errores, []); ok("análisis: foto, corrección, OTC, precio distinto, cerrado, límite y sin foto");
+
+  // recorrido de bienvenida, botón ? y primeros pasos
+  const est = (id, icono, nombre, acierto) => ({id, icono, nombre, estado: "activa", que_es: "Qué es.", como: "Cómo.", estudio: {acierto, casos: 1263, periodo: "9 meses"}});
+  const conGuia = {...conAnalisis, estrategias: [est("hor", "⏰", "Horarios", 64), est("gig", "⚡", "Vela gigante", 56.6)],
+    proximas: [{id: "hor|EUR/USD|1", estrategia: "hor", mercado: "EUR/USD", dir: "CALL", min: 15, pct: 64, entrada: min(42), vence: min(57), por_que: "x"}]};
+  const ANAR = {...ANA, acepto: true, usuario: "ana.r"}, datosGuia = n => ({"estado.json": conGuia, "cripto.json": deCripto})[n] || null;
+  [, p] = await Promise.all([[390, 844], [360, 640]].map(async ([ancho, alto]) => {        // los dos tamaños a la vez
+    const p = await abrir(ANAR, {datos: datosGuia}); await p.setViewportSize({width: ancho, height: alto}); const fo = n => foto(p, `guia-${ancho}-${n}`);
+    await p.waitForSelector("text=¿Cuánto sabes de trading?"); await p.waitForFunction(() => localStorage.getItem("estado")); await p.waitForTimeout(400);
+    assert(!await p.isVisible("#alarma")); await fo("0"); await p.click("[data-cero]");
+    for (let n = 1; n <= 10; n++) {
+      await p.waitForSelector(`text=${n} de 10`); await p.waitForTimeout(300); await fo(n);
+      const r = await p.evaluate(() => { const c = document.querySelector(".guia-caja"), b = c.getBoundingClientRect(); return {arriba: b.top, abajo: b.bottom, aros: document.querySelectorAll(".guia-aros i").length, corta: c.scrollHeight - c.clientHeight, centro: c.classList.contains("centro")}; });
+      assert(r.arriba >= 0 && r.abajo <= alto && r.corta <= 1, `paso ${n}: ${JSON.stringify(r)}`); assert(r.centro || r.aros === (n === 5 ? 1 : 2), `paso ${n}: aros ${r.aros}`);
+      await p.click("[data-sigue]");
+    }
+    assert.equal(await p.locator("#guia").count(), 0); assert(await p.isVisible("text=0 de 6")); await fo("lista");
+    assert(!p.llamadas.some(x => x[0] === "registrar_uso" && x[1].lista.some(e => e.detalle === "trades")));
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(p.errores, []); return p;
+  }));
+  await p.click("[data-pp=trades]"); await p.waitForSelector("text=Terminadas"); await p.click("#btnAyuda"); await p.waitForSelector("#guia >> text=Trades: cómo van"); await p.waitForTimeout(300); await foto(p, "guia-ayuda");
+  await p.keyboard.press("Escape"); assert(p.url().endsWith("#trades")); await p.evaluate(() => { location.hash = "#inicio"; }); await p.click("[data-pp=demo]"); assert(await p.isVisible("text=2 de 6"));
+  await p.reload(); await p.waitForSelector("text=2 de 6"); assert.equal(await p.locator("#guia").count(), 0);
+  await p.click("#tabbar [data-tab=aprender]"); await p.click("button[data-guia]"); await p.click("[data-base]"); await p.waitForSelector("text=1 de 9"); await p.click("[data-salir]");
+  await p.click("[data-pp-ocultar]"); assert(!await p.isVisible("#primerosPasos")); assert.deepEqual(p.errores, []);
+  p = await abrir(ANAR, {datos: datosGuia, hash: "#trades"}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(300); assert.equal(await p.locator("#guia").count(), 0);
+  await p.evaluate(() => { document.getElementById("alarma").className = "alarma"; location.hash = "#inicio"; }); await p.waitForSelector("text=¿Cuánto sabes de trading?"); ok("recorrido: una vez por persona, se salta y se repite, no tapa un aviso ni cuenta como uso");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}); await p.waitForFunction(() => Cuenta.yo); await p.evaluate(() => { localStorage.setItem("codigo", "x"); Cuenta.abrir(); });
   await p.click(".borrar"); await p.click(".si"); await p.waitForSelector(".google"); assert(nombres(p).includes("borrar_mi_cuenta"));

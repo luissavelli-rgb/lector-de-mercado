@@ -1,0 +1,39 @@
+/* Recorrido de bienvenida, ayuda (?) y primeros pasos */
+.guia{position:fixed;inset:0;z-index:75}
+.guia-sombra{position:absolute;inset:0;width:100%;height:100%;fill:rgba(4,9,22,.8)}
+.guia-aros i{position:absolute;border:2px solid var(--oro2);box-shadow:0 0 18px rgba(245,215,122,.45);pointer-events:none}
+.guia-caja{position:absolute;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;max-height:calc(100% - 110px);overflow:auto;
+  background:var(--marino2);border:1px solid var(--oro);border-radius:20px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.guia-caja.centro{bottom:auto;top:50%;transform:translateY(-50%);max-height:calc(100% - 32px)}
+.guia-caja.entra{animation:guia-entra .25s ease-out}
+@keyframes guia-entra{from{opacity:0}to{opacity:1}}
+.guia-caja h2{margin:0 0 6px;font-size:1.25rem;line-height:1.25;outline:none}
+.guia-caja p{margin:0 0 10px;line-height:1.45}
+.guia-caja>small{display:block;text-align:center;color:var(--gris)}
+.guia-caja>.btn-oro,.guia-caja>.btn-linea{display:block;width:100%;min-height:50px;margin-top:10px;font-size:1rem;border-radius:14px}
+.guia-etq{color:var(--oro2);font-weight:800;font-size:.8rem;letter-spacing:.08em;margin-bottom:4px}
+.guia-cab{display:flex;justify-content:space-between;align-items:center;color:var(--gris);font-size:.82rem}
+.guia-nivel{font-weight:800;border-radius:999px;padding:3px 10px;background:var(--oro);color:var(--marino)}
+.guia-nivel.n2{background:var(--linea);color:var(--blanco)}
+.guia-nivel.n3{background:none;color:var(--gris);box-shadow:inset 0 0 0 1px var(--linea)}
+.guia-avance{height:5px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0 12px}
+.guia-avance i{display:block;height:100%;background:var(--oro);transition:width .3s}
+.guia-txt{line-height:1.45;color:#dbe4f5}
+.guia-txt ul,.guia-txt ol{margin:0 0 8px;padding-left:20px}.guia-txt li{margin:5px 0}
+.guia-txt dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:10px 14px}.guia-txt dt{font-weight:800;white-space:nowrap}.guia-txt dd{margin:0}
+.guia-ej{margin:4px 0 10px;pointer-events:none}
+.guia-bot{display:flex;gap:10px;margin-top:14px}
+.guia-bot button{flex:1;min-height:48px;border-radius:14px;font-size:1rem}.guia-bot .btn-oro{flex:2}
+.guia-saltar{display:block;margin:4px auto 0;min-height:44px;padding:0 16px;background:none;border:0;color:var(--gris);text-decoration:underline;font:inherit;font-size:.88rem}
+.con-guia .pantalla{padding-bottom:75vh!important}
+.con-guia #toast{display:none}
+.primeros{background:var(--marino2);border:1px solid var(--oro);border-radius:18px;padding:14px 14px 4px;margin-bottom:12px}
+.primeros[hidden]{display:none}
+.pp-cab{display:flex;justify-content:space-between;gap:10px}.pp-cab b{font-size:1.05rem}.pp-cab span{color:var(--oro2);font-weight:700;white-space:nowrap}
+.pp-fila{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:5px 8px;background:none;border:0;border-radius:12px;color:var(--blanco);text-align:left;text-decoration:none;font:inherit;font-size:.95rem}
+.pp-fila b{font-weight:600}.pp-fila small{display:block;color:var(--gris);font-size:.82rem}
+.pp-fila.sig{background:rgba(212,175,55,.14)}
+.pp-fila.ok b{color:var(--gris);text-decoration:line-through}
+.pp-ok{flex:0 0 24px;height:24px;border-radius:50%;border:2px solid var(--linea);display:grid;place-items:center;font-style:normal;font-weight:900;font-size:.8rem;color:var(--marino)}
+.sig .pp-ok{border-color:var(--oro)}.ok .pp-ok{background:var(--verde);border-color:var(--verde)}
+@media (prefers-reduced-motion:reduce){.guia-caja.entra{animation:none}.guia-avance i{transition:none}}
