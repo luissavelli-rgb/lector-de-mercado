@@ -56,6 +56,7 @@ function sincronizarEtiquetas() {   // la app cerrada recibe solo los tipos ence
     for (const [t] of TIPOS_AV) quiere(t) ? quitar.push("no_" + t) : (poner["no_" + t] = "1");
     if (localStorage.getItem("miembro") === "1") poner.miembro = "1";
     if (window.Cuenta && window.Cuenta.yo) window.Cuenta.yo.es_admin ? (poner.admin = "1") : quitar.push("admin");   // avisos de "alguien pide entrar"
+    if (window.Cuenta && window.Cuenta.yo) poner.acceso = String(Cuenta.yo.prueba_hasta ? Math.floor(Date.parse(Cuenta.yo.prueba_hasta) / 1000) : 4102444800);   // hasta cuándo recibe avisos
     if (Object.keys(poner).length) OneSignal.User.addTags(poner);
     if (quitar.length) OneSignal.User.removeTags(quitar);
   } catch (x) {}

@@ -29,6 +29,9 @@ def flecha(d):
 
 PROBADAS = {"hor", "gig", "reb", "r30"}
 NOMBRES = {"gig": ("⚡", "Vela gigante"), "reb": ("🔄", "Rebote 15m"), "r30": ("🧲", "Rebote 30m")}   # las que superaron 54% en datos nuevos
+# Los avisos de señales van solo a teléfonos con acceso vigente: la app guarda la fecha de fin en la etiqueta "acceso".
+# Antes de esta fecha no se exige, para que quienes ya la usan abran la app nueva al menos una vez.
+EXIGIR_ACCESO = datetime(2027, 1, 6, tzinfo=timezone.utc)
 RESULTADOS = []   # se guardan en avisos_estado.json (privado) para ver si los avisos llegan
 
 
@@ -37,7 +40,12 @@ def quienes(tipo, solo_miembros=False):
     f = [{"field": "tag", "key": "no_" + t, "relation": "not_exists"} for t in (tipo if isinstance(tipo, list) else [tipo])]
     if solo_miembros:   # ganadas/perdidas son del registro de miembros: solo a quien entró con el código
         f.append({"field": "tag", "key": "miembro", "relation": "=", "value": "1"})
-    return f
+    return f + con_acceso()
+
+
+def con_acceso():
+    ahora = datetime.now(timezone.utc)
+    return [{"field": "tag", "key": "acceso", "relation": ">", "value": str(int(ahora.timestamp()))}] if ahora >= EXIGIR_ACCESO else []
 
 
 def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None, tipo="senal", solo_miembros=False, dato=None, filtros=None, url=None):
@@ -161,7 +169,7 @@ def seguidores(clave, k, que, cuerpo, ruta, ahora, tema=None):
     Usa el mismo tema que la señal normal: en el teléfono la reemplaza, no llega doble."""
     desde = int(ahora.timestamp()) - 3600
     f = [{"field": "tag", "key": "sigo", "relation": "=", "value": k},
-         {"field": "tag", "key": "sigo_t", "relation": ">", "value": str(desde)}]
+         {"field": "tag", "key": "sigo_t", "relation": ">", "value": str(desde)}] + con_acceso()
     if not enviar(clave, f"🚨 ¡SE ACTIVÓ! {que}", f"Me pediste que te avisara. {cuerpo}".strip(), ruta, ttl=300,
                   tema=tema or ruta, tipo="senal", filtros=f) and "not subscribed" in (RESULTADOS[-1]["error"] or ""):
         RESULTADOS.pop()   # nadie pidió alarma fuerte para esta: no es un error
