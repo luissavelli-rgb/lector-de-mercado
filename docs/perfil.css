@@ -50,3 +50,6 @@
 .app-top .marca>div{min-width:0}.app-top .marca b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app-top .atras:not([hidden])+.marca img{display:none}      /* con ‹ y tres botones no cabe el nombre */
 #bonosCuerpo>.fila,#practicaCuerpo>.fila{margin:12px 0}
+a.ancho{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#1a1300}
+.mi-enlace input{width:100%;border-radius:12px;border:1px solid var(--linea);background:#081127;color:var(--blanco);font:inherit;font-size:.9rem;padding:11px 12px;text-overflow:ellipsis}
+.mi-enlace .ancho:last-child{margin-bottom:0}

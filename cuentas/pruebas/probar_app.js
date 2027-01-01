@@ -12,7 +12,7 @@ const RANGOS = [[1, "🌱", "Semilla", {}, "Acceso a la comunidad"], [2, "🕯�
   [4, "🧭", "Guía", {dias_activos: 90, ayudas: 10}, "Clase en grupo pequeño cada mes"], [5, "🛡️", "Mentor", {elegido: 1}, "App gratis mientras ayude a moderar"]].map(([orden, icono, nombre, pide, beneficio]) => ({orden, icono, nombre, pide, beneficio}));
 // perfil de mentira, con la misma forma que mi_perfil() y ver_perfil() en esquema.sql
 const perfil = (p, c) => {
-  const m = p.mio ||= {usuario: "ana.r", nivel: 2, puntos: 96, rango: RANGOS[0], frase: "", foto: null, desde: "2026-12", rangos: RANGOS, por: {aprender: 40, demo: 40, constancia: 16}, aprendido: ["leccion-1", "leccion-2"], hoy: false,
+  const m = p.mio ||= {usuario: "ana.r", codigo: "xyz9876", nivel: 2, puntos: 96, rango: RANGOS[0], frase: "", foto: null, desde: "2026-12", rangos: RANGOS, por: {aprender: 40, demo: 40, constancia: 16}, aprendido: ["leccion-1", "leccion-2"], hoy: false,
     avance: {lecciones: 2, dias_demo: 4, dias_activos: 8, anotaciones: 3, ayudas: 0, elegido: 0}, cuenta: {gano: 5, perdio: 4, espere: 2},
     practicas: [{id: 2, cuando: "2026-12-31T15:00:00Z", mercado: "EUR/USD", resultado: "perdio", nota: "Entré tarde <b>x</b>"}, {id: 1, cuando: "2026-12-30T15:00:00Z", mercado: "Oro", resultado: "espere", nota: "No había señal"}]};
   return {mi_perfil: () => m, ver_perfil: () => c.de === "yumi" ? {usuario: "yumi", nivel: 6, puntos: 810, rango: RANGOS[p.mentor ? 4 : 3], frase: "Un día a la vez", foto: p.sinFoto ? null : m.foto || "data:image/jpeg;base64,/9j/4AAQ", desde: "2026-12"} : null,
@@ -203,11 +203,13 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   assert(/App gratis\n\s*0 de 3/.test(t) && /Cada 3 más\s+\+ \$40\.000/.test(t) && /App gratis \+ \$115\.000/.test(t) && !/Hoy tienes/.test(t), t); assert(await p.isVisible("#tabbar [data-tab=bonos].on")); await cabe(p); await toma(p, "bonos");
   await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.compartido = [d.text, d.files[0].type, d.files[0].size]; }; }); await p.click("#bonoTabla"); await p.waitForFunction(() => window.compartido);
   const env = await p.evaluate(() => window.compartido); assert(env[0].includes("?r=xyz9876") && !/gana|dinero/i.test(env[0]) && env[1] === "image/png" && env[2] > 1e4);
-  await p.click("#bonoInvitar"); await p.waitForSelector(".cta-codigo"); await p.click(".volver"); assert.deepEqual(p.errores, []);
+  const miEnlace = async donde => { const u = base + "?r=xyz9876", w = new URL(await p.getAttribute(donde + " .mi-enlace a", "href")); assert.equal(w.host, "wa.me"); assert(w.searchParams.get("text").endsWith(u)); assert.equal(await p.inputValue(donde + " .mi-enlace input"), u);
+    await p.evaluate(() => { window.copiado = ""; navigator.clipboard.writeText = async t => { window.copiado = t; }; }); await p.click(donde + " [data-copiar]"); await p.waitForSelector(donde + " >> text=✓ Enlace copiado"); assert.equal(await p.evaluate(() => window.copiado), u); };
+  await miEnlace("#bonosCuerpo"); assert.deepEqual(p.errores, []);
   for (const [n, dice] of [[2, /App gratis\n\s*2 de 3[^]*Te falta 1 amigo que pague[^]*Hoy tienes: \$20\.000 menos/], [3, /App gratis \+ \$35\.000 al mes\n\s*3 de 6[^]*Hoy tienes: app gratis\./], [12, /App gratis \+ \$155\.000 al mes\n\s*12 de 15/]]) {
     p.pagan = n; await p.evaluate(() => { location.hash = "#aprender"; }); await p.waitForTimeout(50); await p.evaluate(() => { document.getElementById("bonosCuerpo").innerHTML = ""; location.hash = "#bonos"; }); await p.waitForSelector(".bono-meta"); t = await p.innerText("#bonosCuerpo"); assert(dice.test(t) && !/empiezan cuando/.test(t), t); }
   ok("bonos: sin pagos no muestra nada ganado; con pagos calcula la próxima meta");
-  await p.click("#btnPerfil"); await p.waitForSelector("text=Próximo rango: 🕯️ Aprendiz"); await cabe(p); await toma(p, "perfil");
+  await p.click("#btnPerfil"); await p.waitForSelector("text=Próximo rango: 🕯️ Aprendiz"); await miEnlace("#perfilCuerpo"); await p.waitForTimeout(2600); await cabe(p); await toma(p, "perfil");
   await p.evaluate(() => localStorage.setItem("escuela-l3-v1", '{"v":4}')); await p.click("#pfEditar"); await p.setInputFiles("#pfFoto", process.env.CARA || path.join(DOCS, "icono-512.png")); await p.waitForSelector("#pfVista img");
   await p.fill("#pfFrase", "Llámame 300"); await p.click("#p-perfil [type=submit]"); await p.waitForSelector("text=no puede llevar enlaces"); await p.fill("#pfFrase", "Aprendo <i>con</i> calma"); await toma(p, "perfil-editar"); await p.click("#p-perfil [type=submit]");
   await p.waitForSelector("text=Aprendo <i>con</i> calma"); assert(await p.isVisible("#btnPerfil img")); const gf = p.llamadas.filter(x => x[0] === "guardar_perfil").at(-1)[1]; assert(gf.foto_nueva.startsWith("data:image/jpeg;base64,") && gf.foto_nueva.length <= 60000); await toma(p, "perfil-con-foto");

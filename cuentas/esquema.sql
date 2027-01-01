@@ -594,7 +594,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare yo uuid := auth.uid();
 begin
   perform interno.exigir();
-  return interno.ficha(yo) || jsonb_build_object('avance', interno.avance(yo),
+  return interno.ficha(yo) || jsonb_build_object('avance', interno.avance(yo), 'codigo', (interno.invitacion()).codigo_ref,
     'rangos', (select jsonb_agg(to_jsonb(r) order by orden) from public.rangos r),
     'por', (select coalesce(jsonb_object_agg(motivo, n), '{}') from (select motivo, sum(puntos) n from public.puntos where usuario = yo group by motivo) x),
     'aprendido', (select coalesce(jsonb_agg(clave order by clave), '[]') from public.puntos where usuario = yo and motivo = 'aprender'),

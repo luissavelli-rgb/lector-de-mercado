@@ -17,6 +17,19 @@ const BONOS = {porAmigo: 10000, gratis: 3, extra: {3: 0, 6: 35000, 9: 75000}, ca
 const extraDe = n => BONOS.extra[n] ?? BONOS.extra[9] + (n - 9) / 3 * BONOS.cada3;
 const premio = n => n < BONOS.gratis ? `${plata(n * BONOS.porAmigo)} menos al mes` : extraDe(n) ? `App gratis + ${plata(extraDe(n))} al mes` : "App gratis";
 const meta = n => (Math.floor(n / 3) + 1) * 3;                       // próxima meta de 3 en 3
+// el enlace propio, para enviarlo desde Bonos y desde el perfil
+const enlaceDe = codigo => `${location.origin}${location.pathname}?r=${encodeURIComponent(codigo)}`;
+const invitacion = codigo => `Te invito a Lector de Mercado, una app para aprender a leer el mercado y practicar en demo. Entra con mi enlace: ${enlaceDe(codigo)}`;
+const cajaEnlace = codigo => `<div class="caja mi-enlace"><h3>Tu enlace para invitar</h3><input readonly value="${esc(enlaceDe(codigo))}" aria-label="Tu enlace para invitar">
+  <a class="btn-oro ancho" href="https://wa.me/?text=${encodeURIComponent(invitacion(codigo))}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+  <button class="btn-linea ancho" data-copiar type="button">Copiar mi enlace</button></div>`;
+function activarEnlace(caja) {
+  const b = caja.querySelector("[data-copiar]"), i = caja.querySelector(".mi-enlace input");
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(i.value); b.textContent = "✓ Enlace copiado"; setTimeout(() => { b.textContent = "Copiar mi enlace"; }, 2500); }
+    catch (e) { i.focus(); i.select(); aviso("Mantén presionado el enlace para copiarlo."); }
+  };
+}
 function pintarBonos(m) {
   const paga = m.pagan, hay = paga != null, n = paga || 0, sig = meta(n), base = sig - 3;      // "pagan" llega cuando existan los pagos
   const filas = [1, 2, 3, 6, 9, 12];
@@ -27,7 +40,7 @@ function pintarBonos(m) {
       <div class="pie">${hay ? `Te ${sig - n === 1 ? "falta 1 amigo que pague" : `faltan ${sig - n} amigos que paguen`} su suscripción.${n ? ` Hoy tienes: ${premio(n).toLowerCase()}.` : ""}` : `Necesitas ${sig} amigos que paguen su suscripción.`}</div></div>
     ${hay ? "" : `<div class="aviso-imp"><b>Los bonos empiezan cuando abramos los pagos.</b> Hoy nadie paga todavía, así que aún no hay bonos ganados. Quienes invites desde ahora quedan anotados a tu nombre.</div>`}
     <div class="fila"><div class="dato"><span class="suave">Se registraron contigo</span><b>${m.pidieron}</b></div><div class="dato"><span class="suave">Tienen acceso hoy</span><b>${m.activas}</b></div></div>
-    <button class="btn-oro ancho" id="bonoInvitar" type="button">Invitar a alguien</button>
+    ${cajaEnlace(m.codigo)}
     <button class="btn-linea ancho" id="bonoTabla" type="button">Enviar la tabla de bonos</button>
     <div class="seccion">Todas las metas</div>
     <div class="caja bono-lista">${filas.map(f => `<div class="${hay && f <= n ? "ok" : f === sig ? "sig" : ""}"><span>${pl(f, "amigo", "amigos")}</span><b>${premio(f)}</b></div>`).join("")}
@@ -38,12 +51,12 @@ function pintarBonos(m) {
       <li>Hay <b>un solo nivel</b>: no ganas por las personas que inviten tus amigos, y no tienes que invitar para usar la app.</li>
       <li>No es un ingreso asegurado, y los montos pueden cambiar antes de abrir los pagos.</li></ul></div>
     <button class="fila-ir" data-ir="perfil"><span>🧭 También hay beneficios por estudiar y ser constante</span><b>›</b></button>`;
-  q("bonoInvitar").onclick = () => window.Cuenta.invitar();
-  q("bonoTabla").onclick = ev => enviarTabla(ev.currentTarget, `${location.origin}${location.pathname}?r=${m.codigo}`);
+  activarEnlace(q("bonosCuerpo"));
+  q("bonoTabla").onclick = ev => enviarTabla(ev.currentTarget, m.codigo);
 }
-async function enviarTabla(b, enlace) {
+async function enviarTabla(b, codigo) {
   b.disabled = true;
-  const texto = `Lector de Mercado es una app para aprender a leer el mercado y practicar en demo. Míralo aquí: ${enlace}`;
+  const texto = invitacion(codigo);
   try {
     const r = await fetch("bonos.png?v=41"); if (!r.ok) throw new Error("sin_imagen");
     const img = await r.blob(), f = new File([img], "lector-de-mercado-bonos.png", {type: "image/png"});
@@ -98,6 +111,7 @@ function pintarMio() {
     <div class="pf-cab">${cabeza(p)}</div>
     ${p.frase ? `<p class="pf-frase">${esc(p.frase)}</p>` : ""}
     <button class="btn-linea ancho" id="pfEditar" type="button">${p.foto ? "Cambiar foto o frase" : "Poner mi foto"}</button>
+    ${cajaEnlace(p.codigo)}
     <div class="caja"><h3>Nivel ${p.nivel}${tope ? ", el más alto" : ""}</h3>${tope ? "" : barra(p.puntos - a, b - a)}
       <small class="pf-nota">${tope ? pl(p.puntos, "punto", "puntos") : `${pl(p.puntos, "punto", "puntos")}. Te faltan ${b - p.puntos} para el nivel ${p.nivel + 1}.`}</small></div>
     ${sig ? `<div class="caja pf-sig"><h3>Próximo rango: ${esc(sig.icono)} ${esc(sig.nombre)}</h3>
@@ -117,7 +131,7 @@ function pintarMio() {
     <p class="nota">Ganar o perder suma lo mismo, y operar más veces no suma más. Si faltas un día, no pierdes nada. El rango no se compra ni sube por traer amigos.</p>
     <button class="fila-ir" data-ir="perfil/${encodeURIComponent(p.usuario)}"><span>👀 Ver cómo me ven los demás</span><b>›</b></button>
     <button class="fila-ir" id="pfCuenta" type="button"><span>👤 Mi cuenta</span><b>›</b></button>`;
-  q("pfEditar").onclick = editar; q("pfCuenta").onclick = () => window.Cuenta.abrir();
+  q("pfEditar").onclick = editar; activarEnlace(q("perfilCuerpo")); q("pfCuenta").onclick = () => window.Cuenta.abrir();
   q("perfilCuerpo").querySelectorAll("[data-hecha]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await aprendido(b.dataset.hecha); await traer(); pintarMio(); aviso("¡Bien! Sumaste 20 puntos."); } catch (e) { b.disabled = false; aviso(SIN_RED); }
