@@ -30,7 +30,7 @@ function pantalla(html) {
 }
 function cerrar() { if (capa) { capa.remove(); capa = null; } document.documentElement.style.overflow = ""; }
 const el = s => capa.querySelector(s);
-const error = t => { if (capa) el(".cta-error").textContent = t; };
+const error = t => { const e = capa && el(".cta-error"); if (e) e.textContent = t; };
 const SIN_RED = "No hay conexión. Revisa tu internet y vuelve a intentar.";
 async function rpc(nombre, datos) {
   const {data, error: e} = await sb.rpc(nombre, datos);
@@ -43,23 +43,48 @@ const recarga = () => location.reload();          // replace() con un #ancla no 
 // El enlace de invitación es la dirección de la app con ?i=CODIGO. El código solo marca de dónde viene la solicitud: quien llega sin él
 // también puede pedir su cuenta, y nadie entra hasta que la persona administradora lo aprueba.
 const codigo = () => localStorage.getItem("cta_codigo") || "";
+const refe = () => localStorage.getItem("cta_ref") || "";              // ?r=CODIGO: el enlace propio de un miembro
 const ua = navigator.userAgent, esIOS = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
 // Google no deja entrar desde el navegador interno de otra app: hay que pasar al navegador del teléfono sin perder la invitación
 const DENTRO = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|TikTok|musical_ly|Snapchat|Telegram|; wv\)/i.test(ua);
 function abrirAfuera() {
-  const u = new URL(location.pathname, location.origin); if (codigo()) u.searchParams.set("i", codigo());
+  const u = new URL(location.pathname, location.origin); if (codigo()) u.searchParams.set("i", codigo()); if (refe()) u.searchParams.set("r", refe());
   const sinEsquema = u.href.replace(/^https?:\/\//, "");
   pantalla(`<h1>Ábrelo en ${esIOS ? "Safari" : "Chrome"}</h1>
     <p>Estás dentro de otra app, y desde aquí Google no permite entrar.</p>
     <a class="cta-bt afuera" href="${esc(esIOS ? "x-safari-https://" + sinEsquema : `intent://${sinEsquema}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`)}">Abrir en ${esIOS ? "Safari" : "Chrome"}</a>
     <p>Si el botón no hace nada, toca el menú <b>⋯</b> de arriba y elige <b>Abrir en ${esIOS ? "Safari" : "el navegador"}</b>.</p>`);
 }
+const P = {entrada: "aprobar", dias: 7, precio: "", ...C.prueba};
+const directa = modo => modo === "todos" || (modo === "enlace" && !!codigo()) || (modo === "enlaces" && !!(codigo() || refe()));     // ¿empieza su prueba sin esperar aprobación?
+// Qué es la app, antes de pedir nada. El ejemplo es un dibujo; las cifras salen de las pruebas de las estrategias (feed.py, ESTRATEGIAS).
+const velas = [[92, 84, 96, 80], [84, 88, 92, 80], [88, 78, 92, 74], [78, 82, 86, 72], [82, 72, 86, 68], [72, 76, 80, 66], [76, 30, 80, 24], [30, 38, 42, 26], [38, 46, 50, 34], [46, 54, 58, 42]];
+const DIBUJO = `<svg class="cta-graf" viewBox="0 0 300 112" role="img" aria-label="Dibujo de ejemplo: el precio sube de golpe, el bot avisa y luego el precio baja un poco">
+  ${velas.map(([o, c, x, n], k) => `<g class="${c < o ? "sube" : "baja"}"><path d="M${22 + k * 28} ${n}V${x}"/><rect x="${14 + k * 28}" y="${Math.min(o, c)}" width="16" height="${Math.abs(o - c)}" rx="2"/></g>`).join("")}
+  <path class="marca" d="M204 30H296"/><circle class="marca" cx="204" cy="30" r="5"/></svg>`;
+const PRESENTA = () => `<section class="cta-pres">
+  <div class="cta-ej"><small>Ejemplo inventado</small>${DIBUJO}<p><b>🔔 EUR/USD ⬇️ PUT 30 min</b>Subió de golpe. En casos parecidos, el precio suele devolver una parte.</p></div>
+  <h2>Cómo funciona</h2>
+  <ol><li><b>El bot mira el mercado por ti.</b> Revisa precios reales de monedas, oro y cripto cada pocos minutos.</li>
+    <li><b>Te avisa al teléfono.</b> Te dice qué mercado, si espera que suba o baje, por cuánto tiempo y por qué.</li>
+    <li><b>Tú decides.</b> Practicas en una cuenta demo y ves cómo terminó cada señal, también las que pierden.</li></ol>
+  <h2>Lo que puedes esperar</h2>
+  <div class="cta-barra" role="img" aria-label="De cada 100 señales, ganaron entre 54 y 58 y perdieron entre 42 y 46"><i></i><i></i><i></i></div>
+  <p class="cta-pie"><span>Ganaron 54 a 58</span><span>Perdieron 42 a 46</span></p>
+  <p>Es lo que pasó con cada 100 señales de nuestras estrategias en precios pasados. Para no perder dinero hay que acertar unas 54, así que <b>la ventaja es pequeña y puedes perder</b>. Lo que pasó antes no asegura lo que viene.</p>
+  <h2>Lo que no hace</h2>
+  <p>No opera por ti, no toca tu dinero y no promete ganancias. Es para aprender y practicar, no es consejo financiero. Solo para mayores de 18 años.</p>
+  </section>`;
 function pedirEntrada(motivo) {
   if (DENTRO) return abrirAfuera();
-  pantalla(`<h1>${codigo() ? "Te invitaron a Lector de Mercado" : "Entra a Lector de Mercado"}</h1>
-    <p>Entra con tu cuenta de Google, sin crear otra contraseña. ${codigo() ? "Después" : "Si es tu primera vez, después"} llenas unos datos cortos y te damos acceso en un máximo de 24 horas.</p>
-    <button class="cta-bt google" type="button">${G} Continuar con Google</button>
-    <p><a href="privacidad.html">Privacidad: qué datos guardamos</a></p>`);
+  const ya = directa(P.entrada);
+  pantalla(`<h1>Un bot vigila el mercado y te avisa cuándo mirar</h1>
+    <p>${codigo() || refe() ? "Te invitaron a Lector de Mercado. " : ""}Señales explicadas en palabras simples, para aprender y practicar.</p>
+    ${PRESENTA()}
+    <div class="cta-fijo"><p>${ya ? `<b>${P.dias} días gratis, sin tarjeta.</b>${P.precio ? ` Después costará ${P.precio} al mes, solo si quieres seguir.` : ""}` : "<b>¿Primera vez?</b> Pides acceso y te respondemos en un máximo de 24 horas."}</p>
+    <button class="cta-bt google" type="button">${G} ${ya ? "Empezar gratis con Google" : "Continuar con Google"}</button>
+    <div class="cta-error" role="alert"></div>
+    <small>¿Ya tienes cuenta? Entra con el mismo botón. <a href="privacidad.html">Privacidad</a></small></div>`);
   if (motivo) error(motivo);
   el(".google").onclick = async ev => {
     ev.currentTarget.disabled = true;
@@ -79,6 +104,25 @@ function sinAcceso(yo, correo) {
   el(".revisar").onclick = recarga;
   el(".borrar").onclick = confirmarBorrado;
 }
+const diasQueQuedan = hasta => Math.max(0, Math.ceil((Date.parse(hasta) - Date.now()) / 864e5));
+const dias = n => `${n} ${n === 1 ? "día" : "días"}`;
+function terminada(yo) {
+  pantalla(`<h1>${yo.sigue ? "Gracias, ya lo sabemos" : "Tu prueba gratis terminó"}</h1>
+    ${yo.sigue ? `<p>Te vamos a escribir para contarte cómo seguir. Todavía no te cobramos nada.</p>
+      <p class="cta-espera" role="status"><span></span>Cuando te demos acceso otra vez, la app se abre sola.</p>`
+    : `<p>Esperamos que te haya servido para aprender. Si quieres seguir, costará <b>${esc(P.precio)} al mes</b>.</p>
+      <p>Toca el botón y te escribimos. Hoy no se cobra nada y no te compromete.</p>
+      <button class="cta-bt sigo" type="button">Quiero seguir</button>`}
+    <button class="cta-bt linea otra" type="button">Usar otra cuenta</button>
+    <button class="cta-bt peligro borrar" type="button">Borrar mi cuenta</button>`);
+  if (!yo.sigue) el(".sigo").onclick = async ev => {
+    ev.currentTarget.disabled = true;
+    try { await rpc("quiero_seguir"); terminada({...yo, sigue: true}); } catch (e) { error(SIN_RED); el(".sigo").disabled = false; }
+  };
+  else vigilar(r => r.terminada);
+  el(".otra").onclick = salir;
+  el(".borrar").onclick = confirmarBorrado;
+}
 function esperando(yo) {
   pantalla(`<h1>Recibimos tu solicitud, ${esc((yo.nombre || "").split(" ")[0] || yo.usuario)}</h1>
     <p>Ya no tienes que hacer nada más. Una persona la revisa y tendrás respuesta en un máximo de 24 horas.</p>
@@ -87,12 +131,15 @@ function esperando(yo) {
     <button class="cta-bt peligro borrar" type="button">Cancelar y borrar mis datos</button>`);
   el(".otra").onclick = salir;
   el(".borrar").onclick = confirmarBorrado;
+  vigilar(r => r.pendiente);
+}
+function vigilar(sigueIgual) {          // mira cada tanto si ya tiene acceso y abre la app sola
   const pantallaEspera = el(".cta-espera"); let mirando = false;
   const mirar = async () => {
     if (!pantallaEspera.isConnected) { clearInterval(reloj); document.removeEventListener("visibilitychange", mirar); return; }
     if (document.hidden || mirando) return;
     mirando = true;
-    try { if (!(await rpc("mi_cuenta")).pendiente) recarga(); } catch (e) {}      // sin red: se vuelve a mirar
+    try { if (!sigueIgual(await rpc("mi_cuenta"))) recarga(); } catch (e) {}      // sin red: se vuelve a mirar
     mirando = false;
   };
   const reloj = setInterval(mirar, window.CUENTA_ESPERA || 15000);
@@ -104,32 +151,33 @@ function sugerirUsuario(nombre, correo) {
 }
 // Solicitud de alguien nuevo (con sus datos), o usuario y permiso de alguien que ya tiene acceso
 function pedirPermiso(yo, persona) {
-  const nueva = !yo.invitado;
-  pantalla(`<h1>${nueva ? "Pide tu acceso" : yo.usuario ? "Actualizamos la política de privacidad" : "Crea tu cuenta"}</h1>
+  const nueva = !yo.invitado, ya = nueva && directa(yo.prueba_entrada);
+  pantalla(`<h1>${ya ? `Empieza tus ${P.dias} días gratis` : nueva ? "Pide tu acceso" : yo.usuario ? "Actualizamos la política de privacidad" : "Crea tu cuenta"}</h1>
     ${nueva ? `<p>Llena estos datos para saber quién eres. Solo los ve quien administra la app.</p>
     <label class="cta-campo">Tu nombre<input id="ctaNombre" value="${esc(persona.nombre)}" maxlength="80" autocomplete="name"></label>
-    <label class="cta-campo">¿Quién te invitó?<input id="ctaInvito" maxlength="80" autocomplete="off" placeholder="Su nombre, o cómo nos conociste"></label>
+    ${persona.invita ? `<p class="cta-invita">Te invitó <b>${esc(persona.invita)}</b></p>` : `<label class="cta-campo">¿Quién te invitó?<input id="ctaInvito" maxlength="80" autocomplete="off" autocapitalize="none" placeholder="Su código, su usuario o su nombre"></label>`}
     <label class="cta-campo">Tu WhatsApp <small>(opcional, para avisarte)</small><input id="ctaTel" type="tel" inputmode="tel" maxlength="24" autocomplete="tel" placeholder="300 123 4567"></label>` : ""}
     <label class="cta-campo">Nombre de usuario<input id="ctaUsuario" value="${esc(yo.usuario || sugerirUsuario(persona.nombre, persona.correo))}" maxlength="20" autocomplete="username"
       autocapitalize="none" spellcheck="false" aria-describedby="ctaAyuda"></label>
     <p id="ctaAyuda" class="cta-ayuda">Así te verás en la app. De 3 a 20 letras sin tilde, números, punto o guion bajo.</p>
     <details class="cta-datos"${nueva ? "" : " open"}><summary>Qué datos guardamos</summary>
     <ul><li>Tu nombre y correo de Google, y tu nombre de usuario.</li>
-      <li>Si pides acceso: el nombre que escribes, quién te invitó y tu WhatsApp, si lo das.</li>
+      <li>Si pides acceso: el nombre que escribes, quién te invitó, a quiénes invitas tú y tu WhatsApp, si lo das.</li>
       <li>Cuándo entras, qué secciones, señales y trades abres, y qué avisos tienes encendidos.</li>
       <li>Los comentarios que nos escribas.</li>
+      <li>Si estás en prueba gratis, hasta cuándo va.</li>
       <li>Cuántas fotos analizas. La foto la lee una IA (Anthropic) y nosotros no la guardamos.</li></ul>
     <p>No guardamos tu cuenta de Exnova, tu saldo ni tu ubicación. Puedes borrar todo cuando quieras en "Mi cuenta".</p></details>
     <label class="cta-check"><input type="checkbox" id="ctaDatos"><span>Autorizo a ${esc(R.nombre)} a usar estos datos según la
       <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
     <label class="cta-check"><input type="checkbox" id="ctaEdad"><span>Tengo 18 años o más.</span></label>
-    <button class="cta-bt aceptar" type="button">${nueva ? "Enviar solicitud" : yo.usuario ? "Aceptar y entrar" : "Crear mi cuenta"}</button>
+    <button class="cta-bt aceptar" type="button">${ya ? "Empezar ahora" : nueva ? "Enviar solicitud" : yo.usuario ? "Aceptar y entrar" : "Crear mi cuenta"}</button>
     <button class="cta-bt linea no" type="button">No acepto</button>`);
   const v = id => el(id) ? el(id).value.trim().replace(/\s+/g, " ") : "", ok = el(".aceptar");
   const usuario = () => v("#ctaUsuario").toLowerCase();
   // qué falta, en orden: se dice al tocar el botón, en vez de dejarlo apagado sin explicar
   const falta = () => nueva && v("#ctaNombre").length < 3 ? ["#ctaNombre", "Escribe tu nombre."]
-    : nueva && v("#ctaInvito").length < 2 ? ["#ctaInvito", "Escribe quién te invitó."]
+    : nueva && !persona.invita && v("#ctaInvito").length < 2 ? ["#ctaInvito", "Escribe quién te invitó, o cómo nos conociste."]
     : v("#ctaTel") && !/^\+?\d{7,15}$/.test(v("#ctaTel").replace(/[\s().-]/g, "")) ? ["#ctaTel", "Revisa tu WhatsApp: parece que le faltan o le sobran números."]
     : !/^[a-z0-9._]{3,20}$/.test(usuario()) ? ["#ctaUsuario", "El nombre de usuario lleva de 3 a 20 letras sin tilde, números, punto o guion bajo."]
     : !el("#ctaDatos").checked ? ["#ctaDatos", "Falta autorizar el uso de tus datos."]
@@ -141,9 +189,9 @@ function pedirPermiso(yo, persona) {
     ok.disabled = true; ok.after(el(".cta-error"));
     const datos = {codigo: codigo(), usuario_nuevo: usuario(), version_leida: yo.version, mayor_de_edad: el("#ctaEdad").checked};
     try {
-      if (nueva) await rpc("solicitar", {...datos, nombre_nuevo: v("#ctaNombre"), quien_invito: v("#ctaInvito"), telefono_nuevo: v("#ctaTel").replace(/[\s().-]/g, "")});
+      if (nueva) await rpc("solicitar", {...datos, nombre_nuevo: v("#ctaNombre"), quien_invito: persona.invita || v("#ctaInvito"), referido: persona.invita ? refe() : null, telefono_nuevo: v("#ctaTel").replace(/[\s().-]/g, "")});
       else await rpc("registrarme", datos);
-      localStorage.removeItem("cta_codigo"); recarga();
+      localStorage.removeItem("cta_codigo"); localStorage.removeItem("cta_ref"); recarga();
     } catch (e) {
       ok.disabled = false;
       if (/usuario_ocupado/.test(e.message)) {
@@ -188,17 +236,43 @@ function confirmarBorrado() {
 api.abrir = () => {
   if (!api.yo) return;
   pantalla(`<h1>${esc(api.yo.usuario || api.yo.nombre || "Mi cuenta")}</h1><p>${esc(api.yo.correo)}</p>
+    ${api.yo.prueba_hasta ? `<p>Prueba gratis: ${diasQueQuedan(api.yo.prueba_hasta) > 1 ? `te quedan ${dias(diasQueQuedan(api.yo.prueba_hasta))}` : "termina en menos de un día"}.</p>` : ""}
     ${api.yo.es_admin ? `<button class="cta-bt uso" type="button">Uso de la app y personas${api.yo.por_aprobar ? ` (${api.yo.por_aprobar} por aprobar)` : ""}</button>` : ""}
+    <button class="cta-bt linea invitar" type="button">Invitar a alguien</button>
     <button class="cta-bt linea coment" type="button">¿Qué te confundió?</button>
     <button class="cta-bt linea fuera" type="button">Cerrar sesión</button>
     <button class="cta-bt peligro borrar" type="button">Borrar mi cuenta</button>
     <p><a href="privacidad.html">Privacidad</a></p>
     <button class="cta-bt volver" type="button">Volver a la app</button>`);
   if (api.yo.es_admin) el(".uso").onclick = () => { location.href = "uso.html"; };
+  el(".invitar").onclick = api.invitar;
   el(".coment").onclick = api.comentar;
   el(".fuera").onclick = salir;
   el(".borrar").onclick = confirmarBorrado;
   el(".volver").onclick = cerrar;
+};
+api.invitar = async () => {
+  if (!api.yo) return;
+  pantalla('<h1>Invita a alguien</h1><p>Abriendo tu código…</p><button class="cta-bt volver" type="button">Volver a la app</button>');
+  el(".volver").onclick = cerrar; const mia = capa.firstChild;
+  let m; try { m = await rpc("mis_referidos"); } catch (e) { error(SIN_RED); return; }
+  if (!mia.isConnected) return;                       // ya cerró o cambió de pantalla
+  const enlace = `${location.origin}${location.pathname}?r=${m.codigo}`;
+  pantalla(`<h1>Invita a alguien</h1>
+    <p>Envía tu enlace. Cuando esa persona se registre, queda anotado que la invitaste tú.</p>
+    <label class="cta-campo">Tu enlace<input id="ctaMio" readonly value="${esc(enlace)}"></label>
+    <button class="cta-bt compartir" type="button">${navigator.share ? "Enviar mi enlace" : "Copiar mi enlace"}</button>
+    <p>Si te pregunta por un código, el tuyo es <b class="cta-codigo">${esc(m.codigo)}</b>. También sirve tu nombre de usuario.</p>
+    <p>${m.pidieron ? `Se ${m.pidieron === 1 ? "registró 1 persona" : `registraron ${m.pidieron} personas`} con tu invitación. Con acceso hoy: ${m.activas}.` : "Todavía nadie se ha registrado con tu invitación."}</p>
+    <p class="cta-ok" role="status"></p>
+    <button class="cta-bt linea volver" type="button">Volver a la app</button>`);
+  el(".volver").onclick = cerrar;
+  el(".compartir").onclick = async () => {
+    try {
+      if (navigator.share) return await navigator.share({title: "Lector de Mercado", text: "Te invito a probar Lector de Mercado, una app para aprender a leer el mercado.", url: enlace});
+      await navigator.clipboard.writeText(enlace); el(".cta-ok").textContent = "Enlace copiado.";
+    } catch (e) { if (e.name !== "AbortError") { el("#ctaMio").select(); el(".cta-ok").textContent = "Mantén presionado el enlace para copiarlo."; } }
+  };
 };
 api.comentar = () => {
   if (!api.yo) return;
@@ -293,8 +367,9 @@ async function arrancar() {
     sb = window.supabase.createClient(C.url, C.llave, {auth: {flowType: "pkce", detectSessionInUrl: true, persistSession: true},
       global: {fetch: (u, o = {}) => fetch(u, {...o, keepalive: String(u).includes("/rpc/registrar_uso")})}});
     const vuelve = new URLSearchParams(location.search);
-    if (vuelve.get("i")) {
-      localStorage.setItem("cta_codigo", vuelve.get("i").slice(0, 40));
+    if (vuelve.get("i") || vuelve.get("r")) {
+      if (vuelve.get("i")) localStorage.setItem("cta_codigo", vuelve.get("i").slice(0, 40));
+      if (vuelve.get("r")) localStorage.setItem("cta_ref", vuelve.get("r").slice(0, 40));
       history.replaceState(null, "", location.pathname + location.hash);
     }
     const {data: {session}} = await sb.auth.getSession();
@@ -307,14 +382,19 @@ async function arrancar() {
     const yo = await rpc("mi_cuenta");
     const correo = session.user.email || "", g = session.user.user_metadata || {}, persona = {correo, nombre: g.full_name || g.name || ""};
     if (yo.pendiente) { localStorage.removeItem("cta_codigo"); return esperando(yo); }
+    if (yo.terminada) { terminada(yo); return olvidar(); }
     if (!yo.invitado) {
-      if (yo.abierto && !yo.fuera) return pedirPermiso(yo, persona);
+      if (yo.abierto && !yo.fuera) {
+        if (refe()) { persona.invita = await rpc("quien_invita", {codigo_de: refe()}); if (!persona.invita) localStorage.removeItem("cta_ref"); }
+        return pedirPermiso(yo, persona);
+      }
       sinAcceso(yo, correo); return olvidar();
     }
     if (!yo.acepto || !yo.usuario) return pedirPermiso(yo, persona);
-    localStorage.removeItem("cta_codigo");
+    localStorage.removeItem("cta_codigo"); localStorage.removeItem("cta_ref");
     api.yo = {...yo, correo};
     cerrar(); if (!window.CUENTA_SIN_MEDIR) medir(); listo(api.yo);
+    if (yo.prueba_hasta && diasQueQuedan(yo.prueba_hasta) <= 2 && typeof toast === "function") toast(`Tu prueba gratis termina en ${diasQueQuedan(yo.prueba_hasta) > 1 ? "2 días" : "menos de un día"}.`);
   } catch (e) {
     pantalla('<h1>No pudimos abrir tu cuenta</h1><button class="cta-bt otra" type="button">Intentar de nuevo</button>');
     error(SIN_RED); el(".otra").onclick = recarga;

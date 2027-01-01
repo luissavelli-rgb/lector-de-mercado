@@ -26,13 +26,17 @@ def avisar_solicitudes(url, llave):
     if not piden or not clave:
         return
     import notify
-    una = piden[0]
+    def linea(p):
+        return p["nombre"] + (f". Le invitó: {p['invito']}" if p["invito"] else "")
+    TEXTOS = {"pide": ("👤 Una persona pide entrar", "Toca para aprobar o rechazar."),
+              "prueba": ("🎁 Una persona empezó su prueba gratis", "Ya está adentro. Toca para ver sus datos."),
+              "sigue": ("⭐ Una persona quiere seguir", "Terminó su prueba y tocó \"Quiero seguir\".")}
     if len(piden) == 1:
-        titulo = "👤 Una persona pide entrar"
-        cuerpo = una["nombre"] + (f". Le invitó: {una['invito']}" if una["invito"] else "") + ". Toca para aprobar o rechazar."
+        titulo, que = TEXTOS[piden[0].get("tipo", "pide")]
+        cuerpo = f"{linea(piden[0])}. {que}"
     else:
-        titulo = f"👤 {len(piden)} personas piden entrar"
-        cuerpo = ", ".join(p["nombre"] for p in piden[:3]) + (" y más" if len(piden) > 3 else "") + ". Toca para aprobar o rechazar."
+        titulo = f"👤 {len(piden)} novedades de personas"
+        cuerpo = ", ".join(p["nombre"] for p in piden[:3]) + (" y más" if len(piden) > 3 else "") + ". Toca para verlas."
     if notify.enviar(clave, titulo, cuerpo, "solicitudes", ttl=86400, dato="solicitud",
                      filtros=[{"field": "tag", "key": "admin", "relation": "=", "value": "1"}], url=notify.URL_APP + "uso.html"):
         pedir(url, llave, "rpc/solicitudes_por_avisar", {"marcar": [p["correo"] for p in piden]})
