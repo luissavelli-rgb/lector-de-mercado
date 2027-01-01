@@ -57,7 +57,7 @@
 .hero.bono-meta .que{font-size:1.5rem}
 .bono-lista .sig{color:var(--oro2)}.bono-lista .sig span::after{content:" · tu próxima meta";font-size:.8rem}.bono-lista .ok b::before{content:"✓ "}
 #p-bonos .caja ul{margin:0;padding-left:20px}#p-bonos .caja li{margin:6px 0}
-.app-top .marca>div{min-width:0}.app-top .marca b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-top .marca>div{min-width:0}.app-top .marca b{display:block}
 .app-top .atras:not([hidden])+.marca img{display:none}      /* con ‹ y tres botones no cabe el nombre */
 #bonosCuerpo>.fila,#practicaCuerpo>.fila{margin:12px 0}
 a.ancho{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#1a1300}

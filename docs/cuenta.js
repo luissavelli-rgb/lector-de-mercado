@@ -18,14 +18,14 @@ const G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><p
 let sb = null, capa = null, listo;
 api.lista = new Promise(r => { listo = r; });
 
-function pantalla(html) {
+function pantalla(html, escena) {
   if (!capa) {
     capa = document.createElement("div"); capa.className = "cta-fondo";
     capa.setAttribute("role", "dialog"); capa.setAttribute("aria-modal", "true");
     document.body.appendChild(capa);
   }
   document.documentElement.style.overflow = "hidden";
-  capa.innerHTML = `<div class="cta-caja"><img src="icono-192.png" alt="">${html}<div class="cta-error" role="alert"></div></div>`;
+  capa.innerHTML = `<div class="cta-caja"><img${escena ? ' class="escena" src="ninja-escena.jpg"' : ' src="ninja-192.png"'} alt="">${html}<div class="cta-error" role="alert"></div></div>`;
   return capa;
 }
 function cerrar() { if (capa) { capa.remove(); capa = null; } document.documentElement.style.overflow = ""; }
@@ -78,13 +78,13 @@ const PRESENTA = () => `<section class="cta-pres">
 function pedirEntrada(motivo) {
   if (DENTRO) return abrirAfuera();
   const ya = directa(P.entrada);
-  pantalla(`<h1>Un bot vigila el mercado y te avisa cuándo mirar</h1>
-    <p>${codigo() || refe() ? "Te invitaron a Lector de Mercado. " : ""}Señales explicadas en palabras simples, para aprender y practicar.</p>
+  pantalla(`<div class="cta-marca">${MARCA.nombre}</div><h1>Espera en silencio. Entra con calma.</h1>
+    <p>${codigo() || refe() ? `Te invitaron a ${MARCA.nombre}. ` : ""}Un bot vigila el mercado y te avisa cuándo mirar, con el porqué en palabras simples. Es para aprender y practicar.</p>
     ${PRESENTA()}
     <div class="cta-fijo"><p>${ya ? `<b>${P.dias} días gratis, sin tarjeta.</b>${P.precio ? ` Después costará ${P.precio} al mes, solo si quieres seguir.` : ""}` : "<b>¿Primera vez?</b> Pides acceso y te respondemos en un máximo de 24 horas."}</p>
     <button class="cta-bt google" type="button">${G} ${ya ? "Empezar gratis con Google" : "Continuar con Google"}</button>
     <div class="cta-error" role="alert"></div>
-    <small>¿Ya tienes cuenta? Entra con el mismo botón. <a href="privacidad.html">Privacidad</a></small></div>`);
+    <small>¿Ya tienes cuenta? Entra con el mismo botón. <a href="privacidad.html">Privacidad</a></small></div>`, true);
   if (motivo) error(motivo);
   el(".google").onclick = async ev => {
     ev.currentTarget.disabled = true;
@@ -277,7 +277,7 @@ api.invitar = async () => {
   el(".volver").onclick = cerrar;
   el(".compartir").onclick = async () => {
     try {
-      if (navigator.share) return await navigator.share({title: "Lector de Mercado", text: "Te invito a probar Lector de Mercado, una app para aprender a leer el mercado.", url: enlace});
+      if (navigator.share) return await navigator.share({title: MARCA.nombre, text: `Te invito a probar ${MARCA.nombre}, una app para aprender a leer el mercado.`, url: enlace});
       await navigator.clipboard.writeText(enlace); el(".cta-ok").textContent = "Enlace copiado.";
     } catch (e) { if (e.name !== "AbortError") { el("#ctaMio").select(); el(".cta-ok").textContent = "Mantén presionado el enlace para copiarlo."; } }
   };

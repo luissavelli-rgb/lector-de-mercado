@@ -184,7 +184,7 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
   if (window.OneSignal) return;   // con OneSignal las notificaciones llegan del servidor (no repetir)
   try {
     const reg = await navigator.serviceWorker.ready;
-    reg.showNotification(titulo, {body: cuerpo, icon: "icono-192.png", badge: "insignia-96.png", tag: etiqueta,
+    reg.showNotification(titulo, {body: cuerpo, icon: "ninja-192.png", badge: "ninja-insignia-96.png", tag: etiqueta,
       renotify: true, requireInteraction: true, data: {url: location.pathname + "#" + (ruta || "inicio")}, vibrate: [500, 150, 500, 150, 500]});
   } catch (x) {}
 }
@@ -1398,7 +1398,7 @@ function pintarNoti() {
   caja.hidden = Notification.permission === "granted" && suscrito;
   const t = caja.querySelector(".t");
   if (Notification.permission === "denied") {
-    t.innerHTML = "<b>Las notificaciones están bloqueadas</b><br><span class='sub' style='margin:0'>Toca el candado 🔒 junto a la dirección (o Ajustes del teléfono → Notificaciones → Lector) y permítelas. Sin eso no te llegan los avisos con la app cerrada.</span>";
+    t.innerHTML = `<b>Las notificaciones están bloqueadas</b><br><span class='sub' style='margin:0'>Toca el candado 🔒 junto a la dirección (o Ajustes del teléfono → Notificaciones → ${MARCA.corto}) y permítelas. Sin eso no te llegan los avisos con la app cerrada.</span>`;
     q("btnNoti").hidden = true;
   } else if (Notification.permission === "granted" && !suscrito) {
     t.innerHTML = "<b>Falta un paso para recibir avisos</b><br><span class='sub' style='margin:0'>Este teléfono tiene permiso pero aún no está inscrito para recibir avisos con la app cerrada.</span>";
@@ -1423,7 +1423,7 @@ if (ONESIGNAL_APP_ID) {
     try {
       await OS.init({appId: ONESIGNAL_APP_ID, serviceWorkerPath: "lector-de-mercado/sw.js",
         serviceWorkerParam: {scope: "/lector-de-mercado/"}, notifyButton: {enable: false}, autoResubscribe: true,
-        welcomeNotification: {title: "Lector de Mercado", message: "¡Listo! Te avisaremos antes de cada oportunidad."}});
+        welcomeNotification: {title: MARCA.nombre, message: "¡Listo! Te avisaremos antes de cada oportunidad."}});
       window.OneSignal = OS; pintarNoti(); pintarEstadoAvisos(); sincronizarEtiquetas();
       // con la app abierta: el aviso que llega suena con su sonido y sale en grande
       OS.Notifications.addEventListener("foregroundWillDisplay", ev => {
@@ -1467,7 +1467,7 @@ q("btnProbar").onclick = async () => {
   alarma("🔔 Así suena una señal", "Si no escuchaste nada, sube el volumen del teléfono y quita el modo silencio.", null, "senal");
   if ("Notification" in window && Notification.permission === "granted") {
     try { const reg = await navigator.serviceWorker.ready;
-      reg.showNotification("🔔 Prueba del Lector", {body: "Así te llega un aviso con la app cerrada.", icon: "icono-192.png", badge: "insignia-96.png",
+      reg.showNotification(`🔔 Prueba de ${MARCA.nombre}`, {body: "Así te llega un aviso con la app cerrada.", icon: "ninja-192.png", badge: "ninja-insignia-96.png",
         tag: "prueba", renotify: true, requireInteraction: true, vibrate: [500, 150, 500, 150, 500], data: {url: location.pathname + "#inicio"}}); } catch (x) {}
   }
   ponerInsignia(1); setTimeout(() => { if (E) pintar(); else ponerInsignia(0); }, 8000);

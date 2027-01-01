@@ -72,7 +72,7 @@ const RES = {gano: ["Ganó", "v"], perdio: ["Perdió", "r"], curso: ["En curso",
 const chipRango = r => r ? `<span class="rango r${+r.orden}">${esc(r.icono)} ${esc(r.nombre)}</span>` : "";
 function autor(x, que) {
   const a = x.autor, quien = a.usuario ? `<button class="mu-quien" type="button" data-ir="perfil/${encodeURIComponent(a.usuario)}" aria-label="Ver el perfil de ${esc(a.usuario)}">${cara(a)}<span><b>${esc(a.usuario)}</b>${a.equipo ? '<span class="rango r5">Equipo</span>' : chipRango(a.rango)}<small>${hace(x.cuando)}</small></span></button>`
-    : a.app ? `<div class="mu-quien"><img class="mu-app" src="icono-192.png" alt=""><span><b>Lector de Mercado</b><span class="rango r5">App</span><small>${hace(x.cuando)}</small></span></div>`
+    : a.app ? `<div class="mu-quien"><img class="mu-app" src="ninja-192.png" alt=""><span><b>${MARCA.nombre}</b><span class="rango r5">App</span><small>${hace(x.cuando)}</small></span></div>`
     : `<div class="mu-quien">${window.Perfil.cara({usuario: "·"})}<span><b>Exmiembro</b><small>${hace(x.cuando)}</small></span></div>`;
   return `<div class="mu-cab">${quien}<button class="mu-mas" type="button" data-m="menu" data-de="${clave(que, x)}" aria-label="Más opciones">${I.mas}</button></div>`;
 }

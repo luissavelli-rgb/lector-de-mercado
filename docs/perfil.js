@@ -19,7 +19,7 @@ const premio = n => n < BONOS.gratis ? `${plata(n * BONOS.porAmigo)} menos al me
 const meta = n => (Math.floor(n / 3) + 1) * 3;                       // próxima meta de 3 en 3
 // el enlace propio, para enviarlo desde Bonos y desde el perfil
 const enlaceDe = codigo => `${location.origin}${location.pathname}?r=${encodeURIComponent(codigo)}`;
-const invitacion = codigo => `Te invito a Lector de Mercado, una app para aprender a leer el mercado y practicar en demo. Entra con mi enlace: ${enlaceDe(codigo)}`;
+const invitacion = codigo => `Te invito a ${MARCA.nombre}, una app para aprender a leer el mercado y practicar en demo. Entra con mi enlace: ${enlaceDe(codigo)}`;
 const cajaEnlace = codigo => !codigo ? '<div class="caja"><h3>Tu enlace para invitar</h3>Está apagado por ahora. Si crees que es un error, escríbele a quien administra la app.</div>' : `<div class="caja mi-enlace"><h3>Tu enlace para invitar</h3><input readonly value="${esc(enlaceDe(codigo))}" aria-label="Tu enlace para invitar">
   <a class="btn-oro ancho" href="https://wa.me/?text=${encodeURIComponent(invitacion(codigo))}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
   <button class="btn-linea ancho" data-copiar type="button">Copiar mi enlace</button></div>`;
