@@ -38,7 +38,7 @@ from vencimientos import disponibles, elegir                       # noqa: E402
 import historial                                      # noqa: E402
 import cripto_vivo                                    # noqa: E402
 
-VERSION = "robot-v1.3"
+VERSION = "robot-v1.4"
 REPO = "luissavelli-rgb/lector-de-mercado"
 RAMA_DATOS = "real"
 ARCHIVO_REMOTO = "operaciones_reales.enc"
@@ -89,6 +89,12 @@ def leer_config(ruta: Path) -> dict:
         "atraso_max": int(g("robot", "atraso_max_segundos", "30")),
         "estrategias": [x.strip() for x in g("robot", "estrategias", "hor,gig,reb,r30").split(",") if x.strip()],
         "cripto": g("robot", "cripto", "no").lower() in ("si", "sí", "yes", "1", "true"),
+        # monto que crece con la cuenta (solo en REAL): "saldo:monto, saldo:monto"; vacío = monto fijo
+        "escalones": sorted((float(a), float(b)) for a, b in (x.split(":") for x in g("robot", "escalones", "").replace(" ", "").split(",") if ":" in x)),
+        "escalon_min_ops": int(g("robot", "escalon_min_operaciones", "200")),
+        "escalon_min_acierto": float(g("robot", "escalon_min_acierto", "58")),
+        "perdida_dia_ops": float(g("robot", "perdida_dia_en_operaciones", "0") or 0),   # 0 = usar perdida_max_dia
+        "piso_pico": float(g("robot", "piso_del_pico", "0") or 0),                      # % del saldo más alto; 0 = apagado
         "clave_registro": g("registro", "codigo", ""),
         "token": g("registro", "github_token", ""),
     }
@@ -141,6 +147,9 @@ def dia_bogota(t_iso: str) -> str:
 class Robot:
     def __init__(self, cfg: dict):
         self.cfg = cfg
+        for k, v in (("escalones", []), ("escalon_min_ops", 200), ("escalon_min_acierto", 58.0), ("perdida_dia_ops", 0.0),
+                     ("piso_pico", 0.0)):
+            cfg.setdefault(k, v)
         self.datos = AQUI / "datos"
         self.datos.mkdir(exist_ok=True)
         self.ruta = self.datos / "operaciones.jsonl"
@@ -288,6 +297,42 @@ class Robot:
                     self.intentar(T, mercado, activo, r.grupo, r.patron, r.dir, int(r.min), float(r.precio_entrada), r.vela,
                                   abiertos, pagos)
 
+    # ---------- monto que crece con la cuenta (solo REAL, si hay 'escalones' en config.ini) ----------
+    def crece(self) -> bool:
+        return self.cfg["modo"] == "REAL" and bool(self.cfg["escalones"] or self.cfg["piso_pico"] or self.cfg["perdida_dia_ops"])
+
+    def tamano(self, en_juego_total):
+        """(monto de esta operación, pérdida máxima del día, saldo). Sube de escalón según el capital (saldo + lo que el
+        robot tiene en juego) y baja si el capital vuelve a bajar. Para pasar del monto base hace falta además un
+        historial REAL de al menos escalon_min_operaciones cerradas con acierto >= escalon_min_acierto."""
+        if not self.crece():
+            return self.cfg["monto"], self.cfg["perdida_max"], None
+        saldo = self.saldo_fresco()
+        capital = saldo + en_juego_total
+        self.pico(capital)
+        monto = self.cfg["monto"]
+        cerr = [x for x in self.filas if x["modo"] == "REAL" and x["estado"] in ("gano", "perdio", "empate")]
+        acierto = 100 * sum(x["estado"] == "gano" for x in cerr) / len(cerr) if cerr else 0
+        if len(cerr) >= self.cfg["escalon_min_ops"] and acierto >= self.cfg["escalon_min_acierto"]:
+            for umbral, m in self.cfg["escalones"]:
+                if capital >= umbral:
+                    monto = max(monto, m)
+        if monto != getattr(self, "_monto_log", None):
+            log.info("💰 Monto por operación: %s (capital %s, %d cerradas reales, acierto %.1f%%)",
+                     f"{monto:,.0f}", f"{capital:,.0f}", len(cerr), acierto)
+            self._monto_log = monto
+        dia = monto * self.cfg["perdida_dia_ops"] if self.cfg["perdida_dia_ops"] else self.cfg["perdida_max"]
+        return monto, dia, saldo
+
+    def pico(self, capital: float) -> float:
+        """Capital más alto visto en REAL (se guarda en la PC, sobrevive reinicios). capital=0 solo lo lee."""
+        ruta = self.datos / "pico_saldo.json"
+        d = json.loads(ruta.read_text()) if ruta.exists() else {}
+        if capital > d.get(self.cfg["modo"], 0):
+            d[self.cfg["modo"]] = capital
+            ruta.write_text(json.dumps(d))
+        return d.get(self.cfg["modo"], capital)
+
     @staticmethod
     def venc_cripto(T: int) -> int:
         """🌙 cripto: la marca de Exnova (:00/:15/:30/:45) más cercana a 10 min o más → 10, 15 o 20 min.
@@ -315,11 +360,16 @@ class Robot:
         todas = [x for x in self.filas if x["modo"] == self.cfg["modo"]]
         perdido_total = -sum(x.get("ganancia") or 0 for x in todas if x["estado"] in ("gano", "perdio", "empate"))
         en_juego_total = sum(x["monto"] for x in todas if x["estado"] in ABIERTOS)
+        monto, perdida_dia, saldo = self.tamano(en_juego_total)
+        f["monto"] = monto
+        parado = self.datos / "PARADO_TOTAL.txt"
         v = elegir(ahora, vence)
         opcion = v[0] if v else None
         pago = (pagos.get(activo) or {}).get(opcion) if opcion else None
         if self.pausa:
             f["motivo"] = self.pausa
+        elif self.crece() and parado.exists():
+            f["motivo"] = "parado del todo (PARADO_TOTAL.txt): revisar y borrar ese archivo para volver a operar"
         elif ahora - T > self.cfg["atraso_max"]:
             f["motivo"] = f"llegó tarde ({ahora - T:.0f} s)"
         elif not v:
@@ -328,25 +378,30 @@ class Robot:
             f["motivo"] = f"{activo} cerrado en Exnova para {mins} min ({opcion})"
         elif pago is None or pago < self.cfg["pago_min"]:
             f["motivo"] = f"pago {'desconocido' if pago is None else f'{pago:.0%}'} (< {self.cfg['pago_min']:.0%})"
+        elif self.crece() and self.cfg["piso_pico"] and saldo - monto < (pp := self.pico(saldo + en_juego_total) * self.cfg["piso_pico"] / 100) - 1e-9:
+            f["motivo"] = (f"el saldo ({saldo:,.0f}) bajaría de {pp:,.0f} = {self.cfg['piso_pico']:g}% del más alto "
+                           f"({self.pico(0):,.0f}): PARO DEL TODO hasta revisar")
+            parado.write_text(f"{iso(ahora)} {f['motivo']}\nBorra este archivo solo después de revisarlo.\n", encoding="utf-8")
+            log.warning("🛑 %s", f["motivo"])
         elif self.cfg["limite_saldo"] and (piso := self.piso_del_dia(ahora)) is not None \
-                and self.saldo_fresco() - self.cfg["monto"] < piso - 1e-9:
+                and self.saldo_fresco() - monto < piso - 1e-9:
             f["motivo"] = (f"el saldo bajaría de {piso:,.0f} (saldo al empezar el día {self.saldo_dia[1]:,.0f}"
                            f" − {self.cfg['perdida_max']:,.0f}): no opero más hoy")
-        elif self.cfg["perdida_total"] and perdido_total + en_juego_total + self.cfg["monto"] > self.cfg["perdida_total"] + 1e-9:
+        elif self.cfg["perdida_total"] and perdido_total + en_juego_total + monto > self.cfg["perdida_total"] + 1e-9:
             f["motivo"] = (f"presupuesto total de la prueba ({self.cfg['perdida_total']:g}): perdido {perdido_total:.0f}"
                            f" + en juego {en_juego_total:.0f}")
         elif len(hoy) >= self.cfg["max_dia"]:
             f["motivo"] = f"límite del día ({self.cfg['max_dia']} operaciones)"
-        elif perdido + en_juego + self.cfg["monto"] > self.cfg["perdida_max"] + 1e-9:
-            f["motivo"] = (f"pérdida máxima del día ({self.cfg['perdida_max']:g}): perdido {perdido:.2f}"
-                           f" + en juego {en_juego:.2f} + esta {self.cfg['monto']:g}")
+        elif perdido + en_juego + monto > perdida_dia + 1e-9:
+            f["motivo"] = (f"pérdida máxima del día ({perdida_dia:g}): perdido {perdido:.2f}"
+                           f" + en juego {en_juego:.2f} + esta {monto:g}")
         f["opcion"], f["pago"] = opcion, pago
         if f["motivo"]:
             self.anotar(f)
             return
         f["enviada"] = iso(self.ex.hora())
         try:
-            ok, idx, resp = self.ex.comprar(self.cfg["monto"], activo, dirc, opcion, vence)
+            ok, idx, resp = self.ex.comprar(monto, activo, dirc, opcion, vence)
         except TiempoAgotado:
             ok, idx, resp = False, None, {}
         f["atraso_s"] = round(pd.Timestamp(f["enviada"]).timestamp() - T, 1)
@@ -432,7 +487,7 @@ class Robot:
         if getattr(self, "_llave", None) is None:
             self._llave = _llave(self.cfg["clave_registro"], base64.b64decode(sal))
         estado = {"modo": self.cfg["modo"], "saldo": self.saldo, "moneda": self.moneda, "pausa": self.pausa,
-                  "monto": self.cfg["monto"], "max_dia": self.cfg["max_dia"], "perdida_max": self.cfg["perdida_max"],
+                  "monto": getattr(self, "_monto_log", None) or self.cfg["monto"], "max_dia": self.cfg["max_dia"], "perdida_max": self.cfg["perdida_max"],
                   "perdida_total": self.cfg["perdida_total"], "saldo_inicio_dia": getattr(self, "saldo_dia", (None, None))[1] if self.cfg["limite_saldo"] else None,
                   "perdido_hoy_robot": self.perdido_hoy(),
                   "estrategias": [ESTRATEGIAS[x] for x in self.cfg["estrategias"]] + ([GRUPO_CRIPTO] if self.cfg["cripto"] else []),
