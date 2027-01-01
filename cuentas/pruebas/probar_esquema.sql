@@ -282,7 +282,7 @@ select pg_temp.igual(mi_perfil()->'cuenta', '{"gano":1,"perdio":1,"espere":1}'::
 select pg_temp.igual((mi_perfil()->>'puntos') || (mi_perfil()->>'hoy'), '10true', 'practicar más veces el mismo día no da más puntos');
 select pg_temp.falla('select anotar_practica(''EUR/USD'', ''x'')', 'practicas_resultado_check');
 select anotar_aprendido('leccion-1'); select anotar_aprendido('leccion-1'); select anotar_aprendido('leccion-2'); select anotar_aprendido('estrategia-gig');
-select pg_temp.falla('select anotar_aprendido(''leccion-99'')', 'no_existe');
+select pg_temp.falla('select anotar_aprendido(''leccion-13'')', 'no_existe'); begin; select anotar_aprendido('leccion-12'); select pg_temp.igual(mi_perfil()->'avance'->>'lecciones', '3', 'la lección 12 cuenta'); rollback;
 select pg_temp.igual((mi_perfil()->>'nivel') || '-' || (mi_perfil()->>'puntos'), '2-55', 'lo aprendido suma una vez y sube de nivel');
 select pg_temp.igual((mi_perfil()->'rango'->>'nombre') || (mi_perfil()->'avance')::text, 'Semilla{"ayudas": 0, "elegido": 0, "dias_demo": 1, "lecciones": 2, "anotaciones": 1, "dias_activos": 0}', 'avance para los rangos');
 select registrar_uso('[{"visita":"00000000-0000-0000-0000-0000000000aa","tipo":"entrada"}]'), registrar_uso('[{"visita":"00000000-0000-0000-0000-0000000000aa","tipo":"entrada"}]');

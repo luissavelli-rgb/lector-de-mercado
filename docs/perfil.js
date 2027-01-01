@@ -103,12 +103,15 @@ async function traer() { yo = await rpc("mi_perfil"); q("btnPerfil").innerHTML =
 const REQ = {lecciones: "Lecciones de Velitas", dias_demo: "Días con registro en demo", dias_activos: "Días en la app", anotaciones: "Prácticas anotadas con su motivo",
   ayudas: "Respuestas que le sirvieron a otros", elegido: "Te eligen quienes administran"};
 const LECCIONES = [["leccion-1", "Tu primera vela", "escuela-l1-v1", 5], ["leccion-2", "Patrones que parecen reales", "escuela-l2-v1", 6], ["leccion-3", "Pisos y techos", "escuela-l3-v1", 5],
-  ["leccion-4", "Cuida tu dinero", "escuela-l4-v1", 5], ["leccion-5", "Por qué las señales también fallan", "escuela-l5-v1", 5], ["leccion-6", "¿La tendencia sigue?", "escuela-l6-v1", 5]];
+  ["leccion-4", "Cuida tu dinero", "escuela-l4-v1", 5], ["leccion-5", "Por qué las señales también fallan", "escuela-l5-v1", 5], ["leccion-6", "¿La tendencia sigue?", "escuela-l6-v1", 5],
+  ...["De lejos y de cerca", "Mercado quieto y movido", "Esperar también es decidir", "Líneas de promedio e indicadores", "Los días de noticias", "Arma y prueba tu propia regla"].map((t, i) => [`leccion-${i + 7}`, t, `escuela-l${i + 7}-v1`, 5])];
 const barra = (v, de) => `<div class="medidor"><div style="width:${Math.min(100, 100 * v / de)}%"></div></div>`;
 const cabeza = p => `${cara(p, "grande")}<div class="pf-nom"><b>${esc(p.usuario)}</b>${chip(p.rango)}<small>Nivel ${p.nivel} · desde ${desde(p.desde)}</small></div>`;
 
 function pintarMio() {
   const p = yo, tope = p.nivel >= 10, a = inicioNivel(p.nivel), b = inicioNivel(p.nivel + 1), sig = p.rangos.find(r => r.orden > p.rango.orden), por = p.por;
+  const porHacer = LECCIONES.filter(([id]) => !p.aprendido.includes(id));
+  const fila = ([id, t]) => `<div><span>${id.split("-")[1]}. ${t}</span>${p.aprendido.includes(id) ? '<b class="ok">✓ Hecha</b>' : `<a class="mini" href="https://luissavelli-rgb.github.io/velitas/${id}.html" target="_blank" rel="noopener">Abrir</a><button class="mini" data-hecha="${id}" type="button">Ya la hice</button>`}</div>`;
   q("perfilCuerpo").innerHTML = `
     <div class="pf-cab">${cabeza(p)}</div>
     ${p.frase ? `<p class="pf-frase">${esc(p.frase)}</p>` : ""}
@@ -121,7 +124,7 @@ function pintarMio() {
       <p class="pf-ben">🎁 ${esc(sig.beneficio)}</p></div>` : ""}
     <button class="btn-oro ancho" data-ir="practica" type="button">${p.hoy ? "Ver mi registro de práctica" : "Anotar mi práctica de hoy (+10)"}</button>
     <div class="seccion">Lecciones de Velitas</div>
-    <div class="caja pf-lec">${LECCIONES.map(([id, t], i) => `<div><span>${i + 1}. ${t}</span>${p.aprendido.includes(id) ? '<b class="ok">✓ Hecha</b>' : `<a class="mini" href="https://luissavelli-rgb.github.io/velitas/${id}.html" target="_blank" rel="noopener">Abrir</a><button class="mini" data-hecha="${id}" type="button">Ya la hice</button>`}</div>`).join("")}</div>
+    <div class="caja pf-lec">${porHacer.slice(0, 3).map(fila).join("")}<details${porHacer.length ? "" : " open"}><summary>${porHacer.length ? "Ver las demás" : "¡Las terminaste todas!"} · ${LECCIONES.length - porHacer.length} de ${LECCIONES.length} hechas</summary>${LECCIONES.filter(l => !porHacer.slice(0, 3).includes(l)).map(fila).join("")}</details></div>
     <div class="seccion">Rangos y beneficios</div>
     <div class="lista">${p.rangos.map(r => `<div class="pf-rango${r.orden === p.rango.orden ? " aqui" : ""}">${chip(r)}${r.orden === p.rango.orden ? "<em>Estás aquí</em>" : ""}
       <div>${esc(r.beneficio)}</div><small>${Object.entries(r.pide).map(([k, v]) => k === "elegido" ? REQ[k] : `${v} ${(REQ[k] || k).toLowerCase().replace("velitas", "Velitas")}`).join(" · ") || "Al entrar"}</small></div>`).join("")}</div>
@@ -225,7 +228,7 @@ async function aprendido(que) {
 async function leerVelitas() {
   const lee = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, fin = lee("velitas-app-v1").fin || {};
   for (const [id, , k, ultima] of LECCIONES) {
-    if ((fin["l" + id.slice(-1)] || lee(k).v >= ultima) && yo && !yo.aprendido.includes(id)) await aprendido(id);
+    if ((fin["l" + id.split("-")[1]] || lee(k).v >= ultima) && yo && !yo.aprendido.includes(id)) await aprendido(id);
   }
 }
 let espera = 0;

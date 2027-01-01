@@ -661,7 +661,7 @@ create or replace function public.anotar_aprendido(que text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform interno.exigir();
-  if que ~ '^leccion-[1-6]$' then perform interno.sumar(auth.uid(), 'aprender', que, 20);
+  if que ~ '^leccion-([1-9]|1[0-2])$' then perform interno.sumar(auth.uid(), 'aprender', que, 20);
   elsif que ~ '^estrategia-(hor|gig|reb|r30|zon)$' then perform interno.sumar(auth.uid(), 'aprender', que, 5);
   else raise exception 'no_existe'; end if;
 end $$;

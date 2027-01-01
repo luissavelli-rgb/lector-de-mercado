@@ -53,3 +53,5 @@
 a.ancho{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#1a1300}
 .mi-enlace input{width:100%;border-radius:12px;border:1px solid var(--linea);background:#081127;color:var(--blanco);font:inherit;font-size:.9rem;padding:11px 12px;text-overflow:ellipsis}
 .mi-enlace .ancho:last-child{margin-bottom:0}
+.pf-lec details>div{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.pf-lec summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--oro2);font-weight:700}
