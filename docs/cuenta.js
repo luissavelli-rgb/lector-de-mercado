@@ -165,7 +165,7 @@ function pedirPermiso(yo, persona) {
       <li>Si pides acceso: el nombre que escribes, quién te invitó, a quiénes invitas tú y tu WhatsApp, si lo das.</li>
       <li>Cuándo entras, qué secciones, señales y trades abres, y qué avisos tienes encendidos.</li>
       <li>Los comentarios que nos escribas.</li>
-      <li>Tu perfil (foto y frase, si las pones), tus lecciones, puntos y rango. Otros miembros ven tu perfil, tus puntos y tu rango.</li>
+      <li>Tu perfil (foto y biografía, si las pones), tus lecciones, puntos y rango. Otros miembros ven tu perfil, tus puntos, tu rango y cuántos días has entrado.</li>
       <li>Lo que anotes en tu registro de práctica. Los demás miembros no lo ven.</li>
       <li>Si estás en prueba gratis, hasta cuándo va.</li>
       <li>Cuántas fotos analizas. La foto la lee una IA (Anthropic) y nosotros no la guardamos.</li></ul>

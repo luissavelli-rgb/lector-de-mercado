@@ -503,9 +503,11 @@ grant execute on function public.borrar_viejo(), public.solicitudes_nuevas(boole
 -- Los puntos salen de aprender, practicar en demo y ayudar. Nunca de ganar: una práctica perdida suma lo mismo que una ganada.
 create table if not exists public.perfiles (
   usuario     uuid primary key references auth.users(id) on delete cascade,
-  frase       text not null default '' check (length(frase) <= 120),
+  frase       text not null default '' check (length(frase) <= 150),                 -- la biografía
   foto        text check (length(foto) <= 60000 and foto ~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$'),   -- cuadrada de 256 px; la reduce la app
   foto_cambio timestamptz,
+  color       int  not null default 0 check (color between 0 and 5),                -- portada
+  usuario_cambio timestamptz,
   mentor      boolean not null default false         -- lo elige quien administra, entre quienes ya son Guía
 );
 create table if not exists public.puntos (
@@ -582,11 +584,11 @@ $$;
 create or replace function interno.ficha(de uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('usuario', i.usuario, 'nivel', interno.nivel(t.total), 'rango', interno.rango(de), 'puntos', t.total, 'frase', coalesce(p.frase, ''),
-    'foto', p.foto, 'desde', to_char(i.creado at time zone 'America/Bogota', 'YYYY-MM'))
+    'foto', p.foto, 'color', coalesce(p.color, 0), 'dias', t.dias, 'desde', to_char(i.creado at time zone 'America/Bogota', 'YYYY-MM'))
   from auth.identities d
   join public.invitados i on i.correo = lower(d.identity_data->>'email')
   left join public.perfiles p on p.usuario = de
-  cross join lateral (select coalesce(sum(puntos), 0)::int as total from public.puntos where usuario = de) t
+  cross join lateral (select coalesce(sum(puntos), 0)::int as total, count(*) filter (where motivo = 'constancia') as dias from public.puntos where usuario = de) t
   where d.user_id = de and d.provider = 'google' and coalesce(d.identity_data->>'email_verified', 'false') = 'true'
     and i.usuario is not null and i.activo and (i.prueba_hasta is null or i.prueba_hasta > now())
   limit 1
@@ -622,17 +624,26 @@ begin
     'practicas', (select coalesce(jsonb_agg(to_jsonb(x) - 'usuario' order by x.id desc), '[]') from (select * from public.practicas where usuario = yo order by id desc limit 20) x));
 end $$;
 
--- foto_nueva: null la deja igual, '' la quita. Sin enlaces ni teléfonos en la frase: por ahí empiezan las estafas.
-create or replace function public.guardar_perfil(frase_nueva text, foto_nueva text default null) returns void
+-- Lo que llegue vacío (null) queda igual; foto '' la quita. El usuario se cambia cada 14 días como máximo. Sin enlaces ni teléfonos en la frase: por ahí empiezan las estafas.
+create or replace function public.guardar_perfil(frase_nueva text, foto_nueva text default null, usuario_nuevo text default null, color_nuevo int default null) returns void
 language plpgsql security definer set search_path = '' as $$
-declare f text := btrim(regexp_replace(coalesce(frase_nueva, ''), '\s+', ' ', 'g'));
+declare f text := btrim(regexp_replace(coalesce(frase_nueva, ''), '\s+', ' ', 'g')); u text := lower(btrim(usuario_nuevo)); yo public.invitados;
 begin
   perform interno.exigir();
   if f ~* '(https?:|www\.|\.com|t\.me|wa\.me|@)' or length(regexp_replace(f, '[^0-9]', '', 'g')) >= 7 then raise exception 'frase_con_contacto'; end if;
-  insert into public.perfiles (usuario, frase, foto, foto_cambio) values (auth.uid(), f, nullif(foto_nueva, ''), case when foto_nueva <> '' then now() end)
-  on conflict (usuario) do update set frase = excluded.frase,
+  yo := interno.invitacion();
+  insert into public.perfiles (usuario, frase, foto, foto_cambio, color) values (auth.uid(), f, nullif(foto_nueva, ''), case when foto_nueva <> '' then now() end, coalesce(color_nuevo, 0))
+  on conflict (usuario) do update set frase = excluded.frase, color = coalesce(color_nuevo, public.perfiles.color),
     foto = case when foto_nueva is null then public.perfiles.foto else excluded.foto end,
     foto_cambio = case when foto_nueva is null then public.perfiles.foto_cambio else excluded.foto_cambio end;
+  if u is not null and u <> yo.usuario then
+    if u !~ '^[a-z0-9._]{3,20}$' then raise exception 'usuario_invalido'; end if;
+    if not yo.es_admin and u ~ '(admin|soporte|moderador|oficial|velitas|lector)' then raise exception 'usuario_ocupado'; end if;       -- para que nadie se haga pasar por el equipo
+    if exists (select 1 from public.perfiles where usuario = auth.uid() and usuario_cambio > now() - interval '14 days') then raise exception 'usuario_reciente'; end if;
+    begin update public.invitados set usuario = u where correo = yo.correo;
+    exception when unique_violation then raise exception 'usuario_ocupado'; end;
+    update public.perfiles set usuario_cambio = now() where usuario = auth.uid();
+  end if;
 end $$;
 
 -- Anotar en el registro suma 10 puntos una vez al día, sin importar cuántas operaciones ni cómo terminaron.
@@ -686,7 +697,7 @@ end $$;
 insert into public.puntos (usuario, motivo, clave, puntos)
   select distinct usuario, 'constancia', interno.dia(cuando), 2 from public.eventos on conflict do nothing;
 
-revoke all on function public.ver_perfil(text), public.mi_perfil(), public.guardar_perfil(text, text), public.anotar_practica(text, text, text),
+revoke all on function public.ver_perfil(text), public.mi_perfil(), public.guardar_perfil(text, text, text, int), public.anotar_practica(text, text, text),
   public.borrar_practica(bigint), public.anotar_aprendido(text), public.quitar_foto(text), public.nombrar_mentor(text, boolean) from public, anon;
-grant execute on function public.ver_perfil(text), public.mi_perfil(), public.guardar_perfil(text, text), public.anotar_practica(text, text, text),
+grant execute on function public.ver_perfil(text), public.mi_perfil(), public.guardar_perfil(text, text, text, int), public.anotar_practica(text, text, text),
   public.borrar_practica(bigint), public.anotar_aprendido(text), public.quitar_foto(text), public.nombrar_mentor(text, boolean) to authenticated;

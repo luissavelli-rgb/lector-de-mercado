@@ -98,7 +98,7 @@ async function cuadrar(archivo) {                                     // 256 px,
 }
 
 // ---------- mi perfil ----------
-let yo = null;
+let yo = null, pestana = "";
 async function traer() { yo = await rpc("mi_perfil"); q("btnPerfil").innerHTML = cara(yo); return yo; }
 const REQ = {lecciones: "Lecciones de Velitas", dias_demo: "Días con registro en demo", dias_activos: "Días en la app", anotaciones: "Prácticas anotadas con su motivo",
   ayudas: "Respuestas que le sirvieron a otros", elegido: "Te eligen quienes administran"};
@@ -106,17 +106,38 @@ const LECCIONES = [["leccion-1", "Tu primera vela", "escuela-l1-v1", 5], ["lecci
   ["leccion-4", "Cuida tu dinero", "escuela-l4-v1", 5], ["leccion-5", "Por qué las señales también fallan", "escuela-l5-v1", 5], ["leccion-6", "¿La tendencia sigue?", "escuela-l6-v1", 5],
   ...["De lejos y de cerca", "Mercado quieto y movido", "Esperar también es decidir", "Líneas de promedio e indicadores", "Los días de noticias", "Arma y prueba tu propia regla"].map((t, i) => [`leccion-${i + 7}`, t, `escuela-l${i + 7}-v1`, 5])];
 const barra = (v, de) => `<div class="medidor"><div style="width:${Math.min(100, 100 * v / de)}%"></div></div>`;
-const cabeza = p => `${cara(p, "grande")}<div class="pf-nom"><b>${esc(p.usuario)}</b>${chip(p.rango)}<small>Nivel ${p.nivel} · desde ${desde(p.desde)}</small></div>`;
+const COLORES = [["Azul", "#18306a", "#3b6fd8"], ["Verde", "#0b5a43", "#16a878"], ["Morado", "#3d2b7a", "#8b6cf0"], ["Dorado", "#6b5212", "#d4af37"], ["Rosado", "#7a2450", "#e0679b"], ["Gris", "#1e293b", "#64748b"]];
+const portada = n => { const c = COLORES[n] || COLORES[0]; return `linear-gradient(120deg,${c[1]},${c[2]})`; };
+const cabeza = (p, mio) => `<div class="pf-portada" style="background:${portada(p.color)}">${mio ? '<button id="pfCuenta" type="button" aria-label="Mi cuenta">⚙️</button>' : ""}</div>
+  <div class="pf-cab">${cara(p, "grande")}<div class="pf-cifras"><div><b>${p.nivel}</b><span>Nivel</span></div><div><b>${p.puntos}</b><span>Puntos</span></div><div><b>${p.dias}</b><span>${p.dias === 1 ? "Día" : "Días"}</span></div></div></div>
+  <div class="pf-nom"><b>${esc(p.usuario)}</b>${chip(p.rango)}</div>${p.frase ? `<p class="pf-frase">${esc(p.frase)}</p>` : mio ? '<button class="pf-falta" data-editar type="button">+ Escribe algo sobre ti</button>' : ""}
+  <small class="pf-nota">En la app desde ${desde(p.desde)}</small>`;
+// Las publicaciones las dibuja el muro (docs/muro.js): con window.Muro puesto, llena #perfilMuro al recibir "perfil:listo".
+const hueco = p => `<div id="perfilMuro" data-usuario="${esc(p.usuario)}"></div>`;
+const listo = () => dispatchEvent(new Event("perfil:listo"));
 
 function pintarMio() {
-  const p = yo, tope = p.nivel >= 10, a = inicioNivel(p.nivel), b = inicioNivel(p.nivel + 1), sig = p.rangos.find(r => r.orden > p.rango.orden), por = p.por;
+  const p = yo;
+  const hojas = [...(window.Muro ? [["muro", "Publicaciones"]] : []), ["avance", "Mi avance"], ["invitar", "Invitar"]];
+  if (!hojas.some(h => h[0] === pestana)) pestana = hojas[0][0];
+  q("perfilCuerpo").innerHTML = `${cabeza(p, true)}
+    <div class="pf-dos"><button class="btn-oro" data-editar type="button">Editar perfil</button><button class="btn-linea" data-hoja="invitar" type="button">Compartir enlace</button></div>
+    <div class="pf-hojas" role="tablist">${hojas.map(([id, t]) => `<button role="tab" aria-selected="${id === pestana}" data-hoja="${id}" type="button">${t}</button>`).join("")}</div>
+    ${pestana === "muro" ? hueco(p) : pestana === "invitar" ? `${cajaEnlace(p.codigo)}<button class="fila-ir" data-ir="bonos"><span>🎁 Ver los bonos por invitar</span><b>›</b></button>` : avance(p)}`;
+  const C = q("perfilCuerpo");
+  C.querySelectorAll("[data-editar]").forEach(b => b.onclick = editar); q("pfCuenta").onclick = () => window.Cuenta.abrir(); activarEnlace(C);
+  C.querySelectorAll("[data-hoja]").forEach(b => b.onclick = () => { pestana = b.dataset.hoja; pintarMio(); C.querySelector(`[role=tab][data-hoja=${pestana}]`).focus({preventScroll: true}); });
+  q("perfilCuerpo").querySelectorAll("[data-hecha]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await aprendido(b.dataset.hecha); await traer(); pintarMio(); aviso("¡Bien! Sumaste 20 puntos."); } catch (e) { b.disabled = false; aviso(SIN_RED); }
+  });
+  if (pestana === "muro") listo();
+}
+function avance(p) {
+  const tope = p.nivel >= 10, a = inicioNivel(p.nivel), b = inicioNivel(p.nivel + 1), sig = p.rangos.find(r => r.orden > p.rango.orden), por = p.por;
   const porHacer = LECCIONES.filter(([id]) => !p.aprendido.includes(id));
   const fila = ([id, t]) => `<div><span>${id.split("-")[1]}. ${t}</span>${p.aprendido.includes(id) ? '<b class="ok">✓ Hecha</b>' : `<a class="mini" href="https://luissavelli-rgb.github.io/velitas/${id}.html" target="_blank" rel="noopener">Abrir</a><button class="mini" data-hecha="${id}" type="button">Ya la hice</button>`}</div>`;
-  q("perfilCuerpo").innerHTML = `
-    <div class="pf-cab">${cabeza(p)}</div>
-    ${p.frase ? `<p class="pf-frase">${esc(p.frase)}</p>` : ""}
-    <button class="btn-linea ancho" id="pfEditar" type="button">${p.foto ? "Cambiar foto o frase" : "Poner mi foto"}</button>
-    ${cajaEnlace(p.codigo)}
+  return `
     <div class="caja"><h3>Nivel ${p.nivel}${tope ? ", el más alto" : ""}</h3>${tope ? "" : barra(p.puntos - a, b - a)}
       <small class="pf-nota">${tope ? pl(p.puntos, "punto", "puntos") : `${pl(p.puntos, "punto", "puntos")}. Te faltan ${b - p.puntos} para el nivel ${p.nivel + 1}.`}</small></div>
     ${sig ? `<div class="caja pf-sig"><h3>Próximo rango: ${esc(sig.icono)} ${esc(sig.nombre)}</h3>
@@ -134,48 +155,60 @@ function pintarMio() {
       <div><span>Ayudar a otra persona <em>(con la comunidad)</em></span><b>5</b></div>
       <div class="total"><span>Llevas: estudio ${por.aprender || 0}, práctica ${por.demo || 0}, constancia ${por.constancia || 0}, ayuda ${por.ayudar || 0}</span></div></div>
     <p class="nota">Ganar o perder suma lo mismo, y operar más veces no suma más. Si faltas un día, no pierdes nada. El rango no se compra ni sube por traer amigos.</p>
-    <button class="fila-ir" data-ir="perfil/${encodeURIComponent(p.usuario)}"><span>👀 Ver cómo me ven los demás</span><b>›</b></button>
-    <button class="fila-ir" id="pfCuenta" type="button"><span>👤 Mi cuenta</span><b>›</b></button>`;
-  q("pfEditar").onclick = editar; activarEnlace(q("perfilCuerpo")); q("pfCuenta").onclick = () => window.Cuenta.abrir();
-  q("perfilCuerpo").querySelectorAll("[data-hecha]").forEach(b => b.onclick = async () => {
-    b.disabled = true;
-    try { await aprendido(b.dataset.hecha); await traer(); pintarMio(); aviso("¡Bien! Sumaste 20 puntos."); } catch (e) { b.disabled = false; aviso(SIN_RED); }
-  });
+    <button class="fila-ir" data-ir="perfil/${encodeURIComponent(p.usuario)}"><span>👀 Ver cómo me ven los demás</span><b>›</b></button>`;
 }
 function editar() {
-  let foto = null;                                                    // null: no cambió; "": quitarla
-  q("perfilCuerpo").innerHTML = `<form class="caja pf-form"><h3>Tu foto y tu frase</h3>
-    <div class="pf-cab"><span id="pfVista">${cara(yo, "grande")}</span><div><label class="btn-linea pf-elige">Elegir foto<input type="file" id="pfFoto" accept="image/*"></label>
-      <button class="mini" id="pfQuitar" type="button"${yo.foto ? "" : " hidden"}>Quitar foto</button></div></div>
-    <label>Una frase sobre ti <small>(opcional)</small><textarea id="pfFrase" maxlength="120" rows="2" placeholder="Aprendo con calma, todos los días un poco.">${esc(yo.frase)}</textarea></label>
-    <p class="nota">Otros miembros ven tu foto, tu usuario, tu frase, tu nivel y tu rango. No ven tu nombre, tu correo, tus bonos ni tu práctica. Pon una foto tuya o un dibujo, no la de otra persona.</p>
+  let foto = null, color = yo.color;                                  // foto null: no cambió; "": quitarla
+  q("perfilCuerpo").innerHTML = `<form class="pf-form"><div class="tit">Editar perfil</div>
+    <div class="pf-portada" id="pfPortada" style="background:${portada(color)}"></div>
+    <div class="pf-cab"><span id="pfVista">${cara(yo, "grande")}</span><div class="pf-botones"><label class="btn-linea pf-elige">Cambiar foto<input type="file" id="pfFoto" accept="image/*"></label>
+      <button class="mini" id="pfQuitar" type="button"${yo.foto ? "" : " hidden"}>Quitar</button></div></div>
+    <label>Nombre de usuario<input id="pfUsuario" value="${esc(yo.usuario)}" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label>Biografía<textarea id="pfFrase" maxlength="150" rows="3" placeholder="Aprendo con calma, todos los días un poco.">${esc(yo.frase)}</textarea></label><small class="pf-nota" id="pfCuantas"></small>
+    <fieldset><legend>Color de portada</legend><div class="pf-colores">${COLORES.map(([t], i) => `<label><input type="radio" name="pfColor" value="${i}" aria-label="${t}"${i === color ? " checked" : ""}><span style="background:${portada(i)}"></span></label>`).join("")}</div></fieldset>
+    <p class="nota">Otros miembros ven todo esto, más tu nivel, tus puntos, tus días y tu rango. No ven tu nombre, tu correo, tus bonos ni tu práctica. Pon una foto tuya o un dibujo, no la de otra persona.</p>
     <div class="error" id="pfError" role="alert"></div>
     <button class="btn-oro ancho" type="submit">Guardar</button><button class="btn-linea ancho" id="pfNo" type="button">Cancelar</button></form>`;
+  window.scrollTo(0, 0);
   const ver = () => { q("pfVista").innerHTML = cara({...yo, foto: foto ?? yo.foto}, "grande"); q("pfQuitar").hidden = !(foto ?? yo.foto); };
+  const contar = () => { q("pfCuantas").textContent = `${q("pfFrase").value.length} de 150`; }; contar(); q("pfFrase").oninput = contar;
+  q("perfilCuerpo").querySelectorAll("[name=pfColor]").forEach(r => r.onchange = () => { color = +r.value; q("pfPortada").style.background = portada(color); });
   q("pfFoto").onchange = async e => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     q("pfError").textContent = "";
     try { foto = await cuadrar(f); ver(); } catch (x) { q("pfError").textContent = "No pude abrir esa foto. Prueba con otra."; }
   };
   q("pfQuitar").onclick = () => { foto = ""; ver(); };
-  q("pfNo").onclick = pintarMio;
+  q("pfNo").onclick = () => { pintarMio(); window.scrollTo(0, 0); };
   q("perfilCuerpo").firstElementChild.onsubmit = async e => {
-    e.preventDefault(); const b = e.submitter || e.target.querySelector("[type=submit]"); b.disabled = true;
-    try { await rpc("guardar_perfil", {frase_nueva: q("pfFrase").value, foto_nueva: foto}); await traer(); pintarMio(); window.scrollTo(0, 0); aviso("Perfil guardado."); }
-    catch (x) { b.disabled = false; if (q("pfError")) q("pfError").textContent = /frase_con_contacto/.test(x.message) ? "La frase no puede llevar enlaces, correos ni teléfonos. Así evitamos estafas." : "No se pudo guardar. Revisa tu internet."; }
+    e.preventDefault(); const b = e.target.querySelector("[type=submit]"), u = q("pfUsuario").value.trim().toLowerCase(), antes = yo.usuario;
+    if (!/^[a-z0-9._]{3,20}$/.test(u)) { q("pfError").textContent = MALO.usuario_invalido; q("pfUsuario").focus(); return; }
+    b.disabled = true;
+    try {
+      await rpc("guardar_perfil", {frase_nueva: q("pfFrase").value, foto_nueva: foto, usuario_nuevo: u, color_nuevo: color});
+      if (u !== antes) {                                              // lo guardado en este teléfono va por usuario: que no se repita el recorrido
+        for (const k of ["guia:", "aprendido:"]) { const v = localStorage.getItem(k + antes); if (v) { localStorage.setItem(k + u, v); localStorage.removeItem(k + antes); } }
+        window.Cuenta.yo.usuario = u;
+      }
+      await traer(); if (q("pfFrase")) { pintarMio(); window.scrollTo(0, 0); } aviso("Perfil guardado.");
+    } catch (x) { b.disabled = false; if (q("pfError")) q("pfError").textContent = MALO[Object.keys(MALO).find(k => x.message.includes(k))] || "No se pudo guardar. Revisa tu internet."; }
   };
 }
+const MALO = {frase_con_contacto: "La biografía no puede llevar enlaces, correos ni teléfonos. Así evitamos estafas.", usuario_ocupado: "Ese nombre de usuario no está disponible. Prueba con otro.",
+  usuario_reciente: "Ya cambiaste tu usuario hace poco. Puedes hacerlo una vez cada 14 días.", usuario_invalido: "El usuario lleva de 3 a 20 letras sin tilde, números, punto o guion bajo."};
 function pintarOtro(p) {
   if (!p) { q("perfilCuerpo").innerHTML = '<div class="vacio">Este perfil no existe o ya no tiene acceso.</div>'; return; }
   const admin = window.Cuenta.yo.es_admin, o = p.rango.orden;
-  q("perfilCuerpo").innerHTML = `<div class="pf-cab">${cabeza(p)}</div>${p.frase ? `<p class="pf-frase">${esc(p.frase)}</p>` : ""}
-    <div class="caja"><b>${pl(p.puntos, "punto", "puntos")}</b><br><small class="pf-nota">Por estudiar, practicar, ser constante y ayudar. No dicen nada sobre ganancias.</small></div>
-    ${admin ? `${p.foto ? '<button class="btn-linea ancho" data-admin="foto" type="button">Quitar esta foto</button>' : ""}${o >= 4 ? `<button class="btn-linea ancho" data-admin="mentor" type="button">${o === 5 ? "Ya no es Mentor" : "Nombrar Mentor"}</button>` : ""}` : ""}`;
+  q("perfilCuerpo").innerHTML = `${cabeza(p)}
+    ${admin ? `${p.foto ? '<button class="btn-linea ancho" data-admin="foto" type="button">Quitar esta foto</button>' : ""}${o >= 4 ? `<button class="btn-linea ancho" data-admin="mentor" type="button">${o === 5 ? "Ya no es Mentor" : "Nombrar Mentor"}</button>` : ""}` : ""}
+    ${window.Muro ? hueco(p) : ""}
+    <p class="nota">Los puntos son por estudiar, practicar, ser constante y ayudar. No dicen nada sobre ganancias.</p>`;
   q("perfilCuerpo").querySelectorAll("[data-admin]").forEach(b => b.onclick = async () => {
     b.disabled = true;
     try { await (b.dataset.admin === "foto" ? rpc("quitar_foto", {de: p.usuario}) : rpc("nombrar_mentor", {de: p.usuario, si: o !== 5})); pintarOtro(await rpc("ver_perfil", {de: p.usuario})); }
     catch (e) { b.disabled = false; aviso(SIN_RED); }
   });
+  if (window.Muro) listo();
 }
 async function abrirPerfil(de) {
   const aqui = location.hash;

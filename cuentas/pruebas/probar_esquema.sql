@@ -297,13 +297,15 @@ reset role; insert into practicas (usuario, mercado, resultado, nota) select '00
 select pg_temp.igual(mi_perfil()->'rango'->>'nombre', 'Guía', 'con todo cumplido llega a Guía'); select pg_temp.falla('select nombrar_mentor(''siete'', true)', 'solo_admin');
 select pg_temp.soy(1); select nombrar_mentor('siete', true); select pg_temp.igual(ver_perfil('siete')->'rango'->>'nombre', 'Mentor', 'la admin elige Mentor'); select nombrar_mentor('siete', false); select pg_temp.soy(7);
 reset role; delete from practicas where nota = 'sin señal'; delete from puntos where puntos in (1, 2) or clave = 'leccion-3'; set role authenticated;
-select guardar_perfil('  Aprendo   con calma ', 'data:image/jpeg;base64,/9j/AAAA'); select guardar_perfil('Aprendo con calma');
+select guardar_perfil('  Aprendo   con calma ', 'data:image/jpeg;base64,/9j/AAAA'); select guardar_perfil('Aprendo con calma', null, null, 4); select guardar_perfil('Aprendo con calma');
+select pg_temp.falla('select guardar_perfil('''', null, ''a b'')', 'usuario_invalido'); select pg_temp.falla('select guardar_perfil('''', null, ''soporte.lector'')', 'usuario_ocupado'); select pg_temp.falla('select guardar_perfil('''', null, ''Admin'')', 'usuario_ocupado'); select pg_temp.falla('select guardar_perfil('''', null, ''ocho'')', 'usuario_ocupado');
+begin; select guardar_perfil('Hola', null, ' Siete.Dos '); select pg_temp.igual((mi_perfil()->>'usuario') || (mi_cuenta()->>'usuario'), 'siete.dossiete.dos', 'cambia su usuario'); select pg_temp.falla('select guardar_perfil('''', null, ''otro.mas'')', 'usuario_reciente'); rollback;
 select pg_temp.falla('select guardar_perfil('''', ''data:image/svg+xml;base64,AAAA'')', 'perfiles_foto_check');
 select pg_temp.falla('select guardar_perfil('''', ''data:image/jpeg;base64,AA" onerror="x'')', 'perfiles_foto_check');
 select pg_temp.falla('select guardar_perfil(''Escríbeme al 300 123 4567'')', 'frase_con_contacto'); select pg_temp.falla('select guardar_perfil(''mira https://x.co'')', 'frase_con_contacto');
 select pg_temp.falla('select quitar_foto(''siete'')', 'solo_admin');
 select pg_temp.soy(1);
-select pg_temp.igual(ver_perfil(' Siete ') - 'desde' - 'rango', '{"usuario":"siete","nivel":2,"puntos":55,"frase":"Aprendo con calma","foto":"data:image/jpeg;base64,/9j/AAAA"}'::jsonb, 'otro miembro ve solo lo público');
+select pg_temp.igual(ver_perfil(' Siete ') - 'desde' - 'rango', '{"usuario":"siete","nivel":2,"color":4,"dias":0,"puntos":55,"frase":"Aprendo con calma","foto":"data:image/jpeg;base64,/9j/AAAA"}'::jsonb, 'otro miembro ve solo lo público');
 select pg_temp.soy(7); select pg_temp.igual(mi_perfil()->>'codigo', mis_referidos()->>'codigo', 'su código sale en su perfil'); reset role; update invitados set enlace_apagado = true where correo = 'p7@x.co'; set role authenticated;
 select pg_temp.igual(mi_perfil()->>'codigo', null, 'con el enlace apagado, no'); reset role; update invitados set enlace_apagado = false where correo = 'p7@x.co'; set role authenticated; select pg_temp.soy(1);
 select pg_temp.igual(ver_perfil('nadie'), null, 'un perfil que no existe');

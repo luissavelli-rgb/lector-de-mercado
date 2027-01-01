@@ -1,7 +1,7 @@
 /* Bonos, perfil y registro de práctica */
 .ancho{display:block;width:100%;min-height:48px;margin:8px 0}
-.icono-btn .cara{width:100%;height:100%;border-radius:12px;font-size:1rem}
-#btnPerfil{padding:0;overflow:hidden}#btnPerfil[hidden]{display:none}
+.icono-btn .cara{width:100%;height:100%;font-size:1rem}
+#btnPerfil{padding:0;overflow:hidden;border-radius:50%;border:2px solid var(--oro)}#btnPerfil[hidden]{display:none}
 .cara{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--marino3);color:var(--oro2);font-weight:800}
 .cara img{width:100%;height:100%;object-fit:cover;display:block}
 .cara.grande{width:88px;height:88px;font-size:2.2rem;border:2px solid var(--oro)}
@@ -10,10 +10,20 @@
 .rango.r4{background:rgba(22,199,132,.2);color:#7ef0c4}.rango.r5{background:linear-gradient(135deg,var(--oro2),var(--oro));color:#1a1300}
 .ficha{display:flex;align-items:center;gap:10px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;min-height:44px}
 .ficha b{display:block}
-.pf-cab{display:flex;align-items:center;gap:16px;margin:8px 0 12px}
-.pf-nom{min-width:0}.pf-nom>b{display:block;font-size:1.35rem;line-height:1.2;overflow-wrap:anywhere;margin-bottom:4px}
-.pf-nom small{display:block;color:var(--gris);margin-top:6px}
-.pf-frase{margin:0 0 10px;overflow-wrap:anywhere}
+.pf-portada{position:relative;height:96px;border-radius:18px}
+.pf-portada button{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(8,17,39,.55);font-size:1.1rem}
+.pf-cab{position:relative;display:flex;align-items:flex-end;gap:12px;margin:-36px 0 10px;padding:0 10px}
+.pf-cab .cara.grande{box-shadow:0 0 0 4px var(--marino)}
+.pf-cifras{flex:1;display:grid;grid-template-columns:repeat(3,1fr);text-align:center}.pf-cifras b{display:block;font-size:1.25rem;line-height:1.2}.pf-cifras span{display:block;line-height:1.3;font-size:.78rem;color:var(--gris)}
+.pf-nom{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pf-nom>b{font-size:1.25rem;overflow-wrap:anywhere}
+.pf-frase{margin:6px 0;overflow-wrap:anywhere}.pf-falta{display:block;border:0;background:none;color:var(--oro2);font:inherit;min-height:44px;padding:0}
+.pf-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.pf-dos button{min-height:46px;padding:8px}
+.pf-hojas{display:flex;border-bottom:1px solid var(--linea);margin-bottom:12px}
+.pf-hojas button{flex:1;min-height:46px;border:0;border-bottom:3px solid transparent;background:none;color:var(--gris);font:inherit;font-size:.92rem;font-weight:700}
+.pf-hojas button[aria-selected=true]{color:var(--blanco);border-color:var(--oro)}
+.pf-botones{display:flex;align-items:center;gap:8px;min-height:52px}.pf-botones .mini{margin:0;min-height:40px}.pf-form .pf-elige{margin:0!important}
+.pf-colores{display:flex;gap:10px;flex-wrap:wrap}.pf-form .pf-colores label{margin:0;position:relative}.pf-colores input{position:absolute;inset:0;opacity:0;margin:0;width:100%!important;height:100%}
+.pf-colores span{display:block;width:44px;height:44px;border-radius:50%}.pf-colores input:checked+span{outline:3px solid var(--blanco);outline-offset:2px}.pf-colores input:focus-visible+span{outline:3px solid #7fb0ff;outline-offset:2px}
 .pf-nota{color:var(--gris)}
 .pf-sig{border-color:rgba(212,175,55,.5)}
 .pf-req{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:.92rem}.pf-req+.medidor{margin-top:4px}
