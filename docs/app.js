@@ -1310,12 +1310,12 @@ function pintarAnalisis(nuevo) {
 }
 
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes", "bonos", "perfil", "practica"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes", "bonos", "perfil", "practica", "comunidad"];
 // v31: 4 pestañas. Direcciones viejas siguen funcionando: resultados = eficiencia; 🎲 "Tengo ganas" se quitó (mismas señales que Inicio)
 const ALIAS = {resultados: "eficiencia", impulso: "inicio"};
 const PESTANA = {inicio: "inicio", mercados: "inicio", cripto: "inicio", proximas: "inicio", senal: "inicio", trades: "trades", analisis: "analisis",
-  eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender", bonos: "bonos"};
-const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender", "bonos"];   // sin botón ‹ atrás
+  eficiencia: "trades", comunidad: "comunidad", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender", bonos: "bonos"};
+const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender", "bonos", "comunidad"];   // sin botón ‹ atrás
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
@@ -1325,7 +1325,7 @@ function mostrar() {
   const el = p === "eficiencia" ? q("reg") : q("p-" + p);
   el.hidden = false;
   el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
-  q("atras").hidden = RAIZ.includes(p);
+  q("atras").hidden = RAIZ.includes(p) && !(p === "comunidad" && r[1]);
   document.querySelectorAll(".tabbar [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === PESTANA[p]));
   if (E && p === "senal") pintarSenal(decodeURIComponent(r[1] || ""));
   if (E && p === "estrategia") pintarEstrategia(r[1]);
@@ -1335,6 +1335,7 @@ function mostrar() {
   if (p === "trades") { pintarTrades(); if (r[1]) { tradePendiente = decodeURIComponent(r[1]); abrirTradePendiente(); } }
   if (p === "senal" && (r[1] || "").startsWith("imp")) cargarImp();
   window.scrollTo(0, 0);
+  if (p === "comunidad" && window.Muro && window.Muro.mostrar) window.Muro.mostrar();
   tic();
 }
 window.addEventListener("hashchange", mostrar);

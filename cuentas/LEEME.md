@@ -34,3 +34,11 @@ La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), 
 - Cuando existan los pagos, `mis_referidos()` debe devolver también `pagan` (amigos que pagan hoy). Mientras falte, la pestaña dice que los bonos no han empezado.
 - Las lecciones de Velitas se leen del navegador (misma dirección web). En iPhone con la app instalada no se comparten: la persona toca "Ya la hice".
 - Para publicar: correr `esquema.sql`, publicar la app y poner `version_politica` en '2027-01-03' cuando `privacidad.html` ya esté publicada.
+
+## 👥 Comunidad
+- Pantallas: `docs/muro.js` y `docs/muro.css`. Base: `cuentas/muro.sql`, que se corre **después** de `esquema.sql` y se puede repetir.
+- Modera quien tenga `es_admin` y los Mentores. Solo `es_admin` borra lo ajeno, fija publicaciones o saca a alguien.
+- La primera publicación de cada persona y las frases típicas de estafa (`interno.muro_sospechoso`) esperan revisión. Dos reportes ocultan una publicación. Teléfonos, correos y enlaces no entran.
+- El bot avisa a quien administra si hay algo por revisar y borra las fotos que ya no usa ninguna publicación (`publicar_privado.py`).
+- Fotos: cajón privado `muro`, hasta 400 KB cada una. `ajustes.muro_fotos_total` = 4000 para no pasar de 1 GB, lo gratis de Supabase.
+- Para publicar: correr `muro.sql`, publicar la app, poner `version_politica` en '2027-01-04' cuando `privacidad.html` ya esté publicada y reiniciar el ciclo del bot. Luego dar `es_admin` a las personas que van a moderar.

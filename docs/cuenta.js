@@ -167,6 +167,7 @@ function pedirPermiso(yo, persona) {
       <li>Los comentarios que nos escribas.</li>
       <li>Tu perfil (foto y biografía, si las pones), tus lecciones, puntos y rango. Otros miembros ven tu perfil, tus puntos, tu rango y cuántos días has entrado.</li>
       <li>Lo que anotes en tu registro de práctica. Los demás miembros no lo ven.</li>
+      <li>Lo que publiques en la comunidad: textos, respuestas, fotos y si la operación fue demo o real. Lo ven los demás miembros.</li>
       <li>Si estás en prueba gratis, hasta cuándo va.</li>
       <li>Cuántas fotos analizas. La foto la lee una IA (Anthropic) y nosotros no la guardamos.</li></ul>
     <p>No guardamos tu cuenta de Exnova, tu saldo ni tu ubicación. Puedes borrar todo cuando quieras en "Mi cuenta".</p></details>
@@ -215,10 +216,11 @@ async function salir() {
 function olvidar() {
   ["cta_yo", "estado", "fotoAntes", "codigo", "codigoReal", "miembro"].forEach(k => localStorage.removeItem(k));
   sessionStorage.removeItem("codigo");
+  if ("caches" in window) caches.delete("caras").catch(() => {});
 }
 function confirmarBorrado() {
   pantalla(`<h1>¿Borrar tu cuenta?</h1>
-    <p>Se borran tu correo, tu registro de uso, tu nombre de usuario y tus comentarios. No se puede deshacer, y para volver a entrar tendrás que pedir acceso otra vez.</p>
+    <p>Se borran tu correo, tu registro de uso, tu perfil, tus comentarios y todo lo que publicaste en la comunidad, con las respuestas que recibió. No se puede deshacer, y para volver a entrar tendrás que pedir acceso otra vez.</p>
     <button class="cta-bt peligro si" type="button">Sí, borrar todo</button>
     <button class="cta-bt linea no" type="button">Cancelar</button>`);
   el(".no").onclick = () => api.yo ? cerrar() : recarga();
@@ -355,6 +357,9 @@ api.leer = async archivo => {
   return guardados[archivo].contenido;
 };
 api.rpc = (n, d) => rpc(n, d);
+// fotos de la comunidad: cajón privado "muro". El nombre nunca se repite, así que el teléfono puede guardarlas
+api.subirFoto = async (nombre, archivo) => { const {error: e} = await sb.storage.from("muro").upload(nombre, archivo, {contentType: "image/jpeg", cacheControl: "31536000"}); if (e) throw e; };
+api.foto = async nombre => { const {data, error: e} = await sb.storage.from("muro").download(nombre); if (e) throw e; return data; };
 api.funcion = async (nombre, cuerpo) => {          // funciones del servidor, con la sesión de la persona
   const {data, error: e} = await sb.functions.invoke(nombre, {body: cuerpo});
   if (!e) return data;
