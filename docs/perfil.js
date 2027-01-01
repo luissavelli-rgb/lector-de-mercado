@@ -102,7 +102,8 @@ let yo = null;
 async function traer() { yo = await rpc("mi_perfil"); q("btnPerfil").innerHTML = cara(yo); return yo; }
 const REQ = {lecciones: "Lecciones de Velitas", dias_demo: "Días con registro en demo", dias_activos: "Días en la app", anotaciones: "Prácticas anotadas con su motivo",
   ayudas: "Respuestas que le sirvieron a otros", elegido: "Te eligen quienes administran"};
-const LECCIONES = [["leccion-1", "Tu primera vela", "escuela-l1-v1", 5], ["leccion-2", "Patrones que parecen reales", "escuela-l2-v1", 6], ["leccion-3", "Pisos y techos", "escuela-l3-v1", 5]];
+const LECCIONES = [["leccion-1", "Tu primera vela", "escuela-l1-v1", 5], ["leccion-2", "Patrones que parecen reales", "escuela-l2-v1", 6], ["leccion-3", "Pisos y techos", "escuela-l3-v1", 5],
+  ["leccion-4", "Cuida tu dinero", "escuela-l4-v1", 5], ["leccion-5", "Por qué las señales también fallan", "escuela-l5-v1", 5], ["leccion-6", "¿La tendencia sigue?", "escuela-l6-v1", 5]];
 const barra = (v, de) => `<div class="medidor"><div style="width:${Math.min(100, 100 * v / de)}%"></div></div>`;
 const cabeza = p => `${cara(p, "grande")}<div class="pf-nom"><b>${esc(p.usuario)}</b>${chip(p.rango)}<small>Nivel ${p.nivel} · desde ${desde(p.desde)}</small></div>`;
 
@@ -220,11 +221,11 @@ async function aprendido(que) {
   if (anotados().includes(que)) return;
   await rpc("anotar_aprendido", {que}); localStorage.setItem(clave(), JSON.stringify([...anotados(), que]));
 }
-// Velitas vive en la misma dirección web: si la persona la usa en este navegador, su avance se puede leer sin cambiarla. "v" es la última parte vista.
+// Velitas vive en la misma dirección web: si la persona la usa en este navegador, su avance se puede leer sin cambiarla. "fin" guarda las terminadas; "v", la última parte vista, vuelve a 0 si se repite la lección.
 async function leerVelitas() {
+  const lee = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, fin = lee("velitas-app-v1").fin || {};
   for (const [id, , k, ultima] of LECCIONES) {
-    let v = -1; try { v = JSON.parse(localStorage.getItem(k)).v; } catch (e) {}
-    if (v >= ultima && yo && !yo.aprendido.includes(id)) await aprendido(id);
+    if ((fin["l" + id.slice(-1)] || lee(k).v >= ultima) && yo && !yo.aprendido.includes(id)) await aprendido(id);
   }
 }
 let espera = 0;
