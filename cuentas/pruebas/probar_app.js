@@ -11,9 +11,9 @@ const srv = http.createServer((q, r) => {
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`;
-  const nav = await chromium.launch(), usuario = {id: "00000000-0000-0000-0000-000000000002", email: "ana@x.co", aud: "authenticated", app_metadata: {}, user_metadata: {}};
-  const abrir = async (yo, {config = CONFIG, sesion = true, hash = "", datos = n => n === "prueba.json" ? {hola: 1} : null} = {}) => {
-    const ctx = await nav.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: SALIDA ? 2 : 1, serviceWorkers: "block"}), p = await ctx.newPage(); p.setDefaultTimeout(6000);
+  const nav = await chromium.launch(), usuario = {id: "00000000-0000-0000-0000-000000000002", email: "ana@x.co", aud: "authenticated", app_metadata: {}, user_metadata: {full_name: "Ana Niño Ruíz"}};
+  const abrir = async (yo, {config = CONFIG, sesion = true, hash = "", ua, datos = n => n === "prueba.json" ? {hola: 1} : null} = {}) => {
+    const ctx = await nav.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: SALIDA ? 2 : 1, serviceWorkers: "block", ...(ua ? {userAgent: ua} : {})}), p = await ctx.newPage(); p.setDefaultTimeout(6000);
     p.llamadas = []; p.errores = []; p.publicas = []; p.yo = yo; p.on("pageerror", e => p.errores.push(e.message));
     await p.route(u => !u.href.startsWith(base), r => { const u = r.request().url(); if (/\/estado\/(estado|cripto|descubrimientos)\.json/.test(u)) p.publicas.push(u); return r.abort(); });
     await p.route(/cuenta-config\.js/, r => r.fulfill({contentType: "text/javascript", body: config}));
@@ -25,6 +25,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       const cuerpo = r.request().postDataJSON() || {}; p.llamadas.push([n, cuerpo]);
       if (n === "leer-foto") return r.fulfill({status: p.foto[0], headers: cors, contentType: "application/json", body: JSON.stringify(p.foto[1])});
       const resp = {mi_cuenta: () => p.yo, registrarme: () => { p.yo = {...p.yo, pendiente: !p.yo.invitado, acepto: true, usuario: cuerpo.usuario_nuevo}; return null; },
+        solicitar: () => { if (cuerpo.usuario_nuevo === "ocupado") return {error: "usuario_ocupado"}; p.yo = {...p.yo, pendiente: true, acepto: true, usuario: cuerpo.usuario_nuevo, nombre: cuerpo.nombre_nuevo}; return null; },
         puedo_registrarme: () => cuerpo.codigo === "bueno", enlace: () => ({codigo: cuerpo.accion === "cambiar" ? "nuevo2" : "bueno", activo: cuerpo.accion !== "apagar"}),
         borrar_mi_cuenta: () => { p.yo = {invitado: false}; return null; },
         leer_datos: () => { const d = datos(cuerpo.nombre_archivo); return d && {actualizado: "t1", contenido: cuerpo.ya_tengo ? null : d}; },
@@ -32,8 +33,10 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
           salidas: [{nombre: "inicio", veces: 9}, {nombre: "trades", veces: 5}],
           comentarios: [{nombre: "Ana", cuando: "2026-12-24T15:00:00Z", pantalla: "inicio", texto: "No entendí el 54% <b>x</b>"}],
           personas: [{correo: "admin@x.co", nombre: "Admin", activo: true, es_admin: true, entro: true}, {correo: "ana@x.co", nombre: "Ana", activo: true, entro: true, ultima: "2026-12-24T15:00:00Z", dias: 3, visitas: 5, senales: 1, trades: 2},
-            {correo: "dani@x.co", nombre: "Dani Gómez", usuario: "dani.g", activo: false, pendiente: true, pidio: "2026-12-27T15:00:00Z", entro: true}, {correo: "beto@x.co", nombre: "Beto", activo: true, entro: false}, {correo: "caro@x.co", nombre: "Caro", activo: false, entro: true}]})}[n];
-      return r.fulfill({status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(resp ? resp() ?? null : null)});
+            {correo: "dani@x.co", nombre: "Dani Gómez", usuario: "dani.g", telefono: "3001234567", invito: "Yumi <b>x</b>", con_enlace: false, activo: false, pendiente: true, pidio: "2026-12-27T15:00:00Z", entro: true}, {correo: "beto@x.co", nombre: "Beto", activo: true, entro: false}, {correo: "caro@x.co", nombre: "Caro", activo: false, entro: true}]})}[n];
+      const da = resp ? resp() ?? null : null;
+      if (da && da.error) return r.fulfill({status: 400, headers: cors, contentType: "application/json", body: JSON.stringify({message: da.error, code: "P0001"})});
+      return r.fulfill({status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(da)});
     });
     if (sesion) await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem("_p")) { sessionStorage.setItem("_p", 1); localStorage.setItem(k, v); } }, ["sb-prueba-auth-token",
       JSON.stringify({access_token: `${b64({alg: "HS256"})}.${b64({sub: usuario.id, exp: 4e9})}.x`, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: 4e9, user: usuario})]);
@@ -51,27 +54,38 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   assert.deepEqual(p.llamadas, []); await p.click(".google"); await p.waitForTimeout(500);
   assert.deepEqual(p.llamadas[0], ["authorize", "google"]); ok("sin sesión pide Google y no registra nada antes");
 
-  p = await abrir({invitado: false, acepto: false}); await p.waitForSelector("text=Te falta el enlace de invitación"); await foto(p, "sin-invitacion");
-  assert.deepEqual([...new Set(nombres(p))], ["mi_cuenta"]); ok("sin invitación no entra");
+  p = await abrir({invitado: false, acepto: false, abierto: false}); await p.waitForSelector("text=Ahora no recibimos"); await foto(p, "cerrado");
+  assert.deepEqual([...new Set(nombres(p))], ["mi_cuenta"]); ok("con las solicitudes apagadas nadie nuevo entra");
+  p = await abrir({invitado: false, acepto: false, abierto: true, fuera: true}); await p.waitForSelector("text=Esta cuenta no tiene acceso"); await foto(p, "sin-acceso"); ok("a quien se rechazó no se le pide otra vez");
 
   p = await abrir(ANA); await p.waitForSelector(".aceptar"); await foto(p, "permiso");
-  await p.waitForTimeout(300); assert(!nombres(p).includes("registrar_uso")); assert(await p.isDisabled(".aceptar"));
-  await p.check("#ctaDatos"); assert(await p.isDisabled(".aceptar")); await p.check("#ctaEdad"); assert(await p.isDisabled(".aceptar")); await p.fill("#ctaUsuario", "Ana.R"); await p.click(".aceptar");
+  await p.waitForTimeout(300); assert(!nombres(p).includes("registrar_uso")); assert.equal(await p.locator("#ctaNombre").count(), 0); assert.equal(await p.inputValue("#ctaUsuario"), "ana.nino.ruiz");
+  await p.click(".aceptar"); await p.waitForSelector("text=Falta autorizar"); await p.check("#ctaDatos"); await p.click(".aceptar"); await p.waitForSelector("text=solo para mayores de 18"); await p.check("#ctaEdad");
+  await p.fill("#ctaUsuario", "a"); await p.click(".aceptar"); assert(!nombres(p).includes("registrarme")); await p.fill("#ctaUsuario", "Ana.R"); await p.click(".aceptar");
   await p.waitForFunction(() => window.Cuenta && Cuenta.yo); assert.equal(await p.locator(".cta-fondo").count(), 0);
   assert.deepEqual(p.llamadas.find(x => x[0] === "registrarme")[1], {codigo: "", usuario_nuevo: "ana.r", version_leida: "2026-12-27", mayor_de_edad: true}); ok("solo entra con usuario y las dos casillas");
 
-  // enlace para registrarse
-  const nadie = {invitado: false, acepto: false, usuario: null, version: "2026-12-27"}, previa = p;
-  p = await abrir(null, {sesion: false, hash: "?i=bueno#trades"}); await p.waitForSelector("text=Crea tu cuenta"); await foto(p, "enlace-entrada");
+  // enlace: Google, tres datos, espera y entrada sola
+  const nadie = {invitado: false, acepto: false, usuario: null, version: "2026-12-27", abierto: true}, previa = p;
+  p = await abrir(null, {sesion: false, hash: "?i=bueno#trades"}); await p.waitForSelector("text=Te invitaron"); await foto(p, "enlace-entrada");
   assert.equal(p.url(), base + "#trades");
-  p = await abrir(nadie, {hash: "?i=bueno"}); await p.waitForSelector("#ctaUsuario"); await p.fill("#ctaUsuario", "caro"); await p.check("#ctaDatos"); await p.check("#ctaEdad"); await foto(p, "enlace-registro");
-  await p.click(".aceptar"); await p.waitForSelector("text=24 horas >> visible=true"); await p.waitForSelector(".revisar"); await foto(p, "enlace-espera");
-  assert(!nombres(p).includes("leer_datos") && !nombres(p).includes("registrar_uso"));
-  assert.equal(p.llamadas.find(x => x[0] === "registrarme")[1].codigo, "bueno"); assert.equal(await p.evaluate(() => localStorage.getItem("cta_codigo")), null); assert.deepEqual(p.errores, []);
-  p.yo = {...p.yo, pendiente: false, invitado: true}; await p.click(".revisar"); await p.waitForFunction(() => window.Cuenta && Cuenta.yo);
-  p = await abrir(nadie, {hash: "?i=viejo"}); await p.waitForSelector("text=Este enlace ya no sirve"); await foto(p, "enlace-viejo"); await p.fill("#ctaEnlace", "hola que tal"); await p.click(".seguir"); await p.waitForSelector("text=Ese no parece el enlace");
-  await p.fill("#ctaEnlace", "Entra aquí: https://luissavelli-rgb.github.io/lector-de-mercado/?i=bueno"); await p.click(".seguir"); await p.waitForSelector("#ctaUsuario");
-  ok("con el enlace pide su cuenta, espera y entra al ser aprobada; con uno viejo no");
+  p = await abrir(nadie, {hash: "?i=bueno"}); await p.waitForSelector("#ctaNombre"); await foto(p, "enlace-registro"); assert.equal(await p.inputValue("#ctaNombre"), "Ana Niño Ruíz");
+  await p.click(".aceptar"); await p.waitForSelector("text=Escribe quién te invitó."); await p.fill("#ctaInvito", "Yumi"); await p.fill("#ctaTel", "300 12"); await p.check("#ctaDatos"); await p.check("#ctaEdad");
+  await p.click(".aceptar"); await p.waitForSelector("text=Revisa tu WhatsApp"); await p.fill("#ctaTel", "300 123-4567"); await p.fill("#ctaUsuario", "ocupado"); await p.click(".aceptar");
+  await p.waitForSelector("text=ya está en uso"); assert(/^ocupado\d\d$/.test(await p.inputValue("#ctaUsuario"))); await p.evaluate(() => { window.CUENTA_ESPERA = 300; }); await p.addInitScript(() => { window.CUENTA_ESPERA = 300; });
+  await p.click(".aceptar"); await p.waitForSelector(".cta-espera"); await foto(p, "enlace-espera");
+  const pidio = p.llamadas.filter(x => x[0] === "solicitar").at(-1)[1]; assert.deepEqual({...pidio, usuario_nuevo: "x"}, {codigo: "bueno", usuario_nuevo: "x", version_leida: "2026-12-27", mayor_de_edad: true, nombre_nuevo: "Ana Niño Ruíz", quien_invito: "Yumi", telefono_nuevo: "3001234567"});
+  await p.waitForTimeout(700); assert(!nombres(p).includes("leer_datos") && !nombres(p).includes("registrar_uso")); assert.equal(await p.evaluate(() => Cuenta.yo), null);
+  p.yo = {...p.yo, pendiente: false, invitado: true}; await p.waitForFunction(() => window.Cuenta && Cuenta.yo); assert.deepEqual(p.errores, []);
+  const quietas = nombres(p).filter(x => x === "mi_cuenta").length; await p.waitForTimeout(700); assert.equal(nombres(p).filter(x => x === "mi_cuenta").length, quietas);
+  ok("con el enlace llena sus datos, espera, y la app se abre sola al aprobar");
+  p = await abrir(nadie); await p.waitForSelector("#ctaNombre"); assert(!/enlace/i.test(await p.innerText(".cta-caja")));
+  await p.fill("#ctaNombre", ""); await p.click(".aceptar"); await p.waitForSelector("text=Escribe tu nombre."); ok("sin el enlace también puede pedir acceso, sin pegar nada");
+  p = await abrir(nadie, {hash: "?i=bueno"}); await p.waitForSelector("#ctaNombre"); await p.click(".no"); await p.waitForSelector("text=Te invitaron"); ok("usar otra cuenta no pierde la invitación");
+  for (const [ua, dice, liga] of [["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0", "Abrir en Safari", "x-safari-https://"], ["Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36; wv)", "Abrir en Chrome", "intent://"]]) {
+    p = await abrir(null, {sesion: false, hash: "?i=bueno", ua}); await p.waitForSelector(".afuera"); assert.equal((await p.innerText(".afuera")).trim(), dice);
+    const h = await p.getAttribute(".afuera", "href"); assert(h.startsWith(liga) && h.includes("?i=bueno"), h); await foto(p, "otra-app-" + liga.slice(0, 6)); }
+  ok("dentro de Instagram y similares lleva al navegador con la invitación");
   p = previa;
 
   await p.evaluate(() => { location.hash = "#trades"; }); await p.waitForTimeout(100);
@@ -162,9 +176,10 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {hash: "uso.html"}); await p.waitForURL(base); ok("quien no administra no ve la página de uso");
   p = await abrir({...ANA, acepto: true, usuario: "ana.r", es_admin: true}, {hash: "uso.html"}); await p.waitForSelector(".persona"); await foto(p, "uso");
-  await p.click("#solicitudes .si"); await p.waitForSelector("text=dani@x.co ya puede entrar"); assert.equal(p.llamadas.filter(x => x[0] === "invitar").at(-1)[1].correo_nuevo, "dani@x.co");
+  await p.click("#solicitudes .si"); const pide = p.locator("#solicitudes"); await p.waitForSelector("text=Dani Gómez ya puede entrar"); assert.equal(await pide.locator("small b").count(), 0); assert(/Llegó sin tu enlace/.test(await pide.innerText()));
+  assert((await p.getAttribute("#avisoSol a", "href")).startsWith("https://wa.me/573001234567?text=Hola%2C%20Dani")); await foto(p, "uso-aprobada"); assert.equal(p.llamadas.filter(x => x[0] === "invitar").at(-1)[1].correo_nuevo, "dani@x.co");
   assert.equal(await p.inputValue("#enlaceUrl"), base + "?i=bueno"); await p.click("#cambiar"); await p.waitForFunction(() => document.getElementById("enlaceUrl").value.endsWith("nuevo2"));
-  await p.click("#prender"); await p.waitForSelector("text=El enlace está apagado"); assert(!await p.isVisible("#enlaceUrl"));
+  await p.click("#prender"); await p.waitForSelector("text=Está apagado"); assert(!await p.isVisible("#enlaceUrl"));
   assert.equal(await p.locator("blockquote b").count(), 0); await p.fill("[name=correo]", "nueva@x.co"); await p.click("#invitar button");
   await p.waitForSelector("text=nueva@x.co ya puede entrar"); assert(nombres(p).includes("invitar") && !nombres(p).includes("registrar_uso"));
   await p.click("[data-correo='beto@x.co']"); await p.waitForSelector("text=beto@x.co ya no puede entrar"); assert.deepEqual(p.errores, []); ok("la administradora invita y quita");

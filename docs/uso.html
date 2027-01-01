@@ -71,6 +71,11 @@ const NOMBRES = {inicio: "Inicio", mercados: "Mercados", proximas: "Próximas", 
 const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "resultados", "aprender", "ajustes"];
 const nom = s => NOMBRES[s] || s;
 const fecha = f => new Date(f).toLocaleString("es-CO", {timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+const wa = t => { const d = t.replace(/\D/g, ""); return /^3\d{9}$/.test(d) ? "57" + d : d; };      // celular colombiano sin indicativo
+function avisarle({tel, nombre}) {
+  const t = `Hola, ${nombre.split(" ")[0]}. Ya tienes acceso a Lector de Mercado. Entra aquí: ${new URL("./", location.href).href}`;
+  q("avisoSol").insertAdjacentHTML("beforeend", ` <a href="https://wa.me/${wa(tel)}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Avisarle por WhatsApp</a>`);
+}
 const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 if (!Cuenta.activa) { document.body.innerHTML = '<main><h1>Las cuentas todavía no están activadas</h1><p><a href="./">Volver a la app</a></p></main>'; return; }
 const yo = await Cuenta.lista;
@@ -94,9 +99,11 @@ async function pintar() {
   q("comentarios").innerHTML = u.comentarios.length ? u.comentarios.map(c => `<blockquote>${esc(c.texto)}<small>${esc(c.nombre)}, en ${esc(nom(c.pantalla))}, ${fecha(c.cuando)}</small></blockquote>`).join("")
     : '<p class="nota">Nadie ha escrito todavía.</p>';
   const piden = u.personas.filter(p => p.pendiente);
-  q("solicitudes").innerHTML = piden.length ? `<h2>Por aprobar</h2><p class="nota">Les dijimos que tendrán respuesta en un máximo de 24 horas.</p>` + piden.map(p => `<div class="persona pide"><div><b>${esc(p.usuario)}</b>
-    <small>${esc(p.nombre ? `${p.nombre} · ${p.correo}` : p.correo)}</small><small>Lo pidió: ${fecha(p.pidio)}</small></div>
-    <div class="dos"><button class="si" data-correo="${esc(p.correo)}" data-accion="aprobar">Aprobar</button><button data-correo="${esc(p.correo)}" data-accion="rechazar">Rechazar</button></div></div>`).join("") : "";
+  q("solicitudes").innerHTML = piden.length ? `<h2>Por aprobar</h2><p class="nota">Les dijimos que tendrán respuesta en un máximo de 24 horas.</p>` + piden.map(p => `<div class="persona pide"><div><b>${esc(p.nombre || p.usuario)}</b>
+    <small>${esc(p.correo)}</small>${p.telefono ? `<small>WhatsApp: <a href="https://wa.me/${wa(p.telefono)}" target="_blank" rel="noopener">${esc(p.telefono)}</a></small>` : ""}
+    <small>${p.invito ? `Le invitó: ${esc(p.invito)}` : "No dijo quién le invitó"}${p.con_enlace === false ? " · Llegó sin tu enlace" : ""}</small>
+    <small>Usuario: ${esc(p.usuario)} · Lo pidió: ${fecha(p.pidio)}</small></div>
+    <div class="dos"><button class="si" data-correo="${esc(p.correo)}" data-tel="${esc(p.telefono || "")}" data-nombre="${esc(p.nombre || p.usuario)}" data-accion="aprobar">Aprobar</button><button data-correo="${esc(p.correo)}" data-accion="rechazar">Rechazar</button></div></div>`).join("") : "";
   q("personas").innerHTML = u.personas.filter(p => !p.pendiente).map(p => `<div class="persona"><div><b>${esc(p.usuario || p.nombre || p.correo)}</b><small>${esc(p.usuario && p.nombre ? `${p.nombre} · ${p.correo}` : p.correo)}</small>
     <small>${!p.activo ? "Sin acceso" : !p.entro ? "Todavía no ha entrado" : p.es_admin ? "Administra la app" : p.ultima ? `Última vez: ${fecha(p.ultima)} · ${pl(p.dias, "día", "días")} con uso, ${pl(p.senales, "señal abierta", "señales abiertas")}, ${pl(p.trades, "trade abierto", "trades abiertos")}` : "Entró, pero no ha aceptado o no tiene uso"}</small></div>
     ${p.es_admin ? "" : `<button data-correo="${esc(p.correo)}" data-accion="${p.activo ? "quitar" : "volver"}">${p.activo ? "Quitar" : "Invitar de nuevo"}</button>`}</div>`).join("");
@@ -113,7 +120,7 @@ q("invitar").onsubmit = async e => {
 q("personas").onclick = q("solicitudes").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
   const c = b.dataset.correo;
-  if (b.dataset.accion === "aprobar") hacer("invitar", {correo_nuevo: c, nombre_nuevo: ""}, `${c} ya puede entrar.`, "avisoSol");
+  if (b.dataset.accion === "aprobar") hacer("invitar", {correo_nuevo: c, nombre_nuevo: ""}, `${b.dataset.nombre} ya puede entrar. Si tiene la app abierta, se le abre sola.`, "avisoSol").then(bien => { if (bien && b.dataset.tel) avisarle(b.dataset); });
   else if (b.dataset.accion === "rechazar") hacer("quitar_invitacion", {correo_fuera: c}, `Rechazaste a ${c}. No puede entrar.`, "avisoSol");
   else if (b.dataset.accion === "quitar") hacer("quitar_invitacion", {correo_fuera: c}, `${c} ya no puede entrar.`);
   else hacer("invitar", {correo_nuevo: c, nombre_nuevo: ""}, `${c} puede entrar otra vez.`);
@@ -122,8 +129,8 @@ q("personas").onclick = q("solicitudes").onclick = e => {
 function verEnlace(x) {
   q("enlace").classList.toggle("apagado", !x.activo);
   q("enlaceUrl").value = `${new URL("./", location.href).href}?i=${x.codigo}`;
-  q("enlaceNota").textContent = x.activo ? "Quien lo abra puede pedir su cuenta con Google y elegir su nombre de usuario. Nadie entra hasta que lo apruebes aquí."
-    : "El enlace está apagado: nadie nuevo puede registrarse. Quienes ya tienen cuenta siguen entrando.";
+  q("enlaceNota").textContent = x.activo ? "Quien lo abra entra con Google, llena sus datos y te llega la solicitud. Si alguien llega a la app sin el enlace también puede pedir acceso, y lo verás marcado. Nadie entra hasta que lo apruebes aquí."
+    : "Está apagado: nadie nuevo puede pedir acceso. Quienes ya tienen cuenta siguen entrando.";
   q("prender").textContent = x.activo ? "Apagar enlace" : "Encender enlace";
   q("prender").dataset.accion = x.activo ? "apagar" : "encender";
 }
