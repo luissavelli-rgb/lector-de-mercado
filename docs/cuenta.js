@@ -259,6 +259,10 @@ api.invitar = async () => {
   el(".volver").onclick = cerrar; const mia = capa.firstChild;
   let m; try { m = await rpc("mis_referidos"); } catch (e) { error(SIN_RED); return; }
   if (!mia.isConnected) return;                       // ya cerró o cambió de pantalla
+  if (m.apagado) {
+    pantalla(`<h1>Invita a alguien</h1><p>Tu enlace está apagado por ahora. Si crees que es un error, escríbele a quien administra la app.</p><button class="cta-bt linea volver" type="button">Volver a la app</button>`);
+    el(".volver").onclick = cerrar; return;
+  }
   const enlace = `${location.origin}${location.pathname}?r=${m.codigo}`;
   pantalla(`<h1>Invita a alguien</h1>
     <p>Envía tu enlace. Cuando esa persona se registre, queda anotado que la invitaste tú.</p>
