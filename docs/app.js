@@ -172,12 +172,13 @@ function ponerInsignia(n) {
 
 // ---------- aviso flotante + notificación del sistema ----------
 let toastTimer = null;
-function toast(texto, ruta) {
+function toast(texto, ruta, ms = 7000) {
   const t = q("toast");
   t.innerHTML = texto; t.classList.add("on");
   t.onclick = () => { t.classList.remove("on"); if (ruta) ir(ruta); };
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 7000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), ms);
 }
+window.toast = t => toast(t, null, 3500);              // lo usan cuenta.js, perfil.js y muro.js (solo con textos fijos)
 async function notificar(titulo, cuerpo, ruta, etiqueta) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   if (window.OneSignal) return;   // con OneSignal las notificaciones llegan del servidor (no repetir)
