@@ -3,6 +3,7 @@
 -- Quien modera: la administración (es_admin) y los Mentores. Solo la administración borra lo ajeno, fija o saca a alguien.
 
 insert into public.ajustes values ('muro_fotos_total', '4000') on conflict (clave) do nothing;      -- ~200 KB cada una: no pasa de 1 GB, lo gratis de Supabase
+insert into public.ajustes values ('muro_app_dia', '2027-01-01') on conflict (clave) do nothing;   -- último día en que publicó la app; '9999-12-31' la pausa
 
 create table if not exists public.muro_posts (
   id        bigint generated always as identity primary key,
@@ -22,6 +23,9 @@ create table if not exists public.muro_posts (
   elegida   bigint,                                                  -- la respuesta que eligió quien preguntó
   check ((tipo = 'operacion') = (cuenta is not null and resultado is not null))      -- toda operación dice si es demo o real y cómo terminó
 );
+-- Sin usuario = la escribió la app, una al día (publicaciones.py). enlace: la lección de Velitas que se abre desde ahí.
+alter table public.muro_posts alter column usuario drop not null;
+alter table public.muro_posts add column if not exists enlace text check (enlace ~ '^leccion-\d{1,2}$');
 create table if not exists public.muro_respuestas (
   id       bigint generated always as identity primary key,
   post     bigint not null references public.muro_posts(id) on delete cascade,
@@ -102,21 +106,21 @@ $$;
 -- ¿Puede yo ver esto? Lo propio siempre; lo ajeno si está visible, su autor sigue y nadie bloqueó a nadie.
 create or replace function interno.muro_veo(autor uuid, estado text, yo uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select autor = yo or (estado = 'visible' and interno.sigue(autor)
+  select coalesce(autor = yo, false) or (estado = 'visible' and (autor is null or interno.sigue(autor))
     and not exists (select 1 from public.muro_bloqueos b where (b.quien = yo and b.a = autor) or (b.quien = autor and b.a = yo)))
 $$;
 
 -- Quién lo escribió, liviano: la foto viaja aparte (muro_caras) y solo cuando cambia.
 create or replace function interno.muro_autor(de uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select jsonb_build_object('usuario', f->>'usuario', 'rango', f->'rango', 'cara', left(md5(f->>'foto'), 10), 'equipo', interno.es_admin(de))
-    from interno.ficha(de) f where f is not null), '{"usuario": null}')
+  select case when de is null then '{"usuario": null, "app": true, "equipo": true}'::jsonb else coalesce((select jsonb_build_object('usuario', f->>'usuario', 'rango', f->'rango', 'cara', left(md5(f->>'foto'), 10), 'equipo', interno.es_admin(de))
+    from interno.ficha(de) f where f is not null), '{"usuario": null}') end
 $$;
 
 create or replace function interno.muro_json(p public.muro_posts, yo uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', p.id, 'cuando', p.cuando, 'tipo', p.tipo, 'texto', p.texto, 'cuenta', p.cuenta, 'resultado', p.resultado, 'mercado', p.mercado,
-    'foto', p.foto, 'estado', p.estado, 'motivo', case when p.usuario = yo then p.motivo end, 'fijado', p.fijado, 'mio', p.usuario = yo, 'autor', interno.muro_autor(p.usuario),
+    'foto', p.foto, 'enlace', p.enlace, 'estado', p.estado, 'motivo', case when p.usuario = yo then p.motivo end, 'fijado', p.fijado, 'mio', coalesce(p.usuario = yo, false), 'autor', interno.muro_autor(p.usuario),
     'utiles', (select count(*) from public.muro_utiles u where u.que = 'post' and u.cual = p.id),
     'util', exists (select 1 from public.muro_utiles u where u.que = 'post' and u.cual = p.id and u.usuario = yo),
     'respuestas', (select count(*) from public.muro_respuestas r where r.post = p.id and interno.muro_veo(r.usuario, r.estado, yo)),
@@ -155,10 +159,10 @@ begin
   if not exists (select 1 from public.muro_personas where usuario = auth.uid()) then raise exception 'faltan_reglas'; end if;
 end $$;
 
--- Quién escribió un post o una respuesta que yo puedo ver (vacío si no).
+-- Quién escribió un post o una respuesta que yo puedo ver (vacío si no; puros ceros si fue la app).
 create or replace function interno.muro_autor_de(que_es text, cual_es bigint) returns uuid
 language sql stable security definer set search_path = '' as $$
-  select p.usuario from public.muro_posts p where que_es = 'post' and p.id = cual_es and interno.muro_veo(p.usuario, p.estado, auth.uid())
+  select coalesce(p.usuario, '00000000-0000-0000-0000-000000000000') from public.muro_posts p where que_es = 'post' and p.id = cual_es and interno.muro_veo(p.usuario, p.estado, auth.uid())
   union all
   select r.usuario from public.muro_respuestas r join public.muro_posts p on p.id = r.post
   where que_es = 'respuesta' and r.id = cual_es and interno.muro_veo(r.usuario, r.estado, auth.uid()) and interno.muro_veo(p.usuario, p.estado, auth.uid())
@@ -202,7 +206,7 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(x.j order by x.cuando), '[]') from (
     select p.cuando, jsonb_build_object('que', 'post', 'item', interno.muro_json(p, yo), 'porque', p.motivo,
       'reportes', (select coalesce(jsonb_object_agg(motivo, n), '{}') from (select motivo, count(*) n from public.muro_reportes where que = 'post' and cual = p.id and abierto group by motivo) r)) j
-    from public.muro_posts p where interno.sigue(p.usuario) and (p.estado = 'revision' or exists (select 1 from public.muro_reportes r where r.que = 'post' and r.cual = p.id and r.abierto))
+    from public.muro_posts p where (p.usuario is null or interno.sigue(p.usuario)) and (p.estado = 'revision' or exists (select 1 from public.muro_reportes r where r.que = 'post' and r.cual = p.id and r.abierto))
     union all
     select a.cuando, jsonb_build_object('que', 'respuesta', 'item', interno.muro_resp_json(a, yo), 'porque', a.motivo,
       'reportes', (select coalesce(jsonb_object_agg(motivo, n), '{}') from (select motivo, count(*) n from public.muro_reportes where que = 'respuesta' and cual = a.id and abierto group by motivo) r))
@@ -329,7 +333,7 @@ begin
   if que_es = 'post' then
     update public.muro_posts set avisado = false where id = cual_es;
     if (select count(*) from public.muro_reportes where que = que_es and cual = cual_es and abierto) >= 2 then
-      update public.muro_posts set estado = 'revision', motivo = 'reportes' where id = cual_es and estado = 'visible' and not (revisado and motivo = 'reportes') and not interno.es_admin(usuario);
+      update public.muro_posts set estado = 'revision', motivo = 'reportes' where id = cual_es and estado = 'visible' and not (revisado and motivo = 'reportes') and usuario is not null and not interno.es_admin(usuario);
     end if;
   else
     update public.muro_respuestas set avisado = false where id = cual_es;
@@ -370,10 +374,10 @@ declare yo uuid := auth.uid(); autor uuid;
 begin
   perform interno.exigir_mod();
   if accion not in ('mostrar', 'ocultar') then raise exception 'accion_invalida'; end if;
-  select usuario into autor from public.muro_posts where que_es = 'post' and id = cual_es;
+  select coalesce(usuario, '00000000-0000-0000-0000-000000000000') into autor from public.muro_posts where que_es = 'post' and id = cual_es;
   if autor is null then select usuario into autor from public.muro_respuestas where que_es = 'respuesta' and id = cual_es; end if;
   if autor is null then raise exception 'no_existe'; end if;
-  if not interno.es_admin(yo) and (autor = yo or interno.es_admin(autor)) then raise exception 'solo_admin' using errcode = '42501'; end if;
+  if not interno.es_admin(yo) and (autor = yo or autor = '00000000-0000-0000-0000-000000000000' or interno.es_admin(autor)) then raise exception 'solo_admin' using errcode = '42501'; end if;
   if que_es = 'post' then
     update public.muro_posts set estado = case accion when 'mostrar' then 'visible' else 'oculta' end, revisado = true,
       motivo = case when accion = 'ocultar' then 'equipo' when exists (select 1 from public.muro_reportes where que = que_es and cual = cual_es and abierto) then 'reportes' else '' end where id = cual_es;
@@ -404,6 +408,17 @@ begin
 end $$;
 
 -- ---------- el bot ----------
+-- La publicación diaria de la app. Sin texto, solo dice si falta la de ese día. Nunca sale dos veces, aunque alguien la borre.
+create or replace function public.muro_app(dia date, tipo_de text default null, texto_de text default null, enlace_de text default null) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if texto_de is null then return exists (select 1 from public.ajustes where clave = 'muro_app_dia' and valor::date < dia); end if;
+  update public.ajustes set valor = dia::text where clave = 'muro_app_dia' and valor::date < dia;
+  if not found then return false; end if;
+  insert into public.muro_posts (tipo, texto, enlace, revisado) values (tipo_de, texto_de, enlace_de, true);
+  return true;
+end $$;
+
 create or replace function public.muro_por_avisar(marcar boolean default false) returns int
 language plpgsql security definer set search_path = '' as $$
 declare n int;
@@ -455,7 +470,7 @@ begin
     'muro_revisar()', 'muro_decidir(text, bigint, text)', 'muro_fijar(bigint, boolean)', 'muro_sacar(text)', 'muro_puedo_subir(text)', 'muro_veo_foto(text)'] loop
     execute format('revoke all on function public.%s from public, anon; grant execute on function public.%1$s to authenticated', f);
   end loop;
-  foreach f in array array['muro_por_avisar(boolean)', 'muro_limpiar()'] loop
+  foreach f in array array['muro_por_avisar(boolean)', 'muro_limpiar()', 'muro_app(date, text, text, text)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated; grant execute on function public.%1$s to service_role', f);
   end loop;
 end $$;

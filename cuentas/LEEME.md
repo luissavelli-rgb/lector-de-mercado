@@ -40,5 +40,6 @@ La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), 
 - Modera quien tenga `es_admin` y los Mentores. Solo `es_admin` borra lo ajeno, fija publicaciones o saca a alguien.
 - La primera publicación de cada persona y las frases típicas de estafa (`interno.muro_sospechoso`) esperan revisión. Dos reportes ocultan una publicación. Teléfonos, correos y enlaces no entran.
 - El bot avisa a quien administra si hay algo por revisar y borra las fotos que ya no usa ninguna publicación (`publicar_privado.py`).
+- La app publica una vez al día, a las 7 a. m. de Bogotá, con un tema por día de la semana (`publicaciones.py`). Ver la semana que viene: `python publicaciones.py --ver`. Para pausarla: `ajustes.muro_app_dia` = '9999-12-31'.
 - Fotos: cajón privado `muro`, hasta 400 KB cada una. `ajustes.muro_fotos_total` = 4000 para no pasar de 1 GB, lo gratis de Supabase.
 - Para publicar: correr `muro.sql`, publicar la app, poner `version_politica` en '2027-01-04' cuando `privacidad.html` ya esté publicada y reiniciar el ciclo del bot. Luego dar `es_admin` a las personas que van a moderar.

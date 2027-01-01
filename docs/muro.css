@@ -47,3 +47,4 @@
 .mu-dialogo.grande{width:auto;max-width:100vw;max-height:100dvh;padding:0;border:0;background:none;text-align:center}.mu-dialogo.grande img{display:block;max-width:100vw;max-height:calc(100dvh - 76px);margin-bottom:12px}
 .mu-rep{margin:0 0 10px;padding-left:20px;color:#ff9da1;font-size:.9rem}.mu-decide{display:flex;gap:8px;padding:4px 0 12px}.mu-decide button{flex:1;min-height:46px}
 .toast{width:max-content}
+.mu-app{flex:none;width:40px;height:40px;border-radius:50%}.mu-post a.mu-leccion,.mu-post a.mu-leccion:visited{color:var(--oro2)!important}.mu-leccion{display:flex;align-items:center;justify-content:center;min-height:46px;margin:0 0 10px;text-decoration:none}
