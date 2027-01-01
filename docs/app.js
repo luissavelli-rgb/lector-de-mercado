@@ -144,6 +144,7 @@ pintarSonido();
 
 // ---------- alarma a pantalla completa + número en el ícono + título que parpadea ----------
 function alarma(titulo, texto, ruta, tipo = "aviso") {
+  if (window.Guia && window.Guia.activa()) return;      // no interrumpir el recorrido de bienvenida
   sonar(tipo);
   const a = q("alarma");
   a.className = "alarma on " + ({cerca: "amarilla", previo: "amarilla", ganada: "oro", perdida: "roja"}[tipo] || "verde");
@@ -1335,6 +1336,7 @@ function mostrar() {
   tic();
 }
 window.addEventListener("hashchange", mostrar);
+window.Lector = {mostrar};                             // lo usa guia.js
 q("atras").onclick = () => { if (history.length > 1) history.back(); else ir("inicio"); };
 document.addEventListener("click", ev => {
   // lo que titila lleva directo a la operación del aviso, desde donde sea (los botones de adentro siguen funcionando)
@@ -1484,14 +1486,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) carg
 setInterval(() => { try { if (typeof ops !== "undefined" && ops.length && q("nEf").textContent === "🔒") { q("nEf").textContent = ops.length; if (E) pintarEstrategias(); } } catch (x) {} }, 2000);
 })();
 
-// ---------- v31: bienvenida (solo la primera vez) y cuentas (solo si están encendidas) ----------
+// ---------- cuentas (solo si están encendidas) ----------
 (function () {
-  const q = id => document.getElementById(id);
-  const bv = q("bienvenida");
-  const listo = () => { localStorage.setItem("bienvenida", "1"); bv.hidden = true; };
-  if (bv && !localStorage.getItem("bienvenida") && !location.hash.replace("#", "")) bv.hidden = false;
-  if (q("bvEntrar")) q("bvEntrar").onclick = listo;
-  const si = bv && bv.querySelector(".bv-si"); if (si) si.addEventListener("click", listo);
   const conCuenta = () => {
     if (!window.Cuenta) return;
     document.querySelectorAll("[data-cuenta]").forEach(b => {

@@ -8,8 +8,9 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=37">
-<link rel="stylesheet" href="cuenta.css?v=37">
+<link rel="stylesheet" href="app.css?v=39">
+<link rel="stylesheet" href="cuenta.css?v=39">
+<link rel="stylesheet" href="guia.css?v=39">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -72,10 +73,12 @@ a{color:var(--azul)}
   <button class="atras" id="atras" type="button" aria-label="Volver" hidden>‹</button>
   <div class="marca"><img src="icono-192.png" alt=""><div><b>Lector <span>de Mercado</span></b>
     <small id="estadoTop"><span class="punto"></span>cargando…</small></div></div>
+  <button class="icono-btn" id="btnAyuda" type="button" aria-label="Ayuda" style="font-weight:800">?</button>
   <button class="icono-btn" id="btnAjustes" type="button" data-ir="ajustes" aria-label="Avisos y ajustes">🔔</button>
 </header>
 
 <section class="pantalla" id="p-inicio">
+  <div class="primeros" id="primerosPasos" hidden></div>
   <div class="noti" id="notiCaja" hidden>
     <div class="t"><b>Activa las notificaciones</b><br><span class="sub" style="margin:0">Te aviso 15 min y 1 min antes de cada horario y cuando un mercado se acerque a un piso o techo.</span></div>
     <button class="btn-oro" id="btnNoti" type="button">Activar</button>
@@ -183,7 +186,8 @@ a{color:var(--azul)}
     <li><b>Inicio</b> te dice qué viene y cuánto falta. Toca una señal para ver por qué y cómo hacerla.</li>
     <li><b>Trades</b> muestra lo que está corriendo, con su gráfico, y cómo terminó.</li>
     <li><b>Resultados</b> dice si funciona: el registro del bot y el % de cada estrategia.</li>
-    <li>Practica siempre en <b>demo</b> primero, con un monto fijo, sin doblar después de perder.</li></ol></div>
+    <li>Practica siempre en <b>demo</b> primero, con un monto fijo, sin doblar después de perder.</li></ol>
+    <button class="btn-oro" data-guia type="button" style="width:100%;margin-top:12px">Ver el recorrido de la app</button></div>
   <button class="confundio" data-cuenta="comentar" type="button" hidden>¿Qué te confundió?</button>
 </section>
 <section class="pantalla" id="p-ajustes" hidden>
@@ -585,7 +589,7 @@ if ("serviceWorker" in navigator) {
   // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
   // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
   // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
-  const SW_V = "lector-v37";
+  const SW_V = "lector-v39";
   navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
   const versionSW = () => new Promise(fin => {
     const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
@@ -621,18 +625,9 @@ if ("serviceWorker" in navigator) {
   <button data-ir="resultados" data-tab="resultados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resultados</button>
   <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
 </nav>
-<div class="bienvenida" id="bienvenida" hidden>
-  <div class="bv-caja">
-    <div class="bv-etq">BIENVENIDA</div>
-    <h2>¿Empiezas desde cero en trading?</h2>
-    <p>Esta app muestra señales en mercados reales para practicar en demo. Si nunca has operado, empieza por lo básico.</p>
-    <a class="btn-oro bv-si" href="https://luissavelli-rgb.github.io/velitas/" target="_blank" rel="noopener">Sí, quiero aprender desde cero</a>
-    <button class="btn-linea bv-no" id="bvEntrar" type="button">Ya sé lo básico, entrar</button>
-    <small>Solo educativo. No es consejo financiero.</small>
-  </div>
-</div>
-<script src="cuenta-config.js?v=37"></script>
-<script src="cuenta.js?v=37"></script>
-<script src="app.js?v=37"></script>
+<script src="cuenta-config.js?v=39"></script>
+<script src="cuenta.js?v=39"></script>
+<script src="app.js?v=39"></script>
+<script src="guia.js?v=39"></script>
 </body>
 </html>
