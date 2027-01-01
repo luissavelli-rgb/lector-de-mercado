@@ -40,6 +40,10 @@ const PASOS = [
 ];
 const NIVEL = {1: "Lo más importante", 2: "Después", 3: "Más adelante"};
 // el "?" explica la pantalla actual con el mismo texto del recorrido
+const SUELTAS = {
+  bonos: {titulo: "Bonos: pagas menos si traes amigos", texto: "Cada amigo que pague su suscripción baja la tuya. Con 3, la app te sale gratis. Empieza cuando abramos los pagos, y no necesitas invitar a nadie para usar la app."},
+  perfil: {titulo: "Tu perfil, tu nivel y tu rango", texto: "Subes por <b>estudiar, practicar en demo, ser constante y ayudar</b>. Nunca por ganar dinero ni por operar más."},
+  practica: {titulo: "Anota lo que practicas", texto: "Escribe qué pasó y por qué entraste. Anota también las que pierdes y las veces que decidiste esperar. Los demás miembros no lo ven."}};
 const AYUDA = {inicio: 2, mercados: 2, cripto: 4, proximas: 3, senal: 3, trades: 5, resultados: 6, eficiencia: 6, estrategias: 6, estrategia: 6, analisis: 7, aprender: 0, ajustes: 8};
 
 // ---------- memoria (por persona, en este teléfono) ----------
@@ -146,7 +150,7 @@ function terminar(como) {
 // ---------- botón ? ----------
 function ayuda() {
   if (capa) return;
-  const n = AYUDA[seccion()], p = PASOS[n];
+  const p = SUELTAS[seccion()] || PASOS[AYUDA[seccion()]];
   abrirCapa(); pasos = []; i = 0;
   const salir = () => cerrarCapa(antes);
   const el = caja(`<div class="guia-etq">AYUDA</div><h2>${p ? p.titulo : "¿Qué necesitas?"}</h2>${p ? `<div class="guia-txt">${p.texto}</div>` : ""}

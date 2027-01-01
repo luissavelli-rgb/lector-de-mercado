@@ -172,12 +172,13 @@ function ponerInsignia(n) {
 
 // ---------- aviso flotante + notificación del sistema ----------
 let toastTimer = null;
-function toast(texto, ruta) {
+function toast(texto, ruta, ms = 7000) {
   const t = q("toast");
   t.innerHTML = texto; t.classList.add("on");
   t.onclick = () => { t.classList.remove("on"); if (ruta) ir(ruta); };
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 7000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), ms);
 }
+window.toast = t => toast(t, null, 3500);              // lo usan cuenta.js, perfil.js y muro.js (solo con textos fijos)
 async function notificar(titulo, cuerpo, ruta, etiqueta) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   if (window.OneSignal) return;   // con OneSignal las notificaciones llegan del servidor (no repetir)
@@ -1309,12 +1310,12 @@ function pintarAnalisis(nuevo) {
 }
 
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes", "bonos", "perfil", "practica"];
 // v31: 4 pestañas. Direcciones viejas siguen funcionando: resultados = eficiencia; 🎲 "Tengo ganas" se quitó (mismas señales que Inicio)
 const ALIAS = {resultados: "eficiencia", impulso: "inicio"};
 const PESTANA = {inicio: "inicio", mercados: "inicio", cripto: "inicio", proximas: "inicio", senal: "inicio", trades: "trades", analisis: "analisis",
-  eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender"};
-const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender"];   // sin botón ‹ atrás
+  eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender", bonos: "bonos"};
+const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender", "bonos"];   // sin botón ‹ atrás
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
