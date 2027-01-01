@@ -20,17 +20,18 @@ const meta = n => (Math.floor(n / 3) + 1) * 3;                       // próxima
 // el enlace propio, para enviarlo desde Bonos y desde el perfil
 const enlaceDe = codigo => `${location.origin}${location.pathname}?r=${encodeURIComponent(codigo)}`;
 const invitacion = codigo => `Te invito a Lector de Mercado, una app para aprender a leer el mercado y practicar en demo. Entra con mi enlace: ${enlaceDe(codigo)}`;
-const cajaEnlace = codigo => `<div class="caja mi-enlace"><h3>Tu enlace para invitar</h3><input readonly value="${esc(enlaceDe(codigo))}" aria-label="Tu enlace para invitar">
+const cajaEnlace = codigo => !codigo ? '<div class="caja"><h3>Tu enlace para invitar</h3>Está apagado por ahora. Si crees que es un error, escríbele a quien administra la app.</div>' : `<div class="caja mi-enlace"><h3>Tu enlace para invitar</h3><input readonly value="${esc(enlaceDe(codigo))}" aria-label="Tu enlace para invitar">
   <a class="btn-oro ancho" href="https://wa.me/?text=${encodeURIComponent(invitacion(codigo))}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
   <button class="btn-linea ancho" data-copiar type="button">Copiar mi enlace</button></div>`;
 function activarEnlace(caja) {
   const b = caja.querySelector("[data-copiar]"), i = caja.querySelector(".mi-enlace input");
-  b.onclick = async () => {
+  if (b) b.onclick = async () => {
     try { await navigator.clipboard.writeText(i.value); b.textContent = "✓ Enlace copiado"; setTimeout(() => { b.textContent = "Copiar mi enlace"; }, 2500); }
     catch (e) { i.focus(); i.select(); aviso("Mantén presionado el enlace para copiarlo."); }
   };
 }
 function pintarBonos(m) {
+  const codigo = m.apagado ? null : m.codigo;                        // la administración puede apagar el enlace de alguien
   const paga = m.pagan, hay = paga != null, n = paga || 0, sig = meta(n), base = sig - 3;      // "pagan" llega cuando existan los pagos
   const filas = [1, 2, 3, 6, 9, 12];
   q("bonosCuerpo").innerHTML = `
@@ -40,8 +41,8 @@ function pintarBonos(m) {
       <div class="pie">${hay ? `Te ${sig - n === 1 ? "falta 1 amigo que pague" : `faltan ${sig - n} amigos que paguen`} su suscripción.${n ? ` Hoy tienes: ${premio(n).toLowerCase()}.` : ""}` : `Necesitas ${sig} amigos que paguen su suscripción.`}</div></div>
     ${hay ? "" : `<div class="aviso-imp"><b>Los bonos empiezan cuando abramos los pagos.</b> Hoy nadie paga todavía, así que aún no hay bonos ganados. Quienes invites desde ahora quedan anotados a tu nombre.</div>`}
     <div class="fila"><div class="dato"><span class="suave">Se registraron contigo</span><b>${m.pidieron}</b></div><div class="dato"><span class="suave">Tienen acceso hoy</span><b>${m.activas}</b></div></div>
-    ${cajaEnlace(m.codigo)}
-    <button class="btn-linea ancho" id="bonoTabla" type="button">Enviar la tabla de bonos</button>
+    ${cajaEnlace(codigo)}
+    ${codigo ? '<button class="btn-linea ancho" id="bonoTabla" type="button">Enviar la tabla de bonos</button>' : ""}
     <div class="seccion">Todas las metas</div>
     <div class="caja bono-lista">${filas.map(f => `<div class="${hay && f <= n ? "ok" : f === sig ? "sig" : ""}"><span>${pl(f, "amigo", "amigos")}</span><b>${premio(f)}</b></div>`).join("")}
       <div><span>Cada 3 más</span><b>+ ${plata(BONOS.cada3)} al mes</b></div></div>
@@ -52,7 +53,7 @@ function pintarBonos(m) {
       <li>No es un ingreso asegurado, y los montos pueden cambiar antes de abrir los pagos.</li></ul></div>
     <button class="fila-ir" data-ir="perfil"><span>🧭 También hay beneficios por estudiar y ser constante</span><b>›</b></button>`;
   activarEnlace(q("bonosCuerpo"));
-  q("bonoTabla").onclick = ev => enviarTabla(ev.currentTarget, m.codigo);
+  if (codigo) q("bonoTabla").onclick = ev => enviarTabla(ev.currentTarget, codigo);
 }
 async function enviarTabla(b, codigo) {
   b.disabled = true;

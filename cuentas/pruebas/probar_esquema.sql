@@ -206,9 +206,9 @@ select pg_temp.soy(7); select pg_temp.falla('select enlace_de(''p7@x.co'', true)
 select pg_temp.soy(1); select enlace_de('p7@x.co', true); select pg_temp.falla('select enlace_de(''nadie@x.co'', true)', 'no_existe');
 select pg_temp.soy(7); select pg_temp.igual(mis_referidos()->>'apagado', 'true', 'el miembro ve que su enlace está apagado');
 select pg_temp.soy(9); select pg_temp.igual(quien_invita(c), null, 'un enlace apagado no sirve') from m7;
-begin; select solicitar(null, 'nueve', 'Nueve Tres', 'siete', '', '2027-01-02', true, c) from m7;
+begin; select solicitar(null, 'nueve', 'Nueve Tres', 'siete', '', '2027-01-03', true, c) from m7;
 select pg_temp.igual(mi_cuenta()->>'pendiente', 'true', 'con el enlace apagado, espera aprobación'); rollback;
-begin; select solicitar(null, 'nueve', 'Nueve Tres', 'siete', '', '2027-01-02', true, 'siete');
+begin; select solicitar(null, 'nueve', 'Nueve Tres', 'siete', '', '2027-01-03', true, 'siete');
 select pg_temp.igual(mi_cuenta()->>'pendiente', 'true', 'mandar el usuario como código no da entrada'); rollback;
 select pg_temp.soy(1); select enlace_de('p7@x.co', false);
 select pg_temp.soy(9);
@@ -304,7 +304,8 @@ select pg_temp.falla('select guardar_perfil(''Escríbeme al 300 123 4567'')', 'f
 select pg_temp.falla('select quitar_foto(''siete'')', 'solo_admin');
 select pg_temp.soy(1);
 select pg_temp.igual(ver_perfil(' Siete ') - 'desde' - 'rango', '{"usuario":"siete","nivel":2,"puntos":55,"frase":"Aprendo con calma","foto":"data:image/jpeg;base64,/9j/AAAA"}'::jsonb, 'otro miembro ve solo lo público');
-select pg_temp.soy(7); select pg_temp.igual(mi_perfil()->>'codigo', mis_referidos()->>'codigo', 'su código sale en su perfil'); select pg_temp.soy(1);
+select pg_temp.soy(7); select pg_temp.igual(mi_perfil()->>'codigo', mis_referidos()->>'codigo', 'su código sale en su perfil'); reset role; update invitados set enlace_apagado = true where correo = 'p7@x.co'; set role authenticated;
+select pg_temp.igual(mi_perfil()->>'codigo', null, 'con el enlace apagado, no'); reset role; update invitados set enlace_apagado = false where correo = 'p7@x.co'; set role authenticated; select pg_temp.soy(1);
 select pg_temp.igual(ver_perfil('nadie'), null, 'un perfil que no existe');
 select quitar_foto('siete'); select pg_temp.igual(ver_perfil('siete')->>'foto', null, 'la admin quita una foto');
 select pg_temp.igual(mi_perfil()->'practicas', '[]'::jsonb, 'nadie ve la práctica de otra persona');
