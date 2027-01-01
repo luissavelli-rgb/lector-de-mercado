@@ -1,7 +1,7 @@
 // Prueba la app real en un navegador con un Supabase simulado. Uso: node cuentas/pruebas/probar_app.js [carpeta de capturas]
 const {chromium} = require("playwright"), http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const DOCS = path.join(__dirname, "../../docs"), SALIDA = process.argv[2];
-const CONFIG = `window.CUENTA_CONFIG={url:"https://prueba.supabase.co",llave:"sb_publishable_x",responsable:{nombre:"Nombre de prueba",direccion:"Calle 1",correo:"hola@x.co",telefono:"300"}}`;
+const CONFIG = `window.CUENTA_CONFIG={url:"https://prueba.supabase.co",llave:"sb_publishable_x",responsable:{nombre:"Nombre de prueba",direccion:"Calle 1",correo:"hola@x.co",telefono:"300"},prueba:{entrada:"enlaces",dias:7,precio:"$30.000"}}`;
 const TIPOS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png"};
 const srv = http.createServer((q, r) => {
   const f = path.join(DOCS, q.url.split("?")[0].replace(/\/$/, "/index.html"));
@@ -25,7 +25,8 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       const cuerpo = r.request().postDataJSON() || {}; p.llamadas.push([n, cuerpo]);
       if (n === "leer-foto") return r.fulfill({status: p.foto[0], headers: cors, contentType: "application/json", body: JSON.stringify(p.foto[1])});
       const resp = {mi_cuenta: () => p.yo, registrarme: () => { p.yo = {...p.yo, pendiente: !p.yo.invitado, acepto: true, usuario: cuerpo.usuario_nuevo}; return null; },
-        solicitar: () => { if (cuerpo.usuario_nuevo === "ocupado") return {error: "usuario_ocupado"}; p.yo = {...p.yo, pendiente: true, acepto: true, usuario: cuerpo.usuario_nuevo, nombre: cuerpo.nombre_nuevo}; return null; },
+        solicitar: () => { if (cuerpo.usuario_nuevo === "ocupado") return {error: "usuario_ocupado"}; const ya = p.yo.prueba_entrada === "enlaces" && (cuerpo.codigo === "bueno" || cuerpo.referido); p.yo = {...p.yo, pendiente: !ya, invitado: !!ya, prueba_hasta: ya ? new Date(Date.now() + 7 * 864e5 - 5e3).toISOString() : null, acepto: true, usuario: cuerpo.usuario_nuevo, nombre: cuerpo.nombre_nuevo}; return null; },
+        quien_invita: () => cuerpo.codigo_de === "abc1234" ? "yumi" : null, mis_referidos: () => ({codigo: "xyz9876", pidieron: 3, activas: 2}), quiero_seguir: () => { p.yo = {...p.yo, sigue: true}; return null; },
         puedo_registrarme: () => cuerpo.codigo === "bueno", enlace: () => ({codigo: cuerpo.accion === "cambiar" ? "nuevo2" : "bueno", activo: cuerpo.accion !== "apagar"}),
         borrar_mi_cuenta: () => { p.yo = {invitado: false}; return null; },
         leer_datos: () => { const d = datos(cuerpo.nombre_archivo); return d && {actualizado: "t1", contenido: cuerpo.ya_tengo ? null : d}; },
@@ -33,7 +34,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
           salidas: [{nombre: "inicio", veces: 9}, {nombre: "trades", veces: 5}],
           comentarios: [{nombre: "Ana", cuando: "2026-12-24T15:00:00Z", pantalla: "inicio", texto: "No entendí el 54% <b>x</b>"}],
           personas: [{correo: "admin@x.co", nombre: "Admin", activo: true, es_admin: true, entro: true}, {correo: "ana@x.co", nombre: "Ana", activo: true, entro: true, ultima: "2026-12-24T15:00:00Z", dias: 3, visitas: 5, senales: 1, trades: 2},
-            {correo: "dani@x.co", nombre: "Dani Gómez", usuario: "dani.g", telefono: "3001234567", invito: "Yumi <b>x</b>", con_enlace: false, activo: false, pendiente: true, pidio: "2026-12-27T15:00:00Z", entro: true}, {correo: "beto@x.co", nombre: "Beto", activo: true, entro: false}, {correo: "caro@x.co", nombre: "Caro", activo: false, entro: true}]})}[n];
+            {correo: "dani@x.co", nombre: "Dani Gómez", usuario: "dani.g", telefono: "3001234567", invito: "Yumi <b>x</b>", con_enlace: false, activo: false, pendiente: true, pidio: "2026-12-27T15:00:00Z", entro: true}, {correo: "beto@x.co", nombre: "Beto", activo: true, entro: false}, {correo: "eva@x.co", nombre: "Eva", usuario: "eva", telefono: "3009998877", activo: true, entro: true, prueba_hasta: new Date(Date.now() + 3 * 864e5 - 5e3).toISOString(), referido_por: "ana.r"}, {correo: "fer@x.co", nombre: "Fer", usuario: "fer", activo: true, entro: true, prueba_hasta: "2026-12-30T00:00:00Z", sigue: "2026-12-31T00:00:00Z", trajo: 4, trajo_activas: 3}, {correo: "caro@x.co", nombre: "Caro", activo: false, entro: true}]})}[n];
       const da = resp ? resp() ?? null : null;
       if (da && da.error) return r.fulfill({status: 400, headers: cors, contentType: "application/json", body: JSON.stringify({message: da.error, code: "P0001"})});
       return r.fulfill({status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(da)});
@@ -67,14 +68,15 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 
   // enlace: Google, tres datos, espera y entrada sola
   const nadie = {invitado: false, acepto: false, usuario: null, version: "2026-12-27", abierto: true}, previa = p;
-  p = await abrir(null, {sesion: false, hash: "?i=bueno#trades"}); await p.waitForSelector("text=Te invitaron"); await foto(p, "enlace-entrada");
+  p = await abrir(null, {sesion: false, hash: "?i=bueno#trades"}); await p.waitForSelector("text=Te invitaron"); await foto(p, "enlace-entrada"); if (SALIDA) { await p.evaluate(() => { document.querySelector(".cta-fondo").scrollTop = 420; }); await foto(p, "enlace-entrada-2"); await p.evaluate(() => { document.querySelector(".cta-fondo").scrollTop = 9999; }); await foto(p, "enlace-entrada-3"); }
+  assert(await p.isVisible("text=7 días gratis, sin tarjeta")); assert(await p.evaluate(() => { const c = document.querySelector(".cta-fondo"); return c.scrollWidth <= c.clientWidth; }));
   assert.equal(p.url(), base + "#trades");
   p = await abrir(nadie, {hash: "?i=bueno"}); await p.waitForSelector("#ctaNombre"); await foto(p, "enlace-registro"); assert.equal(await p.inputValue("#ctaNombre"), "Ana Niño Ruíz");
-  await p.click(".aceptar"); await p.waitForSelector("text=Escribe quién te invitó."); await p.fill("#ctaInvito", "Yumi"); await p.fill("#ctaTel", "300 12"); await p.check("#ctaDatos"); await p.check("#ctaEdad");
+  await p.click(".aceptar"); await p.waitForSelector("text=Escribe quién te invitó,"); await p.fill("#ctaInvito", "Yumi"); await p.fill("#ctaTel", "300 12"); await p.check("#ctaDatos"); await p.check("#ctaEdad");
   await p.click(".aceptar"); await p.waitForSelector("text=Revisa tu WhatsApp"); await p.fill("#ctaTel", "300 123-4567"); await p.fill("#ctaUsuario", "ocupado"); await p.click(".aceptar");
   await p.waitForSelector("text=ya está en uso"); assert(/^ocupado\d\d$/.test(await p.inputValue("#ctaUsuario"))); await p.evaluate(() => { window.CUENTA_ESPERA = 300; }); await p.addInitScript(() => { window.CUENTA_ESPERA = 300; });
   await p.click(".aceptar"); await p.waitForSelector(".cta-espera"); await foto(p, "enlace-espera");
-  const pidio = p.llamadas.filter(x => x[0] === "solicitar").at(-1)[1]; assert.deepEqual({...pidio, usuario_nuevo: "x"}, {codigo: "bueno", usuario_nuevo: "x", version_leida: "2026-12-27", mayor_de_edad: true, nombre_nuevo: "Ana Niño Ruíz", quien_invito: "Yumi", telefono_nuevo: "3001234567"});
+  const pidio = p.llamadas.filter(x => x[0] === "solicitar").at(-1)[1]; assert.deepEqual({...pidio, usuario_nuevo: "x"}, {codigo: "bueno", usuario_nuevo: "x", version_leida: "2026-12-27", mayor_de_edad: true, nombre_nuevo: "Ana Niño Ruíz", quien_invito: "Yumi", referido: null, telefono_nuevo: "3001234567"});
   await p.waitForTimeout(700); assert(!nombres(p).includes("leer_datos") && !nombres(p).includes("registrar_uso")); assert.equal(await p.evaluate(() => Cuenta.yo), null);
   p.yo = {...p.yo, pendiente: false, invitado: true}; await p.waitForFunction(() => window.Cuenta && Cuenta.yo); assert.deepEqual(p.errores, []);
   const quietas = nombres(p).filter(x => x === "mi_cuenta").length; await p.waitForTimeout(700); assert.equal(nombres(p).filter(x => x === "mi_cuenta").length, quietas);
@@ -82,6 +84,16 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   p = await abrir(nadie); await p.waitForSelector("#ctaNombre"); assert(!/enlace/i.test(await p.innerText(".cta-caja")));
   await p.fill("#ctaNombre", ""); await p.click(".aceptar"); await p.waitForSelector("text=Escribe tu nombre."); ok("sin el enlace también puede pedir acceso, sin pegar nada");
   p = await abrir(nadie, {hash: "?i=bueno"}); await p.waitForSelector("#ctaNombre"); await p.click(".no"); await p.waitForSelector("text=Te invitaron"); ok("usar otra cuenta no pierde la invitación");
+  // prueba gratis: entra de una vez, con el enlace de un miembro
+  const libre = {...nadie, prueba_entrada: "enlaces"};
+  p = await abrir(libre, {hash: "?r=abc1234"}); await p.waitForSelector("text=Te invitó yumi"); await foto(p, "prueba-registro"); assert.equal(await p.locator("#ctaInvito").count(), 0); await p.check("#ctaDatos"); await p.check("#ctaEdad");
+  await p.click("text=Empezar ahora"); await p.waitForFunction(() => window.Cuenta && Cuenta.yo); const sol = p.llamadas.find(x => x[0] === "solicitar")[1]; assert.equal(sol.referido, "abc1234"); assert.equal(sol.quien_invito, "yumi");
+  assert.equal(await p.evaluate(() => localStorage.getItem("cta_ref")), null);
+  await p.evaluate(() => Cuenta.abrir()); await p.waitForSelector("text=te quedan 7 días"); await p.click(".invitar"); await p.waitForSelector(".cta-codigo"); await foto(p, "invitar"); assert.equal(await p.inputValue("#ctaMio"), base + "?r=xyz9876"); assert.deepEqual(p.errores, []);
+  p = await abrir(libre, {hash: "?r=malo"}); await p.waitForSelector("#ctaInvito"); await p.waitForSelector("text=Enviar solicitud"); ok("el enlace de un miembro empieza la prueba y queda anotado; un código malo no");
+  await p.addInitScript(() => { window.CUENTA_ESPERA = 300; });
+  p = await abrir({...nadie, acepto: true, usuario: "ana.r", terminada: true, prueba_hasta: "2026-12-30T00:00:00Z"}); await p.evaluate(() => { window.CUENTA_ESPERA = 300; }); await p.waitForSelector("text=Tu prueba gratis terminó"); await foto(p, "prueba-termino");
+  assert(!nombres(p).includes("leer_datos")); await p.click(".sigo"); await p.waitForSelector("text=Gracias, ya lo sabemos"); p.yo = {...p.yo, terminada: false, invitado: true, prueba_hasta: null}; await p.waitForFunction(() => window.Cuenta && Cuenta.yo); ok("al terminar la prueba dice si quiere seguir, y vuelve sola al darle acceso");
   for (const [ua, dice, liga] of [["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0", "Abrir en Safari", "x-safari-https://"], ["Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36; wv)", "Abrir en Chrome", "intent://"]]) {
     p = await abrir(null, {sesion: false, hash: "?i=bueno", ua}); await p.waitForSelector(".afuera"); assert.equal((await p.innerText(".afuera")).trim(), dice);
     const h = await p.getAttribute(".afuera", "href"); assert(h.startsWith(liga) && h.includes("?i=bueno"), h); await foto(p, "otra-app-" + liga.slice(0, 6)); }
@@ -176,13 +188,13 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}, {hash: "uso.html"}); await p.waitForURL(base); ok("quien no administra no ve la página de uso");
   p = await abrir({...ANA, acepto: true, usuario: "ana.r", es_admin: true}, {hash: "uso.html"}); await p.waitForSelector(".persona"); await foto(p, "uso");
-  await p.click("#solicitudes .si"); const pide = p.locator("#solicitudes"); await p.waitForSelector("text=Dani Gómez ya puede entrar"); assert.equal(await pide.locator("small b").count(), 0); assert(/Llegó sin tu enlace/.test(await pide.innerText()));
-  assert((await p.getAttribute("#avisoSol a", "href")).startsWith("https://wa.me/573001234567?text=Hola%2C%20Dani")); await foto(p, "uso-aprobada"); assert.equal(p.llamadas.filter(x => x[0] === "invitar").at(-1)[1].correo_nuevo, "dani@x.co");
+  await p.click("#solicitudes .si"); const pide = p.locator("#solicitudes"); await p.waitForSelector("text=Dani Gómez ya puede entrar por 7 días"); assert.deepEqual(p.llamadas.filter(x => x[0] === "dar_acceso").at(-1)[1], {correo_de: "dani@x.co", dias: 7}); assert(/Dice que le invitó: Yumi <b>x<\/b>/.test(await pide.innerText())); const lista = await p.innerText("#personas"); assert(/Quiere seguir/.test(lista) && /quedan 3 días/.test(lista) && /Le invitó: ana.r \(miembro\)/.test(lista), lista); assert(/fer/.test(await p.innerText("#referidos"))); assert(/Llegó sin tu enlace/.test(await pide.innerText()));
+  assert((await p.getAttribute("#avisoSol a", "href")).startsWith("https://wa.me/573001234567?text=Hola%2C%20Dani")); await foto(p, "uso-aprobada");
   assert.equal(await p.inputValue("#enlaceUrl"), base + "?i=bueno"); await p.click("#cambiar"); await p.waitForFunction(() => document.getElementById("enlaceUrl").value.endsWith("nuevo2"));
   await p.click("#prender"); await p.waitForSelector("text=Está apagado"); assert(!await p.isVisible("#enlaceUrl"));
   assert.equal(await p.locator("blockquote b").count(), 0); await p.fill("[name=correo]", "nueva@x.co"); await p.click("#invitar button");
   await p.waitForSelector("text=nueva@x.co ya puede entrar"); assert(nombres(p).includes("invitar") && !nombres(p).includes("registrar_uso"));
   await p.click("[data-correo='beto@x.co']"); await p.waitForSelector("text=beto@x.co ya no puede entrar"); assert.deepEqual(p.errores, []); ok("la administradora invita y quita");
-  assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.click("[data-correo='eva@x.co'][data-accion=sinlimite]"); await p.waitForSelector("text=eva@x.co tiene acceso sin límite"); await p.click("[data-correo='eva@x.co'][data-accion=apagarlo]"); await p.waitForSelector("text=Apagaste el enlace de eva@x.co"); assert.deepEqual(p.llamadas.filter(x => x[0] === "enlace_de").at(-1)[1], {correo_de: "eva@x.co", apagar: true}); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await nav.close(); srv.close(); console.log("TODO BIEN");
 })().catch(e => { console.error(e); process.exit(1); });

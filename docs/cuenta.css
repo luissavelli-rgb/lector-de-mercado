@@ -31,3 +31,21 @@ a.cta-bt{color:#1a1300;text-decoration:none}
 .cta-espera span{flex:0 0 auto;width:12px;height:12px;margin-top:6px;border-radius:50%;background:#f5d77a;animation:cta-late 1.6s ease-in-out infinite}
 @keyframes cta-late{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.cta-espera span{animation:none}}
+.cta-caja h2{font-size:1.15rem;margin:28px 0 8px}
+.cta-pres ol{margin:0;padding:0;list-style:none;counter-reset:p}
+.cta-pres li{counter-increment:p;position:relative;padding:0 0 14px 44px;color:#b8c5de}
+.cta-pres li::before{content:counter(p);position:absolute;left:0;top:2px;width:30px;height:30px;border-radius:50%;background:#1b3a7a;color:#f8fafc;font-weight:700;display:grid;place-items:center}
+.cta-pres li b{display:block;color:#f8fafc}.cta-pres p b{color:#f8fafc}
+.cta-ej{border:1px solid #3a5698;border-radius:16px;padding:12px 14px 14px;background:#081127}
+.cta-ej small{color:#b8c5de}.cta-ej p{margin:8px 0 0}.cta-ej p b{display:block;font-size:1.05rem}
+.cta-caja .cta-graf{display:block;width:100%;height:auto;margin:4px 0}
+.cta-graf .sube{stroke:#22c55e;fill:#22c55e}.cta-graf .baja{stroke:#ef4444;fill:#ef4444}.cta-graf path{stroke-width:2}
+.cta-graf .marca{stroke:#f5d77a;fill:#f5d77a}.cta-graf path.marca{stroke-dasharray:5 5;fill:none}
+.cta-barra{display:flex;gap:2px;height:22px}.cta-barra i{display:block}
+.cta-barra i:nth-child(1){flex:54;background:#22c55e;border-radius:6px 0 0 6px}.cta-barra i:nth-child(2){flex:4;background:repeating-linear-gradient(45deg,#22c55e 0 4px,#ef4444 4px 8px)}.cta-barra i:nth-child(3){flex:42;background:#ef4444;border-radius:0 6px 6px 0}
+.cta-caja .cta-pie{display:flex;justify-content:space-between;color:#f8fafc;font-weight:600;font-size:.95rem;margin:6px 0 12px}
+.cta-fijo{position:sticky;bottom:-24px;margin:20px -18px 0;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:#0a1630;border-top:1px solid #25407e}
+.cta-fijo p{margin:0}.cta-fijo p b{color:#f8fafc}.cta-fijo small{color:#b8c5de}.cta-fijo .cta-error{min-height:0;margin:0}
+.cta-fijo+.cta-error{display:none}
+.cta-caja .cta-invita{padding:12px 14px;border:1px solid #3a5698;border-radius:12px;margin:16px 0 0;color:#f8fafc}
+.cta-codigo{color:#f5d77a;letter-spacing:.06em}.cta-caja p b{color:#f8fafc}.cta-caja p b.cta-codigo{color:#f5d77a}

@@ -6,9 +6,11 @@ create table if not exists public.ajustes (
   clave text primary key,
   valor text not null
 );
-insert into public.ajustes values ('version_politica', '2027-01-01'),
+insert into public.ajustes values ('version_politica', '2027-01-02'),
   ('enlace_codigo', left(replace(gen_random_uuid()::text, '-', ''), 12)), ('enlace_activo', 'si'),
-  ('fotos_por_persona', '10'), ('fotos_total', '100') on conflict (clave) do nothing;   -- fotos de 📷 Análisis por día
+  ('fotos_por_persona', '10'), ('fotos_total', '100'), ('fotos_en_prueba', '3'),   -- fotos de 📷 Análisis por día
+  ('prueba_dias', '7'), ('prueba_entrada', 'aprobar'),   -- quién empieza la prueba gratis sin esperar: 'enlace' (el de la administración), 'enlaces' (ese o el de un miembro), 'todos' o 'aprobar' (nadie)
+  ('sal', gen_random_uuid()::text) on conflict (clave) do nothing;
 
 create table if not exists public.invitados (
   correo     text primary key check (correo = lower(btrim(correo)) and correo like '%_@_%'),
@@ -23,6 +25,18 @@ alter table public.invitados add column if not exists avisado   boolean not null
 alter table public.invitados add column if not exists telefono   text not null default '' check (telefono ~ '^(\+?[0-9]{7,15})?$');   -- solo de quien pide entrar y lo escribe
 alter table public.invitados add column if not exists invito     text not null default '' check (length(invito) <= 80);              -- quién dice que le invitó
 alter table public.invitados add column if not exists con_enlace boolean not null default true;                                      -- falso: pidió entrar sin el enlace vigente
+alter table public.invitados add column if not exists prueba_hasta timestamptz;                       -- fin de la prueba gratis; vacío = acceso sin límite
+alter table public.invitados add column if not exists sigue       timestamptz;                        -- tocó "Quiero seguir" al terminar la prueba
+alter table public.invitados add column if not exists sigue_avisado boolean not null default false;
+alter table public.invitados add column if not exists codigo_ref  text unique default substr(md5(gen_random_uuid()::text), 1, 7);   -- su código para invitar
+alter table public.invitados add column if not exists referido_por text references public.invitados(correo) on delete set null;       -- el miembro que la trajo
+alter table public.invitados add column if not exists enlace_apagado boolean not null default false;                                 -- la administración apagó su enlace
+create index if not exists invitados_referido on public.invitados (referido_por);
+
+create table if not exists public.pruebas_usadas (    -- para que borrar la cuenta no regale otra prueba: una huella, no el correo
+  huella text primary key,
+  hasta  timestamptz not null
+);
 
 create table if not exists public.consentimientos (   -- prueba de cada autorización
   usuario  uuid not null references auth.users(id) on delete cascade,
@@ -77,8 +91,9 @@ alter table public.comentarios     enable row level security;
 alter table public.datos_vivos     enable row level security;
 alter table public.estado_bot      enable row level security;
 alter table public.fotos           enable row level security;
+alter table public.pruebas_usadas  enable row level security;
 revoke all on public.ajustes, public.invitados, public.consentimientos, public.eventos,
-              public.comentarios, public.datos_vivos, public.estado_bot, public.fotos from anon, authenticated;
+              public.comentarios, public.datos_vivos, public.estado_bot, public.fotos, public.pruebas_usadas from anon, authenticated;
 grant select, insert, update on public.datos_vivos, public.estado_bot to service_role;
 
 -- Funciones internas (esquema aparte, que la API no publica)
@@ -89,7 +104,7 @@ revoke all on schema interno from public;
 create or replace function interno.invitacion() returns public.invitados
 language sql stable security definer set search_path = '' as $$
   select i.* from public.invitados i
-  where i.activo and exists (
+  where i.activo and (i.prueba_hasta is null or i.prueba_hasta > now()) and exists (
     select 1 from auth.identities d
     where d.user_id = auth.uid() and d.provider = 'google'
       and lower(d.identity_data->>'email') = i.correo
@@ -109,6 +124,33 @@ create or replace function interno.enlace_sirve(codigo text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.ajustes where clave = 'enlace_activo' and valor = 'si')
      and exists (select 1 from public.ajustes where clave = 'enlace_codigo' and valor = codigo)
+$$;
+
+create or replace function interno.huella(correo text) returns text
+language sql stable security definer set search_path = '' as $$
+  select encode(sha256(convert_to((select valor from public.ajustes where clave = 'sal') || lower(btrim(correo)), 'UTF8')), 'hex')
+$$;
+
+-- Hasta cuándo va la prueba de este correo: la que ya había usado, o una nueva desde hoy.
+create or replace function interno.fin_prueba(correo text) returns timestamptz
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select hasta from public.pruebas_usadas where huella = interno.huella(correo)),
+    now() + make_interval(days => (select valor::int from public.ajustes where clave = 'prueba_dias')))
+$$;
+
+-- El miembro con acceso que tiene este código o este nombre de usuario.
+create or replace function interno.miembro(quien text) returns public.invitados
+language sql stable security definer set search_path = '' as $$
+  select i.* from public.invitados i
+  where i.activo and (i.codigo_ref = lower(btrim(quien)) or i.usuario = lower(ltrim(btrim(quien), '@')))
+  order by (i.codigo_ref = lower(btrim(quien))) desc limit 1
+$$;
+
+-- El miembro dueño de este enlace, si el enlace sirve hoy: con acceso vigente y sin apagar. Solo por código, nunca por nombre de usuario.
+create or replace function interno.dueno_enlace(codigo_de text) returns public.invitados
+language sql stable security definer set search_path = '' as $$
+  select i.* from public.invitados i
+  where i.activo and not i.enlace_apagado and i.codigo_ref = lower(btrim(codigo_de)) and (i.prueba_hasta is null or i.prueba_hasta > now())
 $$;
 
 create or replace function interno.acepto() returns boolean
@@ -136,9 +178,11 @@ declare i public.invitados; p public.invitados;
 begin
   if auth.uid() is null then return jsonb_build_object('invitado', false); end if;
   i := interno.invitacion();
-  select * into p from public.invitados where correo = interno.correo_google() and not activo;      -- en espera, o sin acceso
+  select * into p from public.invitados where correo = interno.correo_google();
   return jsonb_build_object('invitado', i.correo is not null, 'nombre', coalesce(i.nombre, p.nombre, ''),
-    'usuario', coalesce(i.usuario, p.usuario), 'pendiente', coalesce(p.pendiente, false), 'fuera', p.correo is not null and not p.pendiente,
+    'usuario', coalesce(i.usuario, p.usuario), 'pendiente', coalesce(p.pendiente, false), 'fuera', p.correo is not null and not p.activo and not p.pendiente,
+    'prueba_hasta', p.prueba_hasta, 'terminada', coalesce(p.activo and p.prueba_hasta <= now(), false), 'sigue', p.sigue is not null,
+    'prueba_entrada', (select valor from public.ajustes where clave = 'prueba_entrada'),
     'abierto', exists (select 1 from public.ajustes where clave = 'enlace_activo' and valor = 'si'),
     'por_aprobar', case when i.es_admin then (select count(*) from public.invitados where pendiente) end, 'es_admin', coalesce(i.es_admin, false), 'acepto', interno.acepto(),
     'version', (select valor from public.ajustes where clave = 'version_politica'));
@@ -183,11 +227,13 @@ begin
   insert into public.consentimientos (usuario, version) values (auth.uid(), version_leida) on conflict do nothing;
 end $$;
 
--- Solicitud de alguien nuevo, con los datos que lee quien aprueba. El enlace vigente no es obligatorio (se anota si lo traía), pero apagarlo cierra las solicitudes.
+-- Solicitud de alguien nuevo, con los datos que lee quien aprueba. Según 'prueba_entrada', entra de una vez en su prueba gratis o queda en espera. El enlace vigente no es obligatorio (se anota si lo traía), pero apagarlo cierra las solicitudes.
+drop function if exists public.solicitar(text, text, text, text, text, text, boolean);      -- la de antes, sin referido: dos versiones confunden a la API
 create or replace function public.solicitar(codigo text, usuario_nuevo text, nombre_nuevo text, quien_invito text, telefono_nuevo text,
-  version_leida text, mayor_de_edad boolean) returns void
+  version_leida text, mayor_de_edad boolean, referido text default null) returns void
 language plpgsql security definer set search_path = '' as $$
-declare u text := lower(btrim(usuario_nuevo)); c text := interno.correo_google(); trae boolean := coalesce(interno.enlace_sirve(codigo), false);
+declare u text := lower(btrim(usuario_nuevo)); c text := interno.correo_google(); trae boolean := coalesce(interno.enlace_sirve(codigo), false); entra boolean;
+  por_enlace public.invitados := interno.dueno_enlace(referido); m public.invitados;
 begin
   if mayor_de_edad is not true then raise exception 'mayor_de_edad'; end if;
   if version_leida is distinct from (select valor from public.ajustes where clave = 'version_politica') then raise exception 'version_vieja'; end if;
@@ -199,11 +245,31 @@ begin
   if length(btrim(coalesce(nombre_nuevo, ''))) not between 3 and 80 or length(btrim(coalesce(quien_invito, ''))) not between 2 and 80 then
     raise exception 'faltan_datos';
   end if;
-  if not trae and (select count(*) from public.invitados where pendiente and not con_enlace) >= 30 then raise exception 'muchas_solicitudes'; end if;
+  if not trae and por_enlace.correo is null and (select count(*) from public.invitados where pendiente and not con_enlace) >= 30 then raise exception 'muchas_solicitudes'; end if;
   if exists (select 1 from public.invitados where usuario = u) then raise exception 'usuario_ocupado'; end if;
-  insert into public.invitados (correo, activo, pendiente, nombre, usuario, telefono, invito, con_enlace)
-  values (c, false, true, btrim(nombre_nuevo), u, coalesce(telefono_nuevo, ''), btrim(quien_invito), trae);
+  entra := case (select valor from public.ajustes where clave = 'prueba_entrada') when 'todos' then true when 'enlace' then trae when 'enlaces' then trae or por_enlace.correo is not null else false end;
+  m := case when por_enlace.correo is not null then por_enlace else interno.miembro(quien_invito) end;
+  insert into public.invitados (correo, activo, pendiente, nombre, usuario, telefono, invito, con_enlace, prueba_hasta, referido_por)
+  values (c, entra, not entra, btrim(nombre_nuevo), u, coalesce(telefono_nuevo, ''), btrim(quien_invito), trae or por_enlace.correo is not null, case when entra then interno.fin_prueba(c) end, m.correo);
   insert into public.consentimientos (usuario, version) values (auth.uid(), version_leida) on conflict do nothing;
+end $$;
+
+-- Quién invita con este código: solo su nombre de usuario, para mostrarlo en el registro.
+create or replace function public.quien_invita(codigo_de text) returns text
+language sql stable security definer set search_path = '' as $$
+  select (interno.dueno_enlace(codigo_de)).usuario where interno.correo_google() is not null
+$$;
+
+-- Mi código para invitar y cuántas personas entraron con él. Sin nombres: eso solo lo ve quien administra.
+create or replace function public.mis_referidos() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare yo public.invitados;
+begin
+  perform interno.exigir();
+  yo := interno.invitacion();
+  return jsonb_build_object('codigo', yo.codigo_ref, 'apagado', yo.enlace_apagado,
+    'pidieron', (select count(*) from public.invitados where referido_por = yo.correo),
+    'activas', (select count(*) from public.invitados where referido_por = yo.correo and activo and (prueba_hasta is null or prueba_hasta > now())));
 end $$;
 
 -- Si nada cambió desde "ya_tengo", no repite el contenido: ahorra la descarga gratis del mes.
@@ -250,6 +316,9 @@ begin
   if i.es_admin and (select count(*) from public.invitados where es_admin and activo) = 1 then
     raise exception 'ultimo_admin';
   end if;
+  insert into public.pruebas_usadas (huella, hasta)
+    select interno.huella(correo), prueba_hasta from public.invitados where correo = interno.correo_google() and prueba_hasta is not null
+    on conflict (huella) do update set hasta = excluded.hasta;
   delete from public.invitados where correo in (
     select lower(d.identity_data->>'email') from auth.identities d
     where d.user_id = auth.uid() and d.provider = 'google');
@@ -262,8 +331,37 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform interno.exigir(true);
   insert into public.invitados (correo, nombre) values (lower(btrim(correo_nuevo)), left(btrim(coalesce(nombre_nuevo, '')), 80))
-  on conflict (correo) do update set activo = true, pendiente = false,
+  on conflict (correo) do update set activo = true, pendiente = false, prueba_hasta = null, sigue = null,
     nombre = case when excluded.nombre = '' then public.invitados.nombre else excluded.nombre end;
+end $$;
+
+-- La administración apaga o enciende el enlace de un miembro. Quienes ya entraron con él siguen igual.
+create or replace function public.enlace_de(correo_de text, apagar boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform interno.exigir(true);
+  update public.invitados set enlace_apagado = apagar where correo = lower(btrim(correo_de));
+  if not found then raise exception 'no_existe'; end if;
+end $$;
+
+-- Acceso con fecha de fin (días desde hoy, o desde el fin de la prueba si aún corre), o sin límite si no se dicen días.
+create or replace function public.dar_acceso(correo_de text, dias int default null) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform interno.exigir(true);
+  if dias is not null and dias not between 1 and 366 then raise exception 'dias_invalidos'; end if;
+  if lower(btrim(correo_de)) = (interno.invitacion()).correo then raise exception 'eres_tu'; end if;
+  update public.invitados set activo = true, pendiente = false, avisado = true, sigue = null, sigue_avisado = false,
+    prueba_hasta = case when dias is not null then greatest(coalesce(prueba_hasta, now()), now()) + make_interval(days => dias) end
+  where correo = lower(btrim(correo_de));
+  if not found then raise exception 'no_existe'; end if;
+end $$;
+
+-- Al terminar la prueba: la persona dice que quiere seguir. No cobra nada; le avisa a quien administra.
+create or replace function public.quiero_seguir() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.invitados set sigue = now() where correo = interno.correo_google() and activo and prueba_hasta <= now() and sigue is null;
 end $$;
 
 -- Enlace para que la gente se registre sola. accion: ver, cambiar (el anterior deja de servir), encender, apagar.
@@ -294,6 +392,7 @@ language sql security definer set search_path = '' as $$
   delete from public.eventos where cuando < now() - interval '12 months';
   delete from public.comentarios where cuando < now() - interval '12 months';
   delete from public.fotos where cuando < now() - interval '12 months';
+  delete from public.pruebas_usadas where hasta < now() - interval '12 months';
 $$;
 
 -- 📷 La función leer-foto la llama con la sesión de la persona antes de gastar en la IA: comprueba la cuenta y el límite del día (Bogotá).
@@ -303,6 +402,9 @@ declare hoy timestamptz := date_trunc('day', now() at time zone 'America/Bogota'
   tope int := (select valor::int from public.ajustes where clave = 'fotos_por_persona'); mias int; nueva bigint;
 begin
   perform interno.exigir();
+  if (interno.invitacion()).prueba_hasta is not null then
+    tope := least(tope, (select valor::int from public.ajustes where clave = 'fotos_en_prueba'));
+  end if;
   perform pg_advisory_xact_lock(hashtext('pedir_foto'));      -- dos fotos a la vez no se saltan el límite
   select count(*) into mias from public.fotos where usuario = auth.uid() and cuando >= hoy;
   if mias >= tope then raise exception 'limite_persona'; end if;
@@ -335,9 +437,10 @@ end $$;
 create or replace function public.solicitudes_por_avisar(marcar text[] default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  if marcar is not null then update public.invitados set avisado = true where correo = any(marcar); end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('correo', correo, 'nombre', nombre, 'invito', invito) order by creado), '[]')
-    from public.invitados where pendiente and not avisado);
+  if marcar is not null then update public.invitados set avisado = true, sigue_avisado = sigue is not null where correo = any(marcar); end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('correo', correo, 'nombre', nombre, 'invito', invito,
+      'tipo', case when sigue is not null then 'sigue' when pendiente then 'pide' else 'prueba' end) order by creado), '[]')
+    from public.invitados where (not avisado and (pendiente or (activo and prueba_hasta is not null))) or (sigue is not null and not sigue_avisado));
 end $$;
 
 -- Resumen para la página privada.
@@ -347,7 +450,7 @@ declare desde timestamptz := now() - make_interval(days => least(greatest(dias, 
 begin
   perform interno.exigir(true);
   with u as (
-    select distinct on (i.correo) i.correo, i.nombre, i.usuario, i.activo, i.pendiente, i.creado, i.es_admin, i.telefono, i.invito, i.con_enlace, d.user_id
+    select distinct on (i.correo) i.correo, i.nombre, i.usuario, i.activo, i.pendiente, i.creado, i.es_admin, i.telefono, i.invito, i.con_enlace, i.prueba_hasta, i.sigue, i.referido_por, i.enlace_apagado, d.user_id
     from public.invitados i
     left join auth.identities d on d.provider = 'google' and lower(d.identity_data->>'email') = i.correo
     order by i.correo
@@ -358,7 +461,11 @@ begin
     select distinct on (visita) visita, detalle from ev where tipo = 'seccion' order by visita, id desc
   )
   select jsonb_build_object(
-    'personas', (select coalesce(jsonb_agg(jsonb_build_object('correo', u.correo, 'nombre', u.nombre, 'usuario', u.usuario, 'activo', u.activo, 'pendiente', u.pendiente, 'pidio', u.creado, 'telefono', u.telefono, 'invito', u.invito, 'con_enlace', u.con_enlace,
+    'personas', (select coalesce(jsonb_agg(jsonb_build_object('correo', u.correo, 'nombre', u.nombre, 'usuario', u.usuario, 'activo', u.activo, 'pendiente', u.pendiente, 'pidio', u.creado, 'telefono', u.telefono, 'invito', u.invito, 'con_enlace', u.con_enlace, 'prueba_hasta', u.prueba_hasta, 'sigue', u.sigue,
+        'referido_por', (select coalesce(m.usuario, nullif(m.nombre, ''), m.correo) from public.invitados m where m.correo = u.referido_por),
+        'enlace_apagado', u.enlace_apagado,
+        'trajo', (select count(*) from public.invitados x where x.referido_por = u.correo),
+        'trajo_activas', (select count(*) from public.invitados x where x.referido_por = u.correo and x.activo and (x.prueba_hasta is null or x.prueba_hasta > now())),
         'es_admin', u.es_admin, 'entro', u.user_id is not null,
         'ultima', (select max(cuando) from public.eventos e where e.usuario = u.user_id),
         'dias', (select count(distinct dia) from ev where ev.usuario = u.user_id),
@@ -383,10 +490,10 @@ end $$;
 revoke all on function public.mi_cuenta(), public.aceptar_politica(text, boolean), public.leer_datos(text, timestamptz),
   public.registrar_uso(jsonb), public.enviar_comentario(text, text), public.borrar_mi_cuenta(),
   public.invitar(text, text), public.quitar_invitacion(text), public.resumen_uso(int),
-  public.puedo_registrarme(text), public.registrarme(text, text, text, boolean), public.enlace(text), public.solicitar(text, text, text, text, text, text, boolean) from public, anon;
+  public.puedo_registrarme(text), public.registrarme(text, text, text, boolean), public.enlace(text), public.solicitar(text, text, text, text, text, text, boolean, text), public.quien_invita(text), public.mis_referidos(), public.dar_acceso(text, int), public.enlace_de(text, boolean), public.quiero_seguir() from public, anon;
 grant execute on function public.mi_cuenta(), public.aceptar_politica(text, boolean), public.leer_datos(text, timestamptz),
   public.registrar_uso(jsonb), public.enviar_comentario(text, text), public.borrar_mi_cuenta(),
   public.invitar(text, text), public.quitar_invitacion(text), public.resumen_uso(int),
-  public.puedo_registrarme(text), public.registrarme(text, text, text, boolean), public.enlace(text), public.solicitar(text, text, text, text, text, text, boolean) to authenticated;
+  public.puedo_registrarme(text), public.registrarme(text, text, text, boolean), public.enlace(text), public.solicitar(text, text, text, text, text, text, boolean, text), public.quien_invita(text), public.mis_referidos(), public.dar_acceso(text, int), public.enlace_de(text, boolean), public.quiero_seguir() to authenticated;
 revoke all on function public.borrar_viejo(), public.solicitudes_nuevas(boolean), public.solicitudes_por_avisar(text[]) from public, anon, authenticated;
 grant execute on function public.borrar_viejo(), public.solicitudes_nuevas(boolean), public.solicitudes_por_avisar(text[]) to service_role;
