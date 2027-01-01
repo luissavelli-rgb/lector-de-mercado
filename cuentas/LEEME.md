@@ -1,6 +1,6 @@
 # Cuentas personales y registro de uso
 
-Entrada con Google: quien tiene el enlace pide su cuenta y elige usuario, y una persona administradora la aprueba en `docs/uso.html`. Permiso de datos, registro de uso y página privada (`docs/uso.html`).
+Entrada con Google: quien llega pide acceso (nombre, quién le invitó, WhatsApp opcional y usuario) y una persona administradora lo aprueba en `docs/uso.html`. El enlace con `?i=` solo marca la solicitud; no hay que pegarlo. Apagarlo cierra las solicitudes nuevas. Permiso de datos, registro de uso y página privada (`docs/uso.html`).
 `docs/index.html` ya las carga: la app pide entrar. Para apagarlas, dejar vacío cualquier dato de `responsable` en `docs/cuenta-config.js`.
 
 ## Encenderlo

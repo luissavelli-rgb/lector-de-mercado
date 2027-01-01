@@ -1,8 +1,8 @@
 // Notificaciones push (OneSignal). Si no carga, la app sigue funcionando igual.
 try { importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js"); } catch (e) {}
 // Guarda la página para abrirla rápido; los datos del registro siempre se piden frescos.
-const CACHE = "lector-v37";
-const ARCHIVOS = ["./", "index.html", "app.css?v=37", "app.js?v=37", "cuenta.css?v=37", "cuenta-config.js?v=37", "cuenta.js?v=37", "supabase-2.121.0.js", "manifest.webmanifest", "icono-192.png", "icono-512.png", "apple-touch-icon.png", "insignia-96.png"];
+const CACHE = "lector-v38";
+const ARCHIVOS = ["./", "index.html", "app.css?v=38", "app.js?v=38", "cuenta.css?v=38", "cuenta-config.js?v=38", "cuenta.js?v=38", "supabase-2.121.0.js", "manifest.webmanifest", "icono-192.png", "icono-512.png", "apple-touch-icon.png", "insignia-96.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
