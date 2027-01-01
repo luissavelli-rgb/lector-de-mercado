@@ -26,3 +26,11 @@ La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), 
 - `deno test --allow-net --allow-env --allow-read cuentas/pruebas/probar_foto.ts`: la función de fotos, con una IA simulada.
 - `sh cuentas/pruebas/probar_esquema.sh`: permisos y funciones en un Postgres temporal.
 - `node cuentas/pruebas/probar_app.js`: pantallas en un navegador, con un Supabase simulado.
+
+## 🎁 Bonos, perfiles y rangos
+- Pantallas: `docs/perfil.js` y `docs/perfil.css`. Montos de los bonos: `BONOS` en `perfil.js`. Si cambian, editar también `cuentas/tabla-bonos/tabla.html` y volver a crear la imagen con `node cuentas/tabla-bonos/hacer.js`.
+- Rangos, requisitos y beneficios: tabla `rangos`. Se cambian con un `update`, sin publicar la app. Requisitos posibles: `lecciones`, `dias_demo`, `dias_activos`, `anotaciones`, `ayudas`, `elegido`.
+- La comunidad suma ayudas con `interno.sumar(autor, 'ayudar', clave, 5)`.
+- Cuando existan los pagos, `mis_referidos()` debe devolver también `pagan` (amigos que pagan hoy). Mientras falte, la pestaña dice que los bonos no han empezado.
+- Las lecciones de Velitas se leen del navegador (misma dirección web). En iPhone con la app instalada no se comparten: la persona toca "Ya la hice".
+- Para publicar: correr `esquema.sql`, publicar la app y poner `version_politica` en '2027-01-03' cuando `privacidad.html` ya esté publicada.

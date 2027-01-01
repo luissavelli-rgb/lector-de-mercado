@@ -69,8 +69,8 @@ const q = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const NOMBRES = {inicio: "Inicio", mercados: "Mercados", proximas: "Próximas", estrategias: "Estrategias", estrategia: "Una estrategia",
   eficiencia: "Eficiencia", descubrimientos: "Descubrimientos", impulso: "Tengo ganas", cripto: "Fuera de horario", trades: "Trades",
-  resultados: "Resultados", aprender: "Aprender", ajustes: "Avisos y ajustes"};
-const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "resultados", "aprender", "ajustes"];
+  resultados: "Resultados", aprender: "Aprender", bonos: "Bonos", perfil: "Perfil", practica: "Registro de práctica", ajustes: "Avisos y ajustes"};
+const FIJAS = window.CUENTA_SECCIONES || ["inicio", "trades", "resultados", "aprender", "bonos", "perfil", "ajustes"];
 const nom = s => NOMBRES[s] || s;
 const fecha = f => new Date(f).toLocaleString("es-CO", {timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
 const wa = t => { const d = t.replace(/\D/g, ""); return /^3\d{9}$/.test(d) ? "57" + d : d; };      // celular colombiano sin indicativo

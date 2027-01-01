@@ -8,6 +8,19 @@ const srv = http.createServer((q, r) => {
   if (!f.startsWith(DOCS) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, {"content-type": TIPOS[path.extname(f)] || "application/octet-stream"}); r.end(fs.readFileSync(f));
 });
+const RANGOS = [[1, "🌱", "Semilla", {}, "Acceso a la comunidad"], [2, "🕯️", "Aprendiz", {lecciones: 3, dias_demo: 7}, "Insignia y reto semanal"], [3, "📖", "Constante", {dias_activos: 30, anotaciones: 20}, "$5.000 de descuento, una sola vez"],
+  [4, "🧭", "Guía", {dias_activos: 90, ayudas: 10}, "Clase privada al mes"], [5, "🛡️", "Mentor", {elegido: 1}, "App gratis mientras ayude a moderar"]].map(([orden, icono, nombre, pide, beneficio]) => ({orden, icono, nombre, pide, beneficio}));
+// perfil de mentira, con la misma forma que mi_perfil() y ver_perfil() en esquema.sql
+const perfil = (p, c) => {
+  const m = p.mio ||= {usuario: "ana.r", nivel: 2, puntos: 96, rango: RANGOS[0], frase: "", foto: null, desde: "2026-12", rangos: RANGOS, por: {aprender: 40, demo: 40, constancia: 16}, aprendido: ["leccion-1", "leccion-2"], hoy: false,
+    avance: {lecciones: 2, dias_demo: 4, dias_activos: 8, anotaciones: 3, ayudas: 0, elegido: 0}, cuenta: {gano: 5, perdio: 4, espere: 2},
+    practicas: [{id: 2, cuando: "2026-12-31T15:00:00Z", mercado: "EUR/USD", resultado: "perdio", nota: "Entré tarde <b>x</b>"}, {id: 1, cuando: "2026-12-30T15:00:00Z", mercado: "Oro", resultado: "espere", nota: "No había señal"}]};
+  return {mi_perfil: () => m, ver_perfil: () => c.de === "yumi" ? {usuario: "yumi", nivel: 6, puntos: 810, rango: RANGOS[p.mentor ? 4 : 3], frase: "Un día a la vez", foto: p.sinFoto ? null : m.foto || "data:image/jpeg;base64,/9j/4AAQ", desde: "2026-12"} : null,
+    guardar_perfil: () => { if (/300/.test(c.frase_nueva)) return {error: "frase_con_contacto"}; m.frase = c.frase_nueva; if (c.foto_nueva !== null) m.foto = c.foto_nueva || null; return null; },
+    anotar_practica: () => { m.practicas.unshift({id: 3, cuando: new Date().toISOString(), mercado: c.mercado_de, resultado: c.resultado_de, nota: c.nota_de}); m.cuenta[c.resultado_de]++; m.hoy = true; return null; },
+    borrar_practica: () => { m.practicas = m.practicas.filter(x => x.id !== c.cual); return null; }, anotar_aprendido: () => { m.aprendido.push(c.que); m.avance.lecciones++; return null; },
+    quitar_foto: () => { p.sinFoto = true; return null; }, nombrar_mentor: () => { p.mentor = c.si; return null; }};
+};
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}/`;
@@ -26,7 +39,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
       if (n === "leer-foto") return r.fulfill({status: p.foto[0], headers: cors, contentType: "application/json", body: JSON.stringify(p.foto[1])});
       const resp = {mi_cuenta: () => p.yo, registrarme: () => { p.yo = {...p.yo, pendiente: !p.yo.invitado, acepto: true, usuario: cuerpo.usuario_nuevo}; return null; },
         solicitar: () => { if (cuerpo.usuario_nuevo === "ocupado") return {error: "usuario_ocupado"}; const ya = p.yo.prueba_entrada === "enlaces" && (cuerpo.codigo === "bueno" || cuerpo.referido); p.yo = {...p.yo, pendiente: !ya, invitado: !!ya, prueba_hasta: ya ? new Date(Date.now() + 7 * 864e5 - 5e3).toISOString() : null, acepto: true, usuario: cuerpo.usuario_nuevo, nombre: cuerpo.nombre_nuevo}; return null; },
-        quien_invita: () => cuerpo.codigo_de === "abc1234" ? "yumi" : null, mis_referidos: () => ({codigo: "xyz9876", pidieron: 3, activas: 2}), quiero_seguir: () => { p.yo = {...p.yo, sigue: true}; return null; },
+        quien_invita: () => cuerpo.codigo_de === "abc1234" ? "yumi" : null, mis_referidos: () => ({codigo: "xyz9876", pidieron: 3, activas: 2, ...(p.pagan != null ? {pagan: p.pagan} : {})}), ...perfil(p, cuerpo), quiero_seguir: () => { p.yo = {...p.yo, sigue: true}; return null; },
         puedo_registrarme: () => cuerpo.codigo === "bueno", enlace: () => ({codigo: cuerpo.accion === "cambiar" ? "nuevo2" : "bueno", activo: cuerpo.accion !== "apagar"}),
         borrar_mi_cuenta: () => { p.yo = {invitado: false}; return null; },
         leer_datos: () => { const d = datos(cuerpo.nombre_archivo); return d && {actualizado: "t1", contenido: cuerpo.ya_tengo ? null : d}; },
@@ -181,6 +194,30 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   await p.click("[data-pp-ocultar]"); assert(!await p.isVisible("#primerosPasos")); assert.deepEqual(p.errores, []);
   p = await abrir(ANAR, {datos: datosGuia, hash: "#trades"}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(300); assert.equal(await p.locator("#guia").count(), 0);
   await p.evaluate(() => { document.getElementById("alarma").className = "alarma"; location.hash = "#inicio"; }); await p.waitForSelector("text=¿Cuánto sabes de trading?"); ok("recorrido: una vez por persona, se salta y se repite, no tapa un aviso ni cuenta como uso");
+
+  // bonos, perfil y registro de práctica
+  const enCalma = n => n === "estado.json" ? {generado: new Date().toISOString(), ...vacio} : null;
+  const toma = async (p, n) => { if (SALIDA) { await p.setViewportSize({width: 390, height: Math.max(844, await p.evaluate(() => document.querySelector(".pantalla:not([hidden])").getBoundingClientRect().bottom + scrollY | 0))}); await p.waitForTimeout(350); await p.screenshot({path: `${SALIDA}/${n}.png`}); await p.setViewportSize({width: 390, height: 844}); } };
+  const cabe = async p => { for (const w of [390, 360]) { await p.setViewportSize({width: w, height: 844}); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("#tabbar button")].every(b => b.scrollWidth <= b.clientWidth)), "no cabe en " + w); } await p.setViewportSize({width: 390, height: 844}); };
+  p = await abrir(ANAR, {datos: enCalma, hash: "#bonos"}); await p.waitForSelector("text=Los bonos empiezan cuando abramos los pagos"); t = await p.innerText("#bonosCuerpo");
+  assert(/App gratis\n\s*0 de 3/.test(t) && /Cada 3 más\s+\+ \$40\.000/.test(t) && /App gratis \+ \$115\.000/.test(t) && !/Hoy tienes/.test(t), t); assert(await p.isVisible("#tabbar [data-tab=bonos].on")); await cabe(p); await toma(p, "bonos");
+  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.compartido = [d.text, d.files[0].type, d.files[0].size]; }; }); await p.click("#bonoTabla"); await p.waitForFunction(() => window.compartido);
+  const env = await p.evaluate(() => window.compartido); assert(env[0].includes("?r=xyz9876") && !/gana|dinero/i.test(env[0]) && env[1] === "image/png" && env[2] > 1e4);
+  await p.click("#bonoInvitar"); await p.waitForSelector(".cta-codigo"); await p.click(".volver"); assert.deepEqual(p.errores, []);
+  for (const [n, dice] of [[2, /App gratis\n\s*2 de 3[^]*Te falta 1 amigo que pague[^]*Hoy tienes: \$20\.000 menos/], [3, /App gratis \+ \$35\.000 al mes\n\s*3 de 6[^]*Hoy tienes: app gratis\./], [12, /App gratis \+ \$155\.000 al mes\n\s*12 de 15/]]) {
+    p.pagan = n; await p.evaluate(() => { location.hash = "#aprender"; }); await p.waitForTimeout(50); await p.evaluate(() => { document.getElementById("bonosCuerpo").innerHTML = ""; location.hash = "#bonos"; }); await p.waitForSelector(".bono-meta"); t = await p.innerText("#bonosCuerpo"); assert(dice.test(t) && !/empiezan cuando/.test(t), t); }
+  ok("bonos: sin pagos no muestra nada ganado; con pagos calcula la próxima meta");
+  await p.click("#btnPerfil"); await p.waitForSelector("text=Próximo rango: 🕯️ Aprendiz"); await cabe(p); await toma(p, "perfil");
+  await p.evaluate(() => localStorage.setItem("escuela-l3-v1", '{"v":4}')); await p.click("#pfEditar"); await p.setInputFiles("#pfFoto", process.env.CARA || path.join(DOCS, "icono-512.png")); await p.waitForSelector("#pfVista img");
+  await p.fill("#pfFrase", "Llámame 300"); await p.click("#p-perfil [type=submit]"); await p.waitForSelector("text=no puede llevar enlaces"); await p.fill("#pfFrase", "Aprendo <i>con</i> calma"); await toma(p, "perfil-editar"); await p.click("#p-perfil [type=submit]");
+  await p.waitForSelector("text=Aprendo <i>con</i> calma"); assert(await p.isVisible("#btnPerfil img")); const gf = p.llamadas.filter(x => x[0] === "guardar_perfil").at(-1)[1]; assert(gf.foto_nueva.startsWith("data:image/jpeg;base64,") && gf.foto_nueva.length <= 60000); await toma(p, "perfil-con-foto");
+  assert(!nombres(p).includes("anotar_aprendido")); await p.evaluate(() => { localStorage.setItem("escuela-l3-v1", '{"v":5}'); document.dispatchEvent(new Event("visibilitychange")); });
+  await p.waitForFunction(() => document.querySelectorAll(".pf-lec .ok").length === 3); assert.deepEqual(p.llamadas.find(x => x[0] === "anotar_aprendido")[1], {que: "leccion-3"}); ok("perfil: foto, frase, rango y lección de Velitas reconocida sola al terminarla");
+  await p.click("text=Anotar mi práctica de hoy"); await p.waitForSelector("#prForm"); await toma(p, "practica"); await p.fill("#prMercado", "GBP/USD"); await p.check("[name=prQue][value=espere]"); await p.fill("#prNota", "Noticia en 5 min"); await p.click("#prForm [type=submit]");
+  await p.waitForSelector("text=Noticia en 5 min"); assert.deepEqual(p.llamadas.find(x => x[0] === "anotar_practica")[1], {mercado_de: "GBP/USD", resultado_de: "espere", nota_de: "Noticia en 5 min"}); assert.equal(await p.locator(".pr-fila p b").count(), 0); await cabe(p);
+  await p.click("[data-borra='2']"); assert(!nombres(p).includes("borrar_practica")); await p.click("[data-borra='2']"); await p.waitForFunction(() => document.querySelectorAll(".pr-fila").length === 2); ok("registro de práctica: anota, no dibuja código ajeno y borra con confirmación");
+  await p.evaluate(() => { location.hash = "#perfil/yumi"; }); await p.waitForSelector("text=Un día a la vez"); assert.equal(await p.locator("[data-admin]").count(), 0); await p.evaluate(() => { location.hash = "#perfil/nadie"; }); await p.waitForSelector("text=Este perfil no existe"); assert.deepEqual(p.errores, []);
+  p = await abrir({...ANAR, es_admin: true}, {datos: enCalma, hash: "#perfil/yumi"}); await p.click("text=Nombrar Mentor"); await p.waitForSelector("text=Ya no es Mentor"); await p.click("[data-admin=foto]"); await p.waitForFunction(() => !document.querySelector("[data-admin=foto]")); assert.deepEqual(p.errores, []); ok("perfil de otra persona; solo la administradora modera");
 
   p = await abrir({...ANA, acepto: true, usuario: "ana.r"}); await p.waitForFunction(() => Cuenta.yo); await p.evaluate(() => { localStorage.setItem("codigo", "x"); Cuenta.abrir(); });
   await p.click(".borrar"); await p.click(".si"); await p.waitForSelector(".google"); assert(nombres(p).includes("borrar_mi_cuenta"));

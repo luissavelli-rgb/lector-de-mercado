@@ -1309,12 +1309,12 @@ function pintarAnalisis(nuevo) {
 }
 
 // ---------- navegación (con el botón atrás del teléfono) ----------
-const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes"];
+const PANTALLAS = ["inicio", "mercados", "proximas", "estrategias", "estrategia", "senal", "eficiencia", "descubrimientos", "cripto", "trades", "analisis", "aprender", "ajustes", "bonos", "perfil", "practica"];
 // v31: 4 pestañas. Direcciones viejas siguen funcionando: resultados = eficiencia; 🎲 "Tengo ganas" se quitó (mismas señales que Inicio)
 const ALIAS = {resultados: "eficiencia", impulso: "inicio"};
 const PESTANA = {inicio: "inicio", mercados: "inicio", cripto: "inicio", proximas: "inicio", senal: "inicio", trades: "trades", analisis: "analisis",
-  eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender"};
-const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender"];   // sin botón ‹ atrás
+  eficiencia: "resultados", estrategias: "aprender", estrategia: "aprender", descubrimientos: "aprender", aprender: "aprender", bonos: "bonos"};
+const RAIZ = ["inicio", "mercados", "cripto", "trades", "analisis", "eficiencia", "aprender", "bonos"];   // sin botón ‹ atrás
 function ruta() { return (location.hash.replace(/^#\/?/, "") || "inicio").split("/"); }
 function ir(r) { location.hash = "#" + r; }
 function mostrar() {
