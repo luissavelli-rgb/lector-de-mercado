@@ -8,8 +8,8 @@ const srv = http.createServer((q, r) => {
   if (!f.startsWith(DOCS) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, {"content-type": TIPOS[path.extname(f)] || "application/octet-stream"}); r.end(fs.readFileSync(f));
 });
-const RANGOS = [[1, "🌱", "Semilla", {}, "Acceso a la comunidad"], [2, "🕯️", "Aprendiz", {lecciones: 3, dias_demo: 7}, "Insignia y reto semanal"], [3, "📖", "Constante", {dias_activos: 30, anotaciones: 20}, "$5.000 de descuento, una sola vez"],
-  [4, "🧭", "Guía", {dias_activos: 90, ayudas: 10}, "Clase en grupo pequeño cada mes"], [5, "🛡️", "Mentor", {elegido: 1}, "App gratis mientras ayude a moderar"]].map(([orden, icono, nombre, pide, beneficio]) => ({orden, icono, nombre, pide, beneficio}));
+const RANGOS = [[1, "🌱", "Semilla", {}, "Acceso a la comunidad"], [2, "🕯️", "Aprendiz", {lecciones: 3, dias_demo: 7}, "Insignia y reto semanal"], [3, "📖", "Constante", {dias_activos: 30, anotaciones: 20}, "Insignia de constancia en tu perfil"],
+  [4, "🧭", "Guía", {dias_activos: 90, ayudas: 10}, "Clase en grupo pequeño cada mes"], [5, "🛡️", "Mentor", {elegido: 1}, "Ayudas a cuidar y moderar la comunidad"]].map(([orden, icono, nombre, pide, beneficio]) => ({orden, icono, nombre, pide, beneficio}));
 // perfil de mentira, con la misma forma que mi_perfil() y ver_perfil() en esquema.sql
 const perfil = (p, c) => {
   const m = p.mio ||= {usuario: "ana.r", codigo: "xyz9876", nivel: 2, puntos: 96, rango: RANGOS[0], frase: "", foto: null, color: 0, dias: 8, desde: "2026-12", rangos: RANGOS, por: {aprender: 40, demo: 40, constancia: 16}, aprendido: ["leccion-1", "leccion-2"], hoy: false,
