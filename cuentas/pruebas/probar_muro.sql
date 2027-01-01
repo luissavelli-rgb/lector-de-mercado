@@ -100,4 +100,15 @@ select pg_temp.yo(1); select muro_sacar('m.beto'); select pg_temp.falla('select 
 select pg_temp.falla('select muro_borrar(''post'', pg_temp.id(''p1''))', 'no_existe'); select pg_temp.yo(2); select muro_borrar('post', pg_temp.id('p1')); select borrar_mi_cuenta();
 reset role; select pg_temp.igual((select count(*) from muro_posts where usuario::text like '%a2'), 0::bigint, 'borrar la cuenta borra lo publicado');
 select pg_temp.igual((select count(*) from muro_respuestas where post = pg_temp.id('p2')), 0::bigint, 'y las respuestas que tenía');
+-- la publicación diaria de la app (al final quedan solo ella y lo de siempre)
+set role authenticated; select pg_temp.yo(4); select pg_temp.falla('select muro_app(''2027-02-01'')', 'permission denied');
+reset role; set role service_role; select pg_temp.igual(muro_app('2027-02-01'), true, 'falta la de hoy'); select pg_temp.igual(muro_app('2027-02-01', 'comentario', 'Mira esta lección', 'leccion-4'), true, 'la app publica'); select pg_temp.igual(muro_app('2027-02-01'), false, 'ya no falta');
+select pg_temp.igual(muro_app('2027-02-01', 'comentario', 'Otra vez'), false, 'nunca dos el mismo día'); select pg_temp.falla('select muro_app(''2027-02-02'', ''comentario'', ''x'', ''https://x.co'')', 'enlace_check'); select pg_temp.igual(muro_app('2027-02-02'), true, 'si falla, ese día sigue pendiente');
+reset role; insert into n select 'app', id from muro_posts where usuario is null; set role authenticated;
+select pg_temp.yo(4); select pg_temp.igual(muro()->'posts' @> jsonb_build_array(jsonb_build_object('id', pg_temp.id('app'), 'mio', false, 'enlace', 'leccion-4', 'autor', '{"usuario":null,"app":true,"equipo":true}'::jsonb)), true, 'todos la ven, firmada por la app');
+select pg_temp.igual(muro_util('post', pg_temp.id('app'), true), 1, 'se puede marcar Me sirvió'); select pg_temp.igual(muro_responder(pg_temp.id('app'), 'Gracias')->>'estado', 'visible', 'y responder'); select pg_temp.falla('select muro_borrar(''post'', pg_temp.id(''app''))', 'no_existe');
+select muro_reportar('post', pg_temp.id('app'), 'otra'); select pg_temp.yo(6); select muro_reportar('post', pg_temp.id('app'), 'otra'); select pg_temp.igual(muro_post(pg_temp.id('app'))->>'estado', 'visible', 'los reportes no la ocultan solos');
+select pg_temp.igual(muro_revisar() @> jsonb_build_array(jsonb_build_object('item', jsonb_build_object('id', pg_temp.id('app')))), true, 'pero el equipo los ve'); select pg_temp.falla('select muro_decidir(''post'', pg_temp.id(''app''), ''ocultar'')', 'solo_admin');
+select pg_temp.yo(1); select muro_decidir('post', pg_temp.id('app'), 'ocultar'); select pg_temp.yo(4); select pg_temp.igual(muro_post(pg_temp.id('app')), null, 'la administración sí la oculta'); select pg_temp.yo(1); select muro_borrar('post', pg_temp.id('app'));
+reset role; select pg_temp.igual(muro_app('2027-02-01'), false, 'borrada, no vuelve a salir');
 \echo COMUNIDAD BIEN

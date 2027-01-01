@@ -72,6 +72,7 @@ const RES = {gano: ["Ganó", "v"], perdio: ["Perdió", "r"], curso: ["En curso",
 const chipRango = r => r ? `<span class="rango r${+r.orden}">${esc(r.icono)} ${esc(r.nombre)}</span>` : "";
 function autor(x, que) {
   const a = x.autor, quien = a.usuario ? `<button class="mu-quien" type="button" data-ir="perfil/${encodeURIComponent(a.usuario)}" aria-label="Ver el perfil de ${esc(a.usuario)}">${cara(a)}<span><b>${esc(a.usuario)}</b>${a.equipo ? '<span class="rango r5">Equipo</span>' : chipRango(a.rango)}<small>${hace(x.cuando)}</small></span></button>`
+    : a.app ? `<div class="mu-quien"><img class="mu-app" src="icono-192.png" alt=""><span><b>Lector de Mercado</b><span class="rango r5">App</span><small>${hace(x.cuando)}</small></span></div>`
     : `<div class="mu-quien">${window.Perfil.cara({usuario: "·"})}<span><b>Exmiembro</b><small>${hace(x.cuando)}</small></span></div>`;
   return `<div class="mu-cab">${quien}<button class="mu-mas" type="button" data-m="menu" data-de="${clave(que, x)}" aria-label="Más opciones">${I.mas}</button></div>`;
 }
@@ -79,7 +80,7 @@ const PORQUE = {primera: "El equipo la está revisando. Tu primera publicación 
 const estado = x => x.mio && x.estado !== "visible" ? `<div class="mu-estado">${PORQUE[x.motivo] || PORQUE.palabras}</div>` : "";
 const util = (x, que) => `<button type="button" class="mu-util" data-m="util" data-de="${clave(que, x)}" aria-pressed="${!!x.util}"${x.mio ? " disabled" : ""}>${I.util}<span>Me sirvió${x.utiles ? ` · ${x.utiles}` : ""}</span></button>`;
 const chips = p => p.tipo === "operacion" ? `<div class="mu-chips"><span class="${p.cuenta}">${p.cuenta === "demo" ? "Demo" : "Dinero real"}</span><span class="${RES[p.resultado][1]}">${RES[p.resultado][0]}</span>${p.mercado ? `<span>${esc(p.mercado)}</span>` : ""}</div>` : p.tipo === "pregunta" ? '<div class="mu-chips"><span class="a">Pregunta</span></div>' : "";
-const cuerpo = p => `${chips(p)}<p class="mu-texto">${esc(p.texto)}</p>${p.foto ? `<button type="button" class="mu-foto" data-m="foto" data-foto="${esc(p.foto)}">${listas.has(p.foto) ? listas.get(p.foto).outerHTML : "Cargando la foto…"}</button>` : ""}`;
+const cuerpo = p => `${chips(p)}<p class="mu-texto">${esc(p.texto)}</p>${p.foto ? `<button type="button" class="mu-foto" data-m="foto" data-foto="${esc(p.foto)}">${listas.has(p.foto) ? listas.get(p.foto).outerHTML : "Cargando la foto…"}</button>` : ""}${/^leccion-\d+$/.test(p.enlace || "") ? `<a class="btn-linea ancho mu-leccion" href="https://luissavelli-rgb.github.io/velitas/${p.enlace}.html" target="_blank" rel="noopener">Abrir la lección</a>` : ""}`;
 function tarjeta(p, entera) {
   guardar("post", p);
   return `<article class="mu-post${p.fijado ? " fijo" : ""}" data-tarjeta="${clave("post", p)}">${p.fijado ? `<div class="mu-fijo">${I.fijo} Fijado por el equipo</div>` : ""}${autor(p, "post")}${estado(p)}${cuerpo(p)}

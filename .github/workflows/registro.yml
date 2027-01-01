@@ -82,6 +82,7 @@ jobs:
             python cripto_vivo.py est/cripto.json est/cripto_registro.json || echo "cripto con error, sigo"
             python descubrimientos.py est/descubrimientos.json "$RUNNER_TEMP/lector" || echo "descubrimientos con error, sigo"
             python publicar_privado.py est/estado.json est/cripto.json est/descubrimientos.json || echo "privado con error, sigo"
+            python publicaciones.py reg/operaciones.enc || echo "publicación del día con error, sigo"
             python estado_bot.py guardar est || echo "memoria sin guardar, sigo"
             (
               cd reg
