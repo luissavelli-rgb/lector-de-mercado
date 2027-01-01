@@ -59,7 +59,7 @@ async function enviarTabla(b, codigo) {
   b.disabled = true;
   const texto = invitacion(codigo);
   try {
-    const r = await fetch("bonos.png?v=41"); if (!r.ok) throw new Error("sin_imagen");
+    const r = await fetch("bonos.png?v=42"); if (!r.ok) throw new Error("sin_imagen");
     const img = await r.blob(), f = new File([img], "lector-de-mercado-bonos.png", {type: "image/png"});
     if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], text: texto});
     else {

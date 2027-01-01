@@ -28,10 +28,12 @@ const PASOS = [
       <li>⏱ <b>En curso</b>: ya empezó, no entres tarde.</li></ul>`},
   {nivel: 2, pantalla: "trades", ver: [tab("trades"), "#tradesCuerpo"], titulo: "Trades: cómo van y cómo terminaron",
     texto: "Cada señal que entra aparece aquí. Toca una para ver en el gráfico dónde entró y dónde terminó. Mirar varias <b>sin operar</b> es una buena forma de practicar."},
-  {nivel: 2, pantalla: "resultados", ver: [tab("resultados"), '#reg .fila-ir[data-ir="estrategias"]'], titulo: "Resultados: aquí están las estadísticas",
-    texto: "Mira qué porcentaje gana cada estrategia, con las que pierden incluidas. Para no perder dinero hay que acertar más de <b>54 de cada 100</b>, no 50, porque al ganar te pagan menos de lo que arriesgas."},
+  {nivel: 2, pantalla: "resultados", ver: [tab("trades"), '#reg .fila-ir[data-ir="estrategias"]'], titulo: "Resultados: aquí están las estadísticas",
+    texto: "Se abren desde Trades, arriba. Mira qué porcentaje gana cada estrategia, con las que pierden incluidas. Para no perder dinero hay que acertar más de <b>54 de cada 100</b>, no 50, porque al ganar te pagan menos de lo que arriesgas."},
   {nivel: 3, pantalla: "analisis", ver: [tab("analisis"), ".foto-grande"], titulo: "Análisis: pregunta con una foto",
     texto: "Cuando ya entiendas las señales, toma una foto de tu gráfico. Te dice qué esperar y qué no hacer. Muchas veces la respuesta es «ahora no»."},
+  {nivel: 3, pantalla: "comunidad", ver: [tab("comunidad"), ".mu-caja"], titulo: "Comunidad: pregunta y comparte",
+    texto: "Pregunta lo que no entiendas y cuenta cómo te fue, también cuando pierdes. Toca la foto de una persona para ver su perfil. <b>El equipo nunca te pide dinero ni claves.</b>"},
   {nivel: 3, pantalla: "inicio", ver: ["#btnAjustes", "#btnAyuda"], titulo: "Avisos y ayuda",
     texto: "En la <b>campana</b> eliges qué avisos te llegan y encuentras tu cuenta. El botón <b>?</b> te explica la pantalla donde estés y repite este recorrido."},
   {nivel: 1, titulo: "Antes de empezar, tres reglas",
@@ -44,7 +46,7 @@ const SUELTAS = {
   bonos: {titulo: "Bonos: pagas menos si traes amigos", texto: "Cada amigo que pague su suscripción baja la tuya. Con 3, la app te sale gratis. Empieza cuando abramos los pagos, y no necesitas invitar a nadie para usar la app."},
   perfil: {titulo: "Tu perfil, tu nivel y tu rango", texto: "Subes por <b>estudiar, practicar en demo, ser constante y ayudar</b>. Nunca por ganar dinero ni por operar más."},
   practica: {titulo: "Anota lo que practicas", texto: "Escribe qué pasó y por qué entraste. Anota también las que pierdes y las veces que decidiste esperar. Los demás miembros no lo ven."}};
-const AYUDA = {inicio: 2, mercados: 2, cripto: 4, proximas: 3, senal: 3, trades: 5, resultados: 6, eficiencia: 6, estrategias: 6, estrategia: 6, analisis: 7, aprender: 0, ajustes: 8};
+const AYUDA = {inicio: 2, mercados: 2, cripto: 4, proximas: 3, senal: 3, trades: 5, resultados: 6, eficiencia: 6, estrategias: 6, estrategia: 6, analisis: 7, aprender: 0, comunidad: 8, ajustes: 9};
 
 // ---------- memoria (por persona, en este teléfono) ----------
 let quien = "";

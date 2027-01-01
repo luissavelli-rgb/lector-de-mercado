@@ -8,10 +8,11 @@
 <meta name="robots" content="noindex">
 <title>Lector de Mercado</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=41">
-<link rel="stylesheet" href="cuenta.css?v=41">
-<link rel="stylesheet" href="guia.css?v=41">
-<link rel="stylesheet" href="perfil.css?v=41">
+<link rel="stylesheet" href="app.css?v=42">
+<link rel="stylesheet" href="cuenta.css?v=42">
+<link rel="stylesheet" href="guia.css?v=42">
+<link rel="stylesheet" href="perfil.css?v=42">
+<link rel="stylesheet" href="muro.css?v=42">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -148,6 +149,10 @@ a{color:var(--azul)}
 </section>
 <section class="pantalla" id="p-senal" hidden></section>
 <section class="pantalla" id="p-trades" hidden>
+  <nav class="filtros-modo" aria-label="Operaciones del bot">
+    <button class="fchip on" data-ir="trades">Trades de hoy</button>
+    <button class="fchip" data-ir="resultados">📊 Resultados y estadísticas</button>
+  </nav>
   <div class="tit">💹 Trades</div>
   <p class="sub">Todas las operaciones del bot que están corriendo ahora: forex, oro y cripto.</p>
   <div id="tradesCuerpo"></div>
@@ -186,11 +191,25 @@ a{color:var(--azul)}
   <button class="fila-ir" data-ir="descubrimientos"><span>🔬 Nuevos descubrimientos (en prueba)</span><b>›</b></button>
   <div class="caja"><h3>Cómo usar la app</h3><ol style="margin:0;padding-left:20px">
     <li><b>Inicio</b> te dice qué viene y cuánto falta. Toca una señal para ver por qué y cómo hacerla.</li>
-    <li><b>Trades</b> muestra lo que está corriendo, con su gráfico, y cómo terminó.</li>
-    <li><b>Resultados</b> dice si funciona: el registro del bot y el % de cada estrategia.</li>
+    <li><b>Trades</b> muestra lo que está corriendo, con su gráfico, y cómo terminó. Arriba, <b>Resultados</b> dice si funciona.</li>
+    <li><b>Comunidad</b> es para preguntar y compartir tus operaciones, también las que pierdes.</li>
     <li>Practica siempre en <b>demo</b> primero, con un monto fijo, sin doblar después de perder.</li></ol>
     <button class="btn-oro" data-guia type="button" style="width:100%;margin-top:12px">Ver el recorrido de la app</button></div>
   <button class="confundio" data-cuenta="comentar" type="button" hidden>¿Qué te confundió?</button>
+</section>
+<section class="pantalla" id="p-comunidad" hidden>
+  <div class="vacio" id="muroSin">La comunidad se abre con tu cuenta.</div>
+  <div id="muroInicio" hidden>
+    <div class="mu-tit"><div class="tit">Comunidad</div><button class="mu-mas" type="button" data-m="comunidad" aria-label="Reglas y personas bloqueadas"><svg class="puntos" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></div>
+    <button class="mu-caja" type="button" data-ir="comunidad/nueva"><span id="muroYo"></span><span>Comparte o pregunta algo…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.7"/></svg></button>
+    <button class="fila-ir" id="muroRevisar" type="button" data-ir="comunidad/revisar" hidden><span>🛡️ Por revisar (solo el equipo)</span><b></b></button>
+    <nav class="filtros-modo" id="muroFiltros" aria-label="Qué publicaciones ver">
+      <button class="fchip on" type="button" data-filtro="todo">Todo</button><button class="fchip" type="button" data-filtro="pregunta">Preguntas</button><button class="fchip" type="button" data-filtro="operacion">Operaciones</button><button class="fchip" type="button" data-filtro="mias">Mías<span id="muroNuevas"></span></button>
+    </nav>
+    <div id="muroPosts" aria-live="polite"></div>
+    <p class="nota">Lo que publican los miembros es su opinión. No es consejo financiero.</p>
+  </div>
+  <div id="muroHoja" hidden></div>
 </section>
 <section class="pantalla" id="p-bonos" hidden>
   <div class="tit">🎁 Bonos</div>
@@ -229,6 +248,10 @@ a{color:var(--azul)}
 </section>
 
 <main id="reg" class="pantalla" hidden>
+  <nav class="filtros-modo" aria-label="Operaciones del bot">
+    <button class="fchip" data-ir="trades">Trades de hoy</button>
+    <button class="fchip on" data-ir="resultados">📊 Resultados y estadísticas</button>
+  </nav>
   <div style="display:flex;align-items:center;gap:10px">
     <img src="icono-192.png" alt="" width="40" height="40" style="border-radius:10px">
     <div><h1>📊 Resultados</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
@@ -602,7 +625,7 @@ if ("serviceWorker" in navigator) {
   // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
   // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
   // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
-  const SW_V = "lector-v41";
+  const SW_V = "lector-v42";
   navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
   const versionSW = () => new Promise(fin => {
     const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
@@ -635,14 +658,15 @@ if ("serviceWorker" in navigator) {
   <button data-ir="inicio" data-tab="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Inicio</button>
   <button data-ir="trades" data-tab="trades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Trades<i class="tab-num" id="tabTrades" hidden></i></button>
   <button data-ir="analisis" data-tab="analisis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.7"/></svg>Análisis</button>
-  <button data-ir="resultados" data-tab="resultados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resultados</button>
-  <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
+  <button data-ir="comunidad" data-tab="comunidad"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.5.8 4 2.6 4 5.5"/></svg>Comunidad<i class="tab-num" id="tabMuro" hidden></i></button>
   <button data-ir="bonos" data-tab="bonos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C9 8 7 7 7 5s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z"/></svg>Bonos</button>
+  <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
 </nav>
-<script src="cuenta-config.js?v=41"></script>
-<script src="cuenta.js?v=41"></script>
-<script src="app.js?v=41"></script>
-<script src="guia.js?v=41"></script>
-<script src="perfil.js?v=41"></script>
+<script src="cuenta-config.js?v=42"></script>
+<script src="cuenta.js?v=42"></script>
+<script src="app.js?v=42"></script>
+<script src="guia.js?v=42"></script>
+<script src="muro.js?v=42"></script>
+<script src="perfil.js?v=42"></script>
 </body>
 </html>
