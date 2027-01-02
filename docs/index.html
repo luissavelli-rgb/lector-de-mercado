@@ -7,13 +7,13 @@
 <meta name="theme-color" content="#0a1630">
 <meta name="robots" content="noindex">
 <title>Ninja Trading Community</title>
-<script src="marca.js?v=45"></script>
+<script src="marca.js?v=46"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=45">
-<link rel="stylesheet" href="cuenta.css?v=45">
-<link rel="stylesheet" href="guia.css?v=45">
-<link rel="stylesheet" href="perfil.css?v=45">
-<link rel="stylesheet" href="muro.css?v=45">
+<link rel="stylesheet" href="app.css?v=46">
+<link rel="stylesheet" href="cuenta.css?v=46">
+<link rel="stylesheet" href="guia.css?v=46">
+<link rel="stylesheet" href="perfil.css?v=46">
+<link rel="stylesheet" href="muro.css?v=46">
 <link rel="icon" href="ninja-192.png">
 <link rel="apple-touch-icon" href="ninja-apple.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -228,6 +228,7 @@ a{color:var(--azul)}
   <div class="tit">Avisos y ajustes</div>
   <button class="fila-ir" data-cuenta="abrir" type="button" hidden><span>👤 Mi cuenta</span><b>›</b></button>
   <button class="fila-ir" id="btnSonido" type="button"><span id="txtSonido">Sonido de la app</span><b id="icoSonido">🔔</b></button>
+  <button class="fila-ir" id="btnToques" type="button"><span>Sonidos suaves al navegar</span><b id="icoToques">🎵</b></button>
   <div class="tarjeta avisos-caja">
     <b>🔔 Tus avisos</b>
     <div id="estadoAvisos" class="estado-avisos"></div>
@@ -627,7 +628,7 @@ if ("serviceWorker" in navigator) {
   // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
   // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
   // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
-  const SW_V = "lector-v45";
+  const SW_V = "lector-v46";
   navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
   const versionSW = () => new Promise(fin => {
     const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
@@ -664,12 +665,13 @@ if ("serviceWorker" in navigator) {
   <button data-ir="bonos" data-tab="bonos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C9 8 7 7 7 5s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z"/></svg>Bonos</button>
   <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
 </nav>
-<script src="cuenta-config.js?v=45"></script>
-<script src="cuenta.js?v=45"></script>
-<script src="mentores.js?v=45"></script>
-<script src="app.js?v=45"></script>
-<script src="guia.js?v=45"></script>
-<script src="muro.js?v=45"></script>
-<script src="perfil.js?v=45"></script>
+<script src="cuenta-config.js?v=46"></script>
+<script src="cuenta.js?v=46"></script>
+<script src="mentores.js?v=46"></script>
+<script src="app.js?v=46"></script>
+<script src="toques.js?v=46"></script>
+<script src="guia.js?v=46"></script>
+<script src="muro.js?v=46"></script>
+<script src="perfil.js?v=46"></script>
 </body>
 </html>

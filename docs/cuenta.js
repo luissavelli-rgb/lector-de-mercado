@@ -356,7 +356,7 @@ api.leer = async archivo => {
   if (r.contenido) guardados[archivo] = {actualizado: r.actualizado, contenido: r.contenido};
   return guardados[archivo].contenido;
 };
-api.rpc = (n, d) => rpc(n, d);
+api.rpc = async (n, d) => { const r = await rpc(n, d); if (window.Toques) Toques.hecho(n); return r; };
 // fotos de la comunidad: cajón privado "muro". El nombre nunca se repite, así que el teléfono puede guardarlas
 api.subirFoto = async (nombre, archivo) => { const {error: e} = await sb.storage.from("muro").upload(nombre, archivo, {contentType: "image/jpeg", cacheControl: "31536000"}); if (e) throw e; };
 api.foto = async nombre => { const {data, error: e} = await sb.storage.from("muro").download(nombre); if (e) throw e; return data; };

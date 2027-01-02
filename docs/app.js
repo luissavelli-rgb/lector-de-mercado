@@ -37,7 +37,9 @@ const estrategia = id => id === "imp" ? IMP : (E && E.estrategias.find(e => e.id
 
 // ---------- sonido (WebAudio, sin archivos) ----------
 let audio = null, sonido = localStorage.getItem("sonido") !== "0";
-function pintarSonido() { q("icoSonido").textContent = sonido ? "🔔 encendido" : "🔕 apagado"; q("btnAjustes").textContent = sonido ? "🔔" : "🔕"; }
+function pintarSonido() { q("icoSonido").textContent = sonido ? "🔔 encendido" : "🔕 apagado"; q("btnAjustes").textContent = sonido ? "🔔" : "🔕"; if (window.Toques) Toques.pintar(); }
+const ctxAudio = () => { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== "running") audio.resume(); return audio; };
+window.sonidoApp = {ctx: ctxAudio, encendido: () => sonido};      // lo usa toques.js
 // interruptores de avisos (se guardan en el teléfono y, para las notificaciones con la app cerrada, en OneSignal)
 const TIPOS_AV = [
   ["senal", "🔔 Señales (entra ahora y en 1 min)"],
@@ -110,9 +112,9 @@ function timbal(t0, dest) {
 const N = {G3: 196, C4: 262, E4: 330, G4: 392, A4: 440, C5: 523, D5: 587, E5: 659, G5: 784, C6: 1047, E6: 1319, G6: 1568};
 function sonar(tipo = "senal") {
   if (!sonido) return;
+  if (window.Toques) Toques.callar();
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === "suspended") audio.resume();
+    ctxAudio();
     const comp = audio.createDynamicsCompressor(); comp.connect(audio.destination);
     const t = audio.currentTime + 0.03;
     if (tipo === "ganada") {          // ganada: campanitas agudas y brillantes que suben, con brillo final

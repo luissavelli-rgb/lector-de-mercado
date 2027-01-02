@@ -291,5 +291,17 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   await p.waitForSelector("text=nueva@x.co ya puede entrar"); assert(nombres(p).includes("invitar") && !nombres(p).includes("registrar_uso"));
   await p.click("[data-correo='beto@x.co']"); await p.waitForSelector("text=beto@x.co ya no puede entrar"); assert.deepEqual(p.errores, []); ok("la administradora invita y quita");
   await p.click("[data-correo='eva@x.co'][data-accion=sinlimite]"); await p.waitForSelector("text=eva@x.co tiene acceso sin límite"); await p.click("[data-correo='eva@x.co'][data-accion=apagarlo]"); await p.waitForSelector("text=Apagaste el enlace de eva@x.co"); assert.deepEqual(p.llamadas.filter(x => x[0] === "enlace_de").at(-1)[1], {correo_de: "eva@x.co", apagar: true}); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // sonidos al navegar: cada botón el suyo, se apagan aparte, y nunca tapan un aviso
+  p = await abrir({...ANA, acepto: true, usuario: "ana.r"}); await p.waitForFunction(() => window.Cuenta && Cuenta.yo); await p.evaluate(() => window.Guia && Guia.activa() && document.querySelector("[data-salir]")?.click());
+  const suena = async hacer => { await p.evaluate(() => { Toques.ultimo = ""; }); await hacer(); await p.waitForTimeout(150); return p.evaluate(() => Toques.ultimo); };
+  assert.equal(await suena(() => p.click("#tabbar [data-tab=aprender]")), "pestana"); assert.equal(await suena(() => p.click("#p-aprender [data-ir=estrategias]")), "toque"); assert.equal(await suena(() => p.click("#atras")), "volver"); assert.equal(await suena(() => p.click("#p-aprender .tit")), "");
+  await p.click("#btnAjustes"); const casilla = p.locator("#tiposAvisos label").first();
+  assert.equal(await suena(() => casilla.click()), "apaga"); assert.equal(await suena(() => casilla.click()), "", "el aviso de ejemplo suena solo"); await foto(p, "sonidos");
+  assert.equal(await suena(() => p.click("#tabbar [data-tab=inicio]")), "", "callado mientras suena un aviso"); await p.waitForTimeout(2600);
+  await p.click("#btnAjustes"); await p.click("#btnToques"); assert(/apagado/.test(await p.innerText("#btnToques"))); assert.equal(await suena(() => p.click("#tabbar [data-tab=inicio]")), ""); await p.click("#btnAjustes"); assert(/encendido/.test(await p.innerText("#btnSonido")), "los avisos siguen");
+  assert.equal(await suena(() => p.click("#btnToques")), "enciende"); await p.click("#btnSonido"); assert(await p.isDisabled("#btnToques")); assert.equal(await suena(() => p.click("#tabbar [data-tab=inicio]")), "");
+  await p.click("#btnAjustes"); await p.click("#btnSonido"); await p.waitForTimeout(2600);
+  assert.equal(await suena(() => p.evaluate(() => Cuenta.rpc("anotar_practica", {mercado_de: "Oro", resultado_de: "perdio", nota_de: ""}))), "hecho"); assert.equal(await suena(() => p.evaluate(() => Cuenta.rpc("mis_referidos"))), "");
+  assert.deepEqual(p.errores, []); ok("sonidos al navegar: se apagan y no tapan los avisos");
   await nav.close(); srv.close(); console.log("TODO BIEN");
 })().catch(e => { console.error(e); process.exit(1); });
