@@ -16,14 +16,12 @@ def borde(c,lado,col,k=1.):
     """Luz de la luna en el contorno del lado indicado."""
     a=np.asarray(c).astype(float);al=a[...,3]/255;sh=np.roll(al,-lado*14,1);r=np.clip(al-sh,0,1);r=np.asarray(Image.fromarray((r*255).astype('uint8')).filter(ImageFilter.GaussianBlur(5)))/255.*al
     lum=.35+a[...,:3].mean(-1)/255*2.2;a[...,:3]+=np.array(col)*(r*lum*k)[...,None];return Image.fromarray(np.clip(a,0,255).astype('uint8'),'RGBA')
-def gente(W,H,el,ella,kat=None):
+def gente(W,H,el,ella):
     """el / ella = (escala, x centro, y arriba) en proporción del lienzo"""
     L=Image.new('RGBA',(W,H))
     for f,(e,cx,y),lado,rx in(('c_el',el,1,.54),('c_ella',ella,-1,.45)):
-        c=Image.open(AQUI+f+'.png');c=ImageEnhance.Brightness(c).enhance(1.16);c=borde(c,lado,(255,196,96),.9);h=int(H*e);w=int(h*c.width/c.height);c=c.resize((w,h),Image.LANCZOS)
+        c=Image.open(AQUI+f+'.png');c=ImageEnhance.Brightness(c).enhance(1.28);c=borde(c,lado,(255,196,96),.9);h=int(H*e);w=int(h*c.width/c.height);c=c.resize((w,h),Image.LANCZOS)
         p=Image.new('RGBA',(W,H));p.paste(c,(int(cx*W-rx*w),int(y*H)))
-        if kat and (k:=kat.get(f)):
-            s,ang,kx,ky=k;q=Image.open(AQUI+'c_kat.png');q=q.crop(q.getbbox());kh=int(H*s);q=q.resize((int(kh*q.width/q.height),kh),Image.LANCZOS).rotate(ang,expand=True,resample=Image.BICUBIC);g=Image.new('RGBA',(W,H));g.paste(q,(int(kx*W-q.width/2),int(ky*H)));L.alpha_composite(g)
         L.alpha_composite(sombra(p,0,int(H*.01),int(H*.02),.75));L.alpha_composite(p)
     return L
 def noche(W,H,cx,cy,r,n=70,zoom=1.25,ox=.5,oy=.25,blur=.0025):
@@ -41,10 +39,8 @@ def noche(W,H,cx,cy,r,n=70,zoom=1.25,ox=.5,oy=.25,blur=.0025):
     g=L.mean(-1,keepdims=True)/255.;L=(95+175*g**.9)*np.array([1.,.80,.47])
     mm=np.clip((R*.985-d)/(R*.02)+.5,0,1)[...,None];im=im*(1-mm)+L*mm
     return polvo(Image.fromarray(np.clip(im,0,255).astype('uint8')),n,7)
-K={'c_el':(.62,24,.085,-.02),'c_ella':(.55,-26,.935,.07)}
-def cuadro(S=1024,kat=K):return pone(noche(S,S,.5,.36,.33),gente(S,S,(1.06,.31,.06),(1.0,.70,.17),kat))
-KW={'c_el':(.60,24,.205,.01),'c_ella':(.55,-26,.795,.08)}
-def escena(W=1400,H=1138):return pone(noche(W,H,.5,.33,.30,90,1.0,.5,.35),gente(W,H,(.98,.36,.09),(.92,.655,.18),KW))
+def cuadro(S=1024):return pone(noche(S,S,.5,.36,.33),gente(S,S,(1.06,.31,.06),(1.0,.70,.17)))
+def escena(W=1400,H=1138):return pone(noche(W,H,.5,.33,.30,90,1.0,.5,.35),gente(W,H,(.98,.335,.09),(.92,.675,.18)))
 def icono():
     """Más cerca y con los ojos más claros, para que se lea en pequeño."""
     L=gente(1024,1024,(1.16,.285,-.005),(1.10,.715,.115));a=np.asarray(pone(noche(1024,1024,.5,.33,.33,40),L))/255.

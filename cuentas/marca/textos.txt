@@ -22,3 +22,27 @@ people, text, watermark, frame, cartoon, sun, daylight, red
 photo of an ornate katana sword hilt, black silk cord diamond wrapping, engraved gold round guard, engraved gold pommel, black lacquered scabbard, isolated on plain light grey background, soft studio light, sharp detail, photorealistic
 ---
 hands, person, text, watermark, blurry, clutter, plastic, cartoon
+=== t_el
+video game concept art, painted illustration of a noble male ninja character, black hood with gold embroidery, black gold mask covering nose and mouth, dark brown eyes, thick dark brows, warm tan skin, thick gold chain over black leather armor, large engraved gold tiger head emblem on chest, long sleeves, golden moon, navy night, rim light
+---
+tattoo, makeup, bare mouth, visible lips, nose visible, photo, plastic, deformed eyes, blue eyes, angry, weapons, swords, text, logo, watermark, blurry, helmet, horns
+=== tig
+engraved gold tiger head emblem, front view, symmetrical, tiger stripes, calm noble expression, ornate japanese metalwork relief, centered on plain solid black background, soft studio light
+---
+text, letters, lion mane, frame, circle, body, photo of animal, colors, orange fur, watermark, blurry
+=== t_ella
+video game concept art, painted illustration of an elegant kunoichi character, black hood with gold embroidery, long straight silky dark hair flowing out of the hood down over her chest, black gold mask covering nose and mouth, honey brown eyes, black leather armor, engraved gold tiger emblem, long sleeves, golden moon, navy night, rim light
+---
+tattoo, bare mouth, visible lips, nose visible, cleavage, photo, doll, plastic, deformed eyes, blue eyes, weapons, swords, text, logo, watermark, blurry, helmet, horns
+=== t_ella2
+semi-realistic digital painting, soft brushwork, fantasy game heroine, elegant kunoichi, long silky straight dark brown hair falling from inside the black hood over her chest, individual strands with soft highlights, black gold mask, honey brown eyes, gentle gaze, black leather armor with gold engraving, soft cinematic light
+---
+comic outlines, harsh contrast, posterized, tattoo, visible lips, nose visible, cleavage, photo, deformed eyes, weapons, swords, text, watermark, blurry, scarf
+=== t_ella3
+video game concept art, semi-realistic digital painting of an elegant kunoichi, black hood with gold embroidery, long silky straight dark brown hair with fine strands falling over her chest, black gold mask, honey brown eyes, gentle gaze, black leather armor, engraved gold tiger head emblem on chest, soft cinematic light
+---
+comic outlines, ribbons, harsh contrast, tattoo, visible lips, nose visible, cleavage, photo, deformed eyes, weapons, swords, text, watermark, blurry
+=== o_el2
+semi-realistic digital painting, close-up of a handsome man's dark brown almond eyes looking at viewer, soft catchlights, natural dark eyebrows, open relaxed eyes, warm tan skin, kind calm noble gaze, black hood with gold trim, black gold mask, soft cinematic light
+---
+unibrow, bushy brows, droopy eyelids, crossed eyes, light eyes, angry, frown, wrinkles, makeup, photo, blurry, nose, mouth
