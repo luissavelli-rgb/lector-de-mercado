@@ -47,5 +47,5 @@ La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), 
 ## Marca
 
 - El nombre sale de `docs/marca.js`; el que se ve debajo del ícono, de `docs/manifest.webmanifest`. Al cambiarlo, edita los dos y corre `cuentas/tabla-bonos/hacer.js`.
-- Dibujos 3D en `cuentas/marca/` (Blender desde Python: `pip install bpy scikit-image scipy pillow`, unos 6 minutos). En una copia de esa carpeta: `python3 tela.py; python3 f_par.py .014 1024 40; python3 f_ella.py; python3 f_esc.py .035 1400 40; python3 archivos.py RUTA_docs`. La insignia blanca de Android se dibujó aparte. Si cambia el ícono, cambia también el nombre del archivo, para que Chrome ofrezca la actualización.
+- Imágenes en `cuentas/marca/`, hechas con Stable Diffusion XL (licencia que permite uso comercial, modelo `ai/stable-diffusion` de Docker Hub): `gen.py` crea, `ojos.py` y `miel.py` cuidan los ojos, `corte.py` recorta, `textos.txt` guarda lo que se pidió. Para cambiar tamaños o fondo basta `python3 cuentas/marca/componer.py docs`. La insignia blanca de Android se dibujó aparte. Si cambia el ícono, cambia también el nombre del archivo, para que Chrome ofrezca la actualización.
 - `docs/icono-192.png` y `docs/insignia-96.png` se conservan para los avisos que envíe un bot que todavía no se haya reiniciado.
