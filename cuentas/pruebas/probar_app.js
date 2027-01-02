@@ -201,6 +201,14 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
   await p.click("[data-pp-ocultar]"); assert(!await p.isVisible("#primerosPasos")); assert.deepEqual(p.errores, []);
   p = await abrir(ANAR, {datos: datosGuia, hash: "#trades"}); await p.waitForFunction(() => Cuenta.yo); await p.waitForTimeout(300); assert.equal(await p.locator("#guia").count(), 0);
   await p.evaluate(() => { document.getElementById("alarma").className = "alarma"; location.hash = "#inicio"; }); await p.waitForSelector("text=¿Cuánto sabes de trading?"); ok("recorrido: una vez por persona, se salta y se repite, no tapa un aviso ni cuenta como uso");
+  // los mentores salen según el momento, y la señal abierta no queda tapada por su propia guía (pasó en la v39)
+  p = await abrir(ANAR, {datos: datosGuia, hash: "#aprender"}); await p.waitForFunction(() => Cuenta.yo); await p.waitForSelector("#aprMentor img[src*=ella-ensena]");
+  await p.evaluate(() => { localStorage.setItem("guia:ana.r", '{"visto":1,"oculta":1}'); document.getElementById("alarma").className = "alarma"; location.hash = "#inicio"; }); await p.waitForSelector("#hero .hero-ninja"); await p.waitForTimeout(300);
+  await p.evaluate(() => { const g = document.getElementById("guia"); if (g) g.remove(); document.getElementById("hero").click(); }); await p.waitForSelector("#p-senal .mentor img");
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#p-senal .guia")).position), "static", "la guía de la señal tapa la pantalla");
+  assert(await p.evaluate(() => Object.values(Mentor.FRASE).every(f => f.length === 2)) && Object.keys(await p.evaluate(() => Mentor.FRASE)).length > 10);
+  for (const [, pose] of lee("mentores.js").matchAll(/\["(el{1,2}a?-[a-z]+)"/g)) assert(fs.existsSync(path.join(DOCS, `ninja-pose-${pose}.webp`)), pose);
+  assert.deepEqual(p.errores, []); ok("mentores: cada uno en su momento, y la señal se ve completa");
 
   // bonos, perfil y registro de práctica
   const enCalma = n => n === "estado.json" ? {generado: new Date().toISOString(), ...vacio} : null;

@@ -384,7 +384,7 @@ window.verOperacion = function (o) {
        Vence a las <b>${hora(tv)}</b> · faltan <b data-t="${tv}" data-ya="terminando…">—</b>. ${o.velasNota || "El gráfico se actualiza solo mientras está abierto."}`
     : `${o.grupo ? esc(o.grupo) + " · " : ""}Entró ${dia(te)} a las <b>${hora(te)}</b> en <b>${fmt(o.pe)}</b> y cerró a las <b>${hora(tv)}</b> en <b>${fmt(o.ps)}</b>:
     el precio ${o.ps > o.pe ? "subió" : o.ps < o.pe ? "bajó" : "quedó igual"}${o.ps === o.pe ? " (empate = pérdida)" : ""}, y la señal era ${o.dir === "CALL" ? "⬆️ CALL (que suba)" : "⬇️ PUT (que baje)"}.
-    ${o.velas && o.velas.length ? "Velas de 5 min reales de ese momento." : "Las velas de esta operación todavía no están guardadas: se ven solo la entrada y el cierre."}`) + porque + boton;
+    ${o.velas && o.velas.length ? "Velas de 5 min reales de ese momento." : "Las velas de esta operación todavía no están guardadas: se ven solo la entrada y el cierre."}`) + Mentor.tarjeta(curso ? "enCurso" : gano ? "gano" : "perdio") + porque + boton;
   const bs = q("poTxt").querySelector("[data-po-senal]");
   if (bs) bs.onclick = () => { cerrarOp(); ir("senal/" + encodeURIComponent(bs.dataset.poSenal)); };
   q("pruebaOp").classList.add("on");
@@ -654,7 +654,7 @@ function pintarCripto() {
     <div class="t2">${dia(T(o.vela))} ${hora(T(o.vela))} · entrada ${nf(o.entrada)}${o.salida != null ? " → " + nf(o.salida) : ""}</div></div>
     <div class="der"><b>${o.resultado === "gano" ? "✅" : o.resultado ? "❌" : "⏳"}</b>${o.resultado ? "<small>📈 ver</small>" : ""}</div></div>`).join("");
   const pr = R.n ? `${R.g} de ${R.n} = <b style="color:${R.pct >= C.equilibrio ? "var(--verde)" : "var(--rojo)"}">${R.pct}%</b> (equilibrio ${C.equilibrio}%)` : "todavía sin operaciones cerradas";
-  el.innerHTML = `<div class="lista" id="criptoAhora" style="margin:12px 0"></div><div class="reloj-caja"${act.length ? ` data-urge="${T(act[0].hasta)}"` : ""}>${caja}</div>
+  el.innerHTML = `<div class="lista" id="criptoAhora" style="margin:12px 0"></div><div class="reloj-caja"${act.length ? ` data-urge="${T(act[0].hasta)}"` : ""}>${caja}</div>${Mentor.tarjeta(act.length ? "ahoraCripto" : (C.monedas || []).some(m => m.cerca) ? "alto" : "descanso")}
     <div class="aviso-imp">🧪 <b>En prueba.</b> En el estudio: ${e.prueba}% en meses que no se usaron para elegirla (${e.n_prueba} casos), ${e.tarde1m}% entrando 1 min tarde, ${e.meses} meses ganando.
       <b>En vivo:</b> ${pr}.</div>
     ${mon}
@@ -886,6 +886,8 @@ function pintarRiesgo() {
     ? `<b>⏸ Pausa hasta mañana</b><br>Hoy van ${R.ganadas_hoy} ganadas y ${R.perdidas_hoy} perdidas. La regla dice parar después de ${R.stop} pérdidas: los días así suelen seguir mal. No se avisa nada más hoy.`
     : `🛡️ Regla de hoy: máx ${R.max30} cada 30 min · parar tras ${R.stop} pérdidas. <b>Hoy: ${R.ganadas_hoy} ✅ · ${R.perdidas_hoy} ❌</b>`;
 }
+// el ninja que acompaña la tarjeta grande: la pose y la frase dependen del momento (mentores.js)
+const heroNinja = k => `<div class="dice"><b>${Mentor.nombre(k)}:</b> ${Mentor.frase(k)}</div>${Mentor.img(Mentor.pose(k), "hero-ninja")}`;
 function pintarHero() {
   const h = q("hero"), {al, hor} = todas();
   const ya = al.find(a => a.tipo === "senal");
@@ -893,7 +895,7 @@ function pintarHero() {
   if (!o) {
     h.className = "hero";
     h.innerHTML = `<div class="etq">Próxima oportunidad</div><div class="que">Nada por ahora</div>
-      <div class="pie">${E.mercado_abierto ? "El bot revisa cada 5 minutos." : "El mercado real abre el domingo 5 p.m. (hora de Nueva York)."}</div>`;
+      <div class="pie">${E.mercado_abierto ? "El bot revisa cada 5 minutos." : "El mercado real abre el domingo 5 p.m. (hora de Nueva York)."}</div>${heroNinja(E.riesgo && E.riesgo.pausa ? "pausa" : E.mercado_abierto ? "descanso" : "cerrado")}`;
     h.onclick = null; return;
   }
   const e = estrategia(o.estrategia);
@@ -905,7 +907,7 @@ function pintarHero() {
   if (o.entrada) h.dataset.urge = T(o.entrada); else delete h.dataset.urge;
   h.innerHTML = `<div class="etq">${ya ? "🔔 Oportunidad ahora" : "Próxima oportunidad"}</div>
     <div class="que">${e.icono} ${esc(o.mercado)} <span class="dir-${o.dir === "CALL" ? "call" : "put"}">${flecha(o.dir)}</span> ${o.min} min · ${Math.round(o.pct)}%</div>
-    <div class="reloj">${reloj}</div><div class="pie">${pie}</div>`;
+    <div class="reloj">${reloj}</div><div class="pie">${pie}</div>${heroNinja(E.riesgo && E.riesgo.pausa ? "pausa" : ya ? "ahora" : !o.entrada ? "alto" : T(o.entrada) - Date.now() < 10 * 60000 ? "casi" : "vigila")}`;
   h.onclick = () => ir("senal/" + encodeURIComponent(o.id));
 }
 
@@ -1056,7 +1058,7 @@ function pintarSenal(id) {
       <div><b>${o.dir} · ${esc(o.mercado)}</b><br>vencimiento <b>${o.min} min</b> · ${e.icono} ${esc(e.nombre)} · ${Math.round(o.pct)}%${marcaHor(o)}</div></div>
     ${o.estrategia === "imp" && I ? `<div class="aviso-imp${textoAviso().col === "r" ? " malo" : ""}">${textoAviso().html}</div>` : ""}
     ${o.bloqueo ? `<div class="riesgo-caja pausa"><b>${esc(o.bloqueo_txt)}</b><br>Se muestra solo para que veas qué pasa; el bot no la cuenta como operación tuya.</div>` : ""}
-    ${caja}${o.tipo === "cerca" && o.estrategia !== "imp" ? botonSeguir(o.estrategia + "|" + o.mercado) : ""}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}
+    ${caja}${Mentor.tarjeta(pasada ? "tarde" : o.bloqueo || (E && E.riesgo && E.riesgo.pausa) ? "pausa" : o.tipo === "cerca" ? "alto" : !o.entrada ? "ahora" : T(o.entrada) - ahoraS < 60000 ? "ahora" : T(o.entrada) - ahoraS < 10 * 60000 ? "casi" : "vigila")}${o.tipo === "cerca" && o.estrategia !== "imp" ? botonSeguir(o.estrategia + "|" + o.mercado) : ""}${cerca}${o.estrategia === "imp" ? "" : guia(o, m)}
     <button class="btn-linea noesta" data-noesta="${esc(o.mercado)}">🚫 ${esc(o.mercado)} no está en Exnova ahora</button>
     <div class="grafico"><canvas id="lienzo"></canvas></div>
     <div class="sub" style="margin:0 2px">Velas de 5 min · <span style="color:var(--verde)">— piso</span> · <span style="color:var(--rojo)">— techo</span> ·
@@ -1279,7 +1281,7 @@ function pintarAnalisis(nuevo) {
   const el = q("anCuerpo");
   if (analisis && Date.now() - analisis.t > 10 * 60000) { analisis = null; el.innerHTML = ""; sel.value = ""; }   // ya no vale: toca otra foto
   if (!analisis) {
-    if (!el.innerHTML) el.innerHTML = `<div class="caja"><h3>Antes de entrar, para y mira</h3>El mercado no siempre está en su mejor momento, y no siempre te da una oportunidad.
+    if (!el.innerHTML) el.innerHTML = `${Mentor.tarjeta("foto")}<div class="caja"><h3>Antes de entrar, para y mira</h3>El mercado no siempre está en su mejor momento, y no siempre te da una oportunidad.
       Muchas veces el precio no está cerca del piso ni del techo. Operar es saber esperar el momento correcto, no entrar porque tienes ganas o porque quieres recuperar.</div>`;
     return;
   }
@@ -1294,7 +1296,7 @@ function pintarAnalisis(nuevo) {
     ["Entrar para recuperar lo que perdiste", "El mercado no sabe cuánto perdiste. La siguiente entrada no te debe nada."],
     ["Perseguir una vela que ya corrió", "Cuando la ves grande, el movimiento ya pasó."]];
   if (d.tipo === "si") no.unshift(["Entrar tarde", "La señal dura unos minutos. Después ya no es la misma."]);
-  el.innerHTML = `<div class="an-dict ${d.tipo}"><b class="g">${esc(d.titulo)}</b>${esc(d.texto.replace(/m\.\./g, "m."))}</div>${antes}${cab}
+  el.innerHTML = `<div class="an-dict ${d.tipo}"><b class="g">${esc(d.titulo)}</b>${esc(d.texto.replace(/m\.\./g, "m."))}</div>${Mentor.tarjeta(d.tipo === "si" ? (d.cripto ? "ahoraCripto" : "fotoSi") : d.tipo === "espera" ? "fotoEspera" : "fotoNo")}${antes}${cab}
     ${foto ? `<div class="caja"><h3>Lo que veo en tu foto</h3><b>${esc(nombre)}${L.otc ? " (OTC)" : ""}</b>${L.vela && L.vela !== "no_se_ve" ? ` · velas de ${esc(L.vela)}` : ""}
       ${(L.se_ve || []).length ? `<ul style="margin:6px 0 0;padding-left:20px">${L.se_ve.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>${corr}` : `<div class="seccion">${esc(nombre)}</div>`}
     <div class="caja guia"><h3>Qué esperar para entrar</h3>${anCuando(d, nombre)}</div>
