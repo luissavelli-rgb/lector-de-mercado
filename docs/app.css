@@ -260,5 +260,11 @@ body{color:var(--blanco);font-family:system-ui,-apple-system,"Segoe UI",Roboto,s
 /* marca ninja */
 .marca b{display:block;font-size:.95rem;line-height:1.1;letter-spacing:0;white-space:normal}
 .marca small{margin-top:3px}
-#hero{padding-right:140px;min-height:172px;overflow:hidden}
-#hero::after{content:"";position:absolute;right:-36px;bottom:0;width:172px;height:136px;background:url(ninja-espera.png) center bottom/contain no-repeat;pointer-events:none}
+#hero{position:relative;min-height:200px;overflow:hidden;padding-right:128px}
+#hero .dice{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:.84rem;line-height:1.35;color:#dbe4f5}
+#hero .dice b,.mentor b{color:var(--oro2)}
+.hero-ninja{position:absolute;right:2px;bottom:0;width:124px;height:168px;object-fit:contain;object-position:right bottom;pointer-events:none}
+.mentor{display:flex;align-items:flex-end;gap:10px;margin:14px 0 12px;min-height:92px}
+.mentor .ninja{flex:0 0 92px;width:92px;height:104px;object-fit:contain;object-position:center bottom}
+.mentor p{position:relative;flex:1;margin:0 0 14px;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--marino2);border:1px solid var(--linea);font-size:.92rem;line-height:1.4}
+.mentor b{display:block;font-size:.8rem}

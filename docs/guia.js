@@ -14,29 +14,29 @@ const PASOS = [
     texto: `<dl><dt class="dir-call">⬆️ CALL</dt><dd>La señal espera que el precio <b>suba</b>.</dd>
       <dt class="dir-put">⬇️ PUT</dt><dd>La señal espera que el precio <b>baje</b>.</dd>
       <dt>⏱ 15 min</dt><dd>Es el <b>vencimiento</b>: cuánto dura la operación. Al terminar ese tiempo se sabe si ganó o perdió.</dd></dl>`},
-  {nivel: 1, pantalla: "inicio", ver: [tab("inicio"), "#hero"], titulo: "Inicio: qué viene y cuánto falta",
+  {nivel: 1, pantalla: "inicio", ninja: "el-vigila", ver: [tab("inicio"), "#hero"], titulo: "Inicio: qué viene y cuánto falta",
     texto: "Aquí está la próxima señal con su cuenta regresiva. Si dice «Nada por ahora», no hay nada que hacer. <b>Esperar también es parte de operar.</b>"},
-  {nivel: 1, titulo: "Así se lee una señal", texto: `
+  {nivel: 1, ninja: "el-senala", titulo: "Así se lee una señal", texto: `
     <div class="item i-call guia-ej"><div class="izq"><div class="t1">EUR/USD <span class="dir-call">⬆️ CALL</span> 15 min <span class="pill verde">60%</span></div>
       <div class="t2">Ejemplo inventado</div></div><div class="der"><b>4:30</b><small>para entrar</small></div></div>
     <ul><li><b>EUR/USD</b>: el mercado, sin «OTC».</li><li><b>CALL 15 min</b>: espera que suba en 15 min.</li>
       <li><b>60%</b>: de 100 casos parecidos ganaron unos 60 y <b>perdieron unos 40</b>. No es una promesa.</li>
       <li><b>4:30</b>: lo que falta para entrar. Si se te pasó, déjala ir.</li></ul>
     <p>Toca una señal para ver su porqué y los pasos.</p>`},
-  {nivel: 1, pantalla: "inicio", ver: ["#ahoraLista"], titulo: "¿Entro ya o espero?",
+  {nivel: 1, pantalla: "inicio", ninja: "ella-alto", ver: ["#ahoraLista"], titulo: "¿Entro ya o espero?",
     texto: `<ul><li>🟢 <b>Entra ya</b>: la señal está activa por pocos minutos.</li><li>🚨 <b>Prepárate</b>: todavía no. Puede cancelarse.</li>
       <li>⏱ <b>En curso</b>: ya empezó, no entres tarde.</li></ul>`},
-  {nivel: 2, pantalla: "trades", ver: [tab("trades"), "#tradesCuerpo"], titulo: "Trades: cómo van y cómo terminaron",
+  {nivel: 2, pantalla: "trades", ninja: "el-paciente", ver: [tab("trades"), "#tradesCuerpo"], titulo: "Trades: cómo van y cómo terminaron",
     texto: "Cada señal que entra aparece aquí. Toca una para ver en el gráfico dónde entró y dónde terminó. Mirar varias <b>sin operar</b> es una buena forma de practicar."},
-  {nivel: 2, pantalla: "resultados", ver: [tab("trades"), '#reg .fila-ir[data-ir="estrategias"]'], titulo: "Resultados: aquí están las estadísticas",
+  {nivel: 2, pantalla: "resultados", ninja: "el-senala", ver: [tab("trades"), '#reg .fila-ir[data-ir="estrategias"]'], titulo: "Resultados: aquí están las estadísticas",
     texto: "Se abren desde Trades, arriba. Mira qué porcentaje gana cada estrategia, con las que pierden incluidas. Para no perder dinero hay que acertar más de <b>54 de cada 100</b>, no 50, porque al ganar te pagan menos de lo que arriesgas."},
   {nivel: 3, pantalla: "analisis", ver: [tab("analisis"), ".foto-grande"], titulo: "Análisis: pregunta con una foto",
     texto: "Cuando ya entiendas las señales, toma una foto de tu gráfico. Te dice qué esperar y qué no hacer. Muchas veces la respuesta es «ahora no»."},
-  {nivel: 3, pantalla: "comunidad", ver: [tab("comunidad"), ".mu-caja"], titulo: "Comunidad: pregunta y comparte",
+  {nivel: 3, pantalla: "comunidad", ninja: "juntos", ver: [tab("comunidad"), ".mu-caja"], titulo: "Comunidad: pregunta y comparte",
     texto: "Pregunta lo que no entiendas y cuenta cómo te fue, también cuando pierdes. Toca la foto de una persona para ver su perfil. <b>El equipo nunca te pide dinero ni claves.</b>"},
-  {nivel: 3, pantalla: "inicio", ver: ["#btnAjustes", "#btnAyuda"], titulo: "Avisos y ayuda",
+  {nivel: 3, pantalla: "inicio", ninja: "el-senala", ver: ["#btnAjustes", "#btnAyuda"], titulo: "Avisos y ayuda",
     texto: "En la <b>campana</b> eliges qué avisos te llegan y encuentras tu cuenta. El botón <b>?</b> te explica la pantalla donde estés y repite este recorrido."},
-  {nivel: 1, titulo: "Antes de empezar, tres reglas",
+  {nivel: 1, ninja: "ella-calma", titulo: "Antes de empezar, tres reglas",
     texto: `<ol><li><b>Empieza en demo</b>, con dinero de práctica.</li><li><b>Las señales también pierden.</b> Hasta las mejores fallan unas 4 de cada 10, y puede haber varias pérdidas seguidas.</li>
       <li><b>Siempre el mismo monto pequeño.</b> Nunca lo dobles para recuperar.</li></ol><p>Te dejé una lista corta de primeros pasos en Inicio.</p>`},
 ];
@@ -118,7 +118,8 @@ function caja(html, centro) {
 // ---------- recorrido ----------
 function bienvenida() {
   abrirCapa(); pasos = []; i = 0;
-  const el = caja(`<div class="guia-etq">BIENVENIDA</div><h2>Te muestro la app en 2 minutos</h2>
+  const el = caja(`<img class="guia-dos" src="ninja-pose-saludo.webp" alt=""><div class="guia-etq">BIENVENIDA</div><h2>Te mostramos la app en 2 minutos</h2>
+    <p>Somos <b>Tora</b> y <b>Shizu</b>. Él vigila el mercado; ella te ayuda a esperar y a aprender.</p>
     <p>Hay bastante información. Vamos por orden: primero lo más importante y al final lo que puede esperar.</p>
     <p><b>¿Cuánto sabes de trading?</b></p>
     <button class="btn-oro" data-cero type="button">Empiezo desde cero</button>
@@ -138,7 +139,7 @@ function paso(n) {
   if (p.pantalla) irA("#" + p.pantalla);
   const el = caja(`<div class="guia-cab"><span class="guia-nivel n${p.nivel}">${NIVEL[p.nivel]}</span><span>${i + 1} de ${pasos.length}</span></div>
     <div class="guia-avance" aria-hidden="true"><i style="width:${100 * (i + 1) / pasos.length}%"></i></div>
-    <h2>${p.titulo}</h2><div class="guia-txt">${p.texto}</div>
+    <div class="guia-tit"><h2>${p.titulo}</h2>${Mentor.img(p.ninja || "ella-ensena")}</div><div class="guia-txt">${p.texto}</div>
     <div class="guia-bot">${i ? '<button class="btn-linea" data-antes type="button">Atrás</button>' : ""}<button class="btn-oro" data-sigue type="button">${ultimo ? "Empezar" : "Siguiente"}</button></div>
     ${ultimo ? "" : '<button class="guia-saltar" data-salir type="button">Saltar</button>'}`, !p.ver);
   el("[data-sigue]").onclick = () => ultimo ? terminar("terminó") : paso(i + 1);

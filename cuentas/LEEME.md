@@ -47,5 +47,6 @@ La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), 
 ## Marca
 
 - El nombre sale de `docs/marca.js`; el que se ve debajo del ícono, de `docs/manifest.webmanifest`. Al cambiarlo, edita los dos y corre `cuentas/tabla-bonos/hacer.js`.
-- Imágenes en `cuentas/marca/`: `pareja.jpg` se hizo en Google Flow (`textos.txt` guarda lo que se pidió) y `silueta.png` es su recorte (`corte.py`, con el modelo BiRefNet). Para cambiar tamaños o encuadre basta `python3 cuentas/marca/componer.py docs`. La insignia blanca de Android se dibujó aparte. Si cambia el ícono, cambia también el nombre del archivo, para que Chrome ofrezca la actualización.
+- Imágenes en `cuentas/marca/`, hechas en Google Flow (`textos.txt` guarda lo que se pidió): `pareja.jpg` para el ícono y `entrada.jpg` para la pantalla de entrada. Para cambiar tamaños o encuadre basta `python3 cuentas/marca/componer.py docs`. La insignia blanca de Android se dibujó aparte. Si cambia el ícono, cambia también el nombre del archivo, para que Chrome ofrezca la actualización.
+- Mentores: `docs/mentores.js` tiene los nombres (Tora, él; Shizu, ella), las frases y qué pose sale en cada momento. Las poses son `docs/ninja-pose-*.webp` (`cuentas/marca/poses.py` las recorta). Son compañeros y guías, no una pareja romántica, y nunca empujan a operar: aun en «ahora» recuerdan el monto pequeño y que se puede dejar pasar.
 - `docs/icono-192.png` y `docs/insignia-96.png` se conservan para los avisos que envíe un bot que todavía no se haya reiniciado.

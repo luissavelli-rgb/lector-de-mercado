@@ -1,5 +1,5 @@
 /* Recorrido de bienvenida, ayuda (?) y primeros pasos */
-.guia{position:fixed;inset:0;z-index:75}
+#guia{position:fixed;inset:0;z-index:75}
 .guia-sombra{position:absolute;inset:0;width:100%;height:100%;fill:rgba(4,9,22,.8)}
 .guia-aros i{position:absolute;border:2px solid var(--oro2);box-shadow:0 0 18px rgba(245,215,122,.45);pointer-events:none}
 .guia-caja{position:absolute;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;max-height:calc(100% - 110px);overflow:auto;
@@ -37,3 +37,7 @@
 .pp-ok{flex:0 0 24px;height:24px;border-radius:50%;border:2px solid var(--linea);display:grid;place-items:center;font-style:normal;font-weight:900;font-size:.8rem;color:var(--marino)}
 .sig .pp-ok{border-color:var(--oro)}.ok .pp-ok{background:var(--verde);border-color:var(--verde)}
 @media (prefers-reduced-motion:reduce){.guia-caja.entra{animation:none}.guia-avance i{transition:none}}
+.guia-dos{display:block;height:130px;margin:0 auto 6px}
+.guia-tit{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-bottom:1px solid var(--linea);margin-bottom:10px}
+.guia-tit h2{flex:1;padding-bottom:10px;margin:0}.guia-tit .ninja{flex:0 0 auto;width:78px;height:84px;object-fit:contain;object-position:center bottom}
+@media (max-height:700px){.guia-dos{height:84px}.guia-tit{margin-bottom:6px;border:0}.guia-tit h2{padding-bottom:0}.guia-tit .ninja{width:44px;height:44px;object-fit:cover;object-position:center top}}
