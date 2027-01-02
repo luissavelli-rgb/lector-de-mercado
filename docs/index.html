@@ -7,13 +7,13 @@
 <meta name="theme-color" content="#0a1630">
 <meta name="robots" content="noindex">
 <title>Ninja Trading Community</title>
-<script src="marca.js?v=48"></script>
+<script src="marca.js?v=49"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=48">
-<link rel="stylesheet" href="cuenta.css?v=48">
-<link rel="stylesheet" href="guia.css?v=48">
-<link rel="stylesheet" href="perfil.css?v=48">
-<link rel="stylesheet" href="muro.css?v=48">
+<link rel="stylesheet" href="app.css?v=49">
+<link rel="stylesheet" href="cuenta.css?v=49">
+<link rel="stylesheet" href="guia.css?v=49">
+<link rel="stylesheet" href="perfil.css?v=49">
+<link rel="stylesheet" href="muro.css?v=49">
 <link rel="icon" href="equipo-192.png">
 <link rel="apple-touch-icon" href="equipo-apple.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -628,7 +628,7 @@ if ("serviceWorker" in navigator) {
   // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
   // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
   // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
-  const SW_V = "lector-v48";
+  const SW_V = "lector-v49";
   navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
   const versionSW = () => new Promise(fin => {
     const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
@@ -665,13 +665,14 @@ if ("serviceWorker" in navigator) {
   <button data-ir="bonos" data-tab="bonos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C9 8 7 7 7 5s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z"/></svg>Bonos</button>
   <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
 </nav>
-<script src="cuenta-config.js?v=48"></script>
-<script src="cuenta.js?v=48"></script>
-<script src="mentores.js?v=48"></script>
-<script src="app.js?v=48"></script>
-<script src="toques.js?v=48"></script>
-<script src="guia.js?v=48"></script>
-<script src="muro.js?v=48"></script>
-<script src="perfil.js?v=48"></script>
+<script src="cuenta-config.js?v=49"></script>
+<script src="cuenta.js?v=49"></script>
+<script src="mentores.js?v=49"></script>
+<script src="vida.js?v=49"></script>
+<script src="app.js?v=49"></script>
+<script src="toques.js?v=49"></script>
+<script src="guia.js?v=49"></script>
+<script src="muro.js?v=49"></script>
+<script src="perfil.js?v=49"></script>
 </body>
 </html>
