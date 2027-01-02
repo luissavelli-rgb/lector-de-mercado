@@ -11,17 +11,17 @@
   "theme_color": "#0a1630",
   "icons": [
     {
-      "src": "ninja-192.png",
+      "src": "equipo-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "ninja-512.png",
+      "src": "equipo-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "ninja-maskable-512.png",
+      "src": "equipo-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

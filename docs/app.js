@@ -186,7 +186,7 @@ async function notificar(titulo, cuerpo, ruta, etiqueta) {
   if (window.OneSignal) return;   // con OneSignal las notificaciones llegan del servidor (no repetir)
   try {
     const reg = await navigator.serviceWorker.ready;
-    reg.showNotification(titulo, {body: cuerpo, icon: "ninja-192.png", badge: "ninja-insignia-96.png", tag: etiqueta,
+    reg.showNotification(titulo, {body: cuerpo, icon: "equipo-192.png", badge: "ninja-insignia-96.png", tag: etiqueta,
       renotify: true, requireInteraction: true, data: {url: location.pathname + "#" + (ruta || "inicio")}, vibrate: [500, 150, 500, 150, 500]});
   } catch (x) {}
 }
@@ -1471,7 +1471,7 @@ q("btnProbar").onclick = async () => {
   alarma("🔔 Así suena una señal", "Si no escuchaste nada, sube el volumen del teléfono y quita el modo silencio.", null, "senal");
   if ("Notification" in window && Notification.permission === "granted") {
     try { const reg = await navigator.serviceWorker.ready;
-      reg.showNotification(`🔔 Prueba de ${MARCA.nombre}`, {body: "Así te llega un aviso con la app cerrada.", icon: "ninja-192.png", badge: "ninja-insignia-96.png",
+      reg.showNotification(`🔔 Prueba de ${MARCA.nombre}`, {body: "Así te llega un aviso con la app cerrada.", icon: "equipo-192.png", badge: "ninja-insignia-96.png",
         tag: "prueba", renotify: true, requireInteraction: true, vibrate: [500, 150, 500, 150, 500], data: {url: location.pathname + "#inicio"}}); } catch (x) {}
   }
   ponerInsignia(1); setTimeout(() => { if (E) pintar(); else ponerInsignia(0); }, 8000);
