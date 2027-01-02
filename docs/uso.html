@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0a1630">
-<title>Uso de la app · Lector de Mercado</title>
-<link rel="icon" href="icono-192.png">
+<title>Uso de la app · Ninja Trading Community</title>
+<script src="marca.js?v=44"></script>
+<link rel="icon" href="ninja-192.png">
 <link rel="stylesheet" href="cuenta.css">
 <style>
 *{box-sizing:border-box}
@@ -75,7 +76,7 @@ const nom = s => NOMBRES[s] || s;
 const fecha = f => new Date(f).toLocaleString("es-CO", {timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
 const wa = t => { const d = t.replace(/\D/g, ""); return /^3\d{9}$/.test(d) ? "57" + d : d; };      // celular colombiano sin indicativo
 function avisarle({tel, nombre}) {
-  const t = `Hola, ${nombre.split(" ")[0]}. Ya tienes acceso a Lector de Mercado. Entra aquí: ${new URL("./", location.href).href}`;
+  const t = `Hola, ${nombre.split(" ")[0]}. Ya tienes acceso a ${MARCA.nombre}. Entra aquí: ${new URL("./", location.href).href}`;
   q("avisoSol").insertAdjacentHTML("beforeend", ` <a href="https://wa.me/${wa(tel)}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Avisarle por WhatsApp</a>`);
 }
 // quién la trajo: un miembro (relación guardada) o solo lo que escribió

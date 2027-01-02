@@ -53,7 +53,7 @@ def enviar(clave, titulo, cuerpo, ruta, cuando=None, ttl=900, tema=None, tipo="s
             "data": {"tipo": dato or (tipo if isinstance(tipo, str) else tipo[0])},
             "headings": {"en": titulo, "es": titulo}, "contents": {"en": cuerpo, "es": cuerpo},
             "web_url": url or URL_APP + "#" + ruta, "ttl": ttl,
-            "chrome_web_icon": URL_APP + "icono-192.png", "chrome_web_badge": URL_APP + "insignia-96.png",
+            "chrome_web_icon": URL_APP + "ninja-192.png", "chrome_web_badge": URL_APP + "ninja-insignia-96.png",
             "priority": 10,                          # prioridad alta: despierta el teléfono (Android en reposo)
             "ios_interruption_level": "time_sensitive",
             "web_push_topic": (tema or ruta)[:60]}   # un aviso por señal, no se pisan entre sí
@@ -106,7 +106,7 @@ def guardar_estado(ruta, ahora):
 
 def revisar(clave, estado, enviadas, ahora):
     # una notificación de prueba al estrenar esta versión: confirma que los avisos llegan
-    if "prueba-v2" not in enviadas and enviar(clave, "✅ Avisos del Lector activos",
+    if "prueba-v2" not in enviadas and enviar(clave, "✅ Avisos de Ninja Trading Community activos",
                                               "Así te llegará cada señal: con sonido y aunque la app esté cerrada.",
                                               "inicio", ttl=3600, tema="prueba", tipo="prueba"):
         enviadas["prueba-v2"] = ahora.isoformat()

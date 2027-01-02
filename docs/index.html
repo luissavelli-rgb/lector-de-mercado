@@ -6,17 +6,18 @@
 <meta name="google" content="notranslate">
 <meta name="theme-color" content="#0a1630">
 <meta name="robots" content="noindex">
-<title>Lector de Mercado</title>
+<title>Ninja Trading Community</title>
+<script src="marca.js?v=44"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=43">
-<link rel="stylesheet" href="cuenta.css?v=43">
-<link rel="stylesheet" href="guia.css?v=43">
-<link rel="stylesheet" href="perfil.css?v=43">
-<link rel="stylesheet" href="muro.css?v=43">
-<link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css?v=44">
+<link rel="stylesheet" href="cuenta.css?v=44">
+<link rel="stylesheet" href="guia.css?v=44">
+<link rel="stylesheet" href="perfil.css?v=44">
+<link rel="stylesheet" href="muro.css?v=44">
+<link rel="icon" href="ninja-192.png">
+<link rel="apple-touch-icon" href="ninja-apple.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Lector">
+<meta name="apple-mobile-web-app-title" content="Ninja TC">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--fondo:#0f172a;--tarjeta:#1e293b;--borde:#334155;--txt:#e2e8f0;--suave:#94a3b8;--verde:#22c55e;--rojo:#ef4444;--amarillo:#facc15;--azul:#60a5fa}
@@ -65,7 +66,7 @@ a{color:var(--azul)}
 </head>
 <body>
 <div class="banner" id="banner" hidden>
-  <img src="icono-192.png" alt="" width="36" height="36">
+  <img src="ninja-192.png" alt="" width="36" height="36">
   <div class="t"><b>Instala la app</b><br>Tenla en tu pantalla de inicio, con su ícono.</div>
   <button class="bt" id="instalar" type="button">📲 Instalar</button>
   <button class="x" id="cerrarBanner" type="button" aria-label="Cerrar">✕</button>
@@ -73,7 +74,7 @@ a{color:var(--azul)}
 <div class="pasos" id="pasos"></div>
 <header class="app-top">
   <button class="atras" id="atras" type="button" aria-label="Volver" hidden>‹</button>
-  <div class="marca"><img src="icono-192.png" alt=""><div><b>Lector <span>de Mercado</span></b>
+  <div class="marca"><img src="ninja-192.png" alt=""><div><b data-marca>Ninja Trading Community</b>
     <small id="estadoTop"><span class="punto"></span>cargando…</small></div></div>
   <button class="icono-btn" id="btnAyuda" type="button" aria-label="Ayuda" style="font-weight:800">?</button>
   <button class="icono-btn" id="btnAjustes" type="button" data-ir="ajustes" aria-label="Avisos y ajustes">🔔</button>
@@ -253,7 +254,7 @@ a{color:var(--azul)}
     <button class="fchip on" data-ir="resultados">📊 Resultados y estadísticas</button>
   </nav>
   <div style="display:flex;align-items:center;gap:10px">
-    <img src="icono-192.png" alt="" width="40" height="40" style="border-radius:10px">
+    <img src="ninja-192.png" alt="" width="40" height="40" style="border-radius:10px">
     <div><h1>📊 Resultados</h1><div class="suave">Cada señal de la app, anotada sola. Sin elegir, sin borrar.</div></div>
   </div>
   <button class="fila-ir" data-ir="estrategias" style="margin-top:12px"><span>🧠 % de cada estrategia</span><b>›</b></button>
@@ -312,7 +313,7 @@ a{color:var(--azul)}
       <p>Regla acordada: el registro es solo para miembros hasta 100 operaciones. Si al llegar a 100 supera el equilibrio,
       se hace público y se queda público para siempre, también en las semanas malas.</p>
       <p>Educativo: no es una recomendación de inversión. Resultados pasados no garantizan resultados futuros.</p>
-      <p><a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Abrir el Lector de Mercado</a> ·
+      <p><a href="https://lector-de-mercado.streamlit.app" target="_blank" rel="noopener">Abrir el analizador en la web</a> ·
          <a href="#" id="salir">Salir (olvidar el código)</a></p>
     </div>
   </section>
@@ -625,7 +626,7 @@ if ("serviceWorker" in navigator) {
   // OneSignal registra este mismo sw.js con ?appId=…&sdkVersion=… en la dirección. Si aquí se registraba "sw.js" a secas,
   // cada carga los dos se reemplazaban, el service worker cambiaba y la app se recargaba 4-6 veces (o sin parar).
   // Ahora: si ya hay uno (el de OneSignal o el nuestro), solo se busca actualización; se registra solo si no hay ninguno.
-  const SW_V = "lector-v43";
+  const SW_V = "lector-v44";
   navigator.serviceWorker.getRegistration().then(r => r ? r.update() : navigator.serviceWorker.register("sw.js", {updateViaCache: "none"})).catch(() => {});
   const versionSW = () => new Promise(fin => {
     const c = new MessageChannel(), sw = navigator.serviceWorker.controller;
@@ -662,11 +663,11 @@ if ("serviceWorker" in navigator) {
   <button data-ir="bonos" data-tab="bonos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C9 8 7 7 7 5s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z"/></svg>Bonos</button>
   <button data-ir="aprender" data-tab="aprender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l10-4 10 4-10 4zM6 8v6c0 2 3 4 6 4s6-2 6-4V8"/></svg>Aprender</button>
 </nav>
-<script src="cuenta-config.js?v=43"></script>
-<script src="cuenta.js?v=43"></script>
-<script src="app.js?v=43"></script>
-<script src="guia.js?v=43"></script>
-<script src="muro.js?v=43"></script>
-<script src="perfil.js?v=43"></script>
+<script src="cuenta-config.js?v=44"></script>
+<script src="cuenta.js?v=44"></script>
+<script src="app.js?v=44"></script>
+<script src="guia.js?v=44"></script>
+<script src="muro.js?v=44"></script>
+<script src="perfil.js?v=44"></script>
 </body>
 </html>

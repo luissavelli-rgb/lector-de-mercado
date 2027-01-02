@@ -43,3 +43,9 @@ La app manda la foto a la función `leer-foto` (`cuentas/funciones/leer-foto`), 
 - La app publica una vez al día, a las 7 a. m. de Bogotá, con un tema por día de la semana (`publicaciones.py`). Ver la semana que viene: `python publicaciones.py --ver`. Para pausarla: `ajustes.muro_app_dia` = '9999-12-31'.
 - Fotos: cajón privado `muro`, hasta 400 KB cada una. `ajustes.muro_fotos_total` = 4000 para no pasar de 1 GB, lo gratis de Supabase.
 - Para publicar: correr `muro.sql`, publicar la app, poner `version_politica` en '2027-01-04' cuando `privacidad.html` ya esté publicada y reiniciar el ciclo del bot. Luego dar `es_admin` a las personas que van a moderar.
+
+## Marca
+
+- El nombre sale de `docs/marca.js`; el que se ve debajo del ícono, de `docs/manifest.webmanifest`. Al cambiarlo, edita los dos y corre `cuentas/tabla-bonos/hacer.js`.
+- Imágenes en `cuentas/marca/`: `pareja.jpg` se hizo en Google Flow (`textos.txt` guarda lo que se pidió) y `silueta.png` es su recorte (`corte.py`, con el modelo BiRefNet). Para cambiar tamaños o encuadre basta `python3 cuentas/marca/componer.py docs`. La insignia blanca de Android se dibujó aparte. Si cambia el ícono, cambia también el nombre del archivo, para que Chrome ofrezca la actualización.
+- `docs/icono-192.png` y `docs/insignia-96.png` se conservan para los avisos que envíe un bot que todavía no se haya reiniciado.

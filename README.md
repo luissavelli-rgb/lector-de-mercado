@@ -1,4 +1,4 @@
-# Lector de Mercado
+# Ninja Trading Community (antes Lector de Mercado)
 
 App educativa en español para opciones binarias en Exnova (solo mercado real, nunca OTC).
 Pulsa **Analizar ahora**: lee precios en vivo gratuitos (Dukascopy), marca pisos y techos,

@@ -1,7 +1,7 @@
 {
-  "name": "Lector de Mercado",
-  "short_name": "Lector",
-  "description": "Lector de Mercado: oportunidades con cuenta regresiva, estrategias, eficiencia y avisos.",
+  "name": "Ninja Trading Community",
+  "short_name": "Ninja TC",
+  "description": "Ninja Trading Community: oportunidades con cuenta regresiva, estrategias, eficiencia y avisos.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
@@ -11,17 +11,17 @@
   "theme_color": "#0a1630",
   "icons": [
     {
-      "src": "icono-192.png",
+      "src": "ninja-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "icono-512.png",
+      "src": "ninja-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "icono-maskable-512.png",
+      "src": "ninja-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
