@@ -268,3 +268,11 @@ body{color:var(--blanco);font-family:system-ui,-apple-system,"Segoe UI",Roboto,s
 .mentor .ninja{flex:0 0 92px;width:92px;height:104px;object-fit:contain;object-position:center bottom}
 .mentor p{position:relative;flex:1;margin:0 0 14px;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--marino2);border:1px solid var(--linea);font-size:.92rem;line-height:1.4}
 .mentor b{display:block;font-size:.8rem}
+.ninja.llega{animation:llega .6s ease-out}
+@keyframes llega{from{opacity:0;transform:translateY(10px)}}
+.cierre{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:20px;pointer-events:none;animation:cierre 4.6s ease both}
+.cierre>div{width:min(320px,100%);padding:18px 18px 20px;border-radius:22px;background:var(--marino2);border:1px solid var(--oro2);box-shadow:0 18px 60px rgba(0,0,0,.6);text-align:center}
+.cierre .ninja{display:block;width:230px;height:205px;margin:0 auto 12px;object-fit:contain}
+.cierre b{display:block;font-size:1.15rem;color:var(--oro2)}.cierre p{margin:6px 0 0;line-height:1.45}
+@keyframes cierre{0%,100%{opacity:0}8%,90%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ninja.llega{animation:none}}

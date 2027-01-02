@@ -24,7 +24,14 @@ window.Mentor = (() => {
   };
   const img = (pose, clase = "") => `<img class="ninja ${clase}" src="ninja-pose-${pose}.webp" alt="" loading="lazy" decoding="async">`;
   const de = pose => QUIEN[pose.split("-")[0]];
-  return {QUIEN, FRASE, img, pose: k => FRASE[k][0], nombre: k => de(FRASE[k][0]).nombre, frase: k => FRASE[k][1],
+  // al terminar una práctica o una lección los dos saludan, igual si la operación ganó o perdió: se agradece el trabajo, no la ganancia
+  function cierre(titulo, texto) {
+    document.querySelectorAll(".cierre").forEach(x => x.remove());
+    const c = document.createElement("div"); c.className = "cierre"; c.setAttribute("role", "status");
+    c.innerHTML = `<div>${img("saludo").replace(' loading="lazy"', "")}<b>${titulo}</b><p>${texto}</p></div>`;
+    document.body.appendChild(c); setTimeout(() => c.remove(), 4600);
+  }
+  return {cierre, QUIEN, FRASE, img, pose: k => FRASE[k][0], nombre: k => de(FRASE[k][0]).nombre, frase: k => FRASE[k][1],
     tarjeta: k => `<div class="mentor">${img(FRASE[k][0])}<p><b>${de(FRASE[k][0]).nombre}</b>${FRASE[k][1]}</p></div>`};
 })();
 document.getElementById("aprMentor").innerHTML = Mentor.tarjeta("aprende");

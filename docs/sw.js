@@ -1,8 +1,8 @@
 // Notificaciones push (OneSignal). Si no carga, la app sigue funcionando igual.
 try { importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js"); } catch (e) {}
 // Guarda la página para abrirla rápido; los datos del registro siempre se piden frescos.
-const CACHE = "lector-v48";
-const ARCHIVOS = ["./", "index.html", "app.css?v=48", "app.js?v=48", "toques.js?v=48", "cuenta.css?v=48", "guia.css?v=48", "guia.js?v=48", "muro.css?v=48", "muro.js?v=48", "perfil.css?v=48", "perfil.js?v=48", "marca.js?v=48", "mentores.js?v=48", "cuenta-config.js?v=48", "cuenta.js?v=48", "supabase-2.121.0.js", "manifest.webmanifest", "equipo-192.png", "ninja-insignia-96.png", "ninja-escena.jpg", "ninja-pose-el-guardia.webp", "ninja-pose-el-paciente.webp", "ninja-pose-el-senala.webp", "ninja-pose-el-vigila.webp", "ninja-pose-ella-alto.webp", "ninja-pose-ella-calma.webp", "ninja-pose-ella-ensena.webp", "ninja-pose-ella-guardia.webp", "ninja-pose-juntos.webp", "ninja-pose-saludo.webp"];
+const CACHE = "lector-v49";
+const ARCHIVOS = ["./", "index.html", "app.css?v=49", "app.js?v=49", "toques.js?v=49", "cuenta.css?v=49", "guia.css?v=49", "guia.js?v=49", "muro.css?v=49", "muro.js?v=49", "perfil.css?v=49", "perfil.js?v=49", "marca.js?v=49", "mentores.js?v=49", "vida.js?v=49", "cuenta-config.js?v=49", "cuenta.js?v=49", "supabase-2.121.0.js", "manifest.webmanifest", "equipo-192.png", "ninja-insignia-96.png", "ninja-escena.jpg", "ninja-pose-el-guardia.webp", "ninja-pose-el-paciente.webp", "ninja-pose-el-senala.webp", "ninja-pose-el-vigila.webp", "ninja-pose-ella-alto.webp", "ninja-pose-ella-calma.webp", "ninja-pose-ella-ensena.webp", "ninja-pose-ella-guardia.webp", "ninja-pose-juntos.webp", "ninja-pose-saludo.webp"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));

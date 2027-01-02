@@ -129,7 +129,7 @@ function pintarMio() {
   C.querySelectorAll("[data-hoja]").forEach(b => b.onclick = () => { pestana = b.dataset.hoja; pintarMio(); C.querySelector(`[role=tab][data-hoja=${pestana}]`).focus({preventScroll: true}); });
   q("perfilCuerpo").querySelectorAll("[data-hecha]").forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { await aprendido(b.dataset.hecha); await traer(); pintarMio(); aviso("¡Bien! Sumaste 20 puntos."); } catch (e) { b.disabled = false; aviso(SIN_RED); }
+    try { await aprendido(b.dataset.hecha); await traer(); pintarMio(); Mentor.cierre("Lección terminada", "Sumaste 20 puntos. Descansa un momento antes de la siguiente."); } catch (e) { b.disabled = false; aviso(SIN_RED); }
   });
   if (pestana === "muro") listo();
 }
@@ -238,7 +238,7 @@ function pintarPractica() {
     e.preventDefault(); const b = e.target.querySelector("[type=submit]"), nueva = !yo.hoy; b.disabled = true;
     try {
       await rpc("anotar_practica", {mercado_de: q("prMercado").value, resultado_de: e.target.elements.prQue.value, nota_de: q("prNota").value});
-      await traer(); pintarPractica(); aviso(nueva ? "Anotado. Sumaste 10 puntos." : "Anotado.");
+      await traer(); pintarPractica(); Mentor.cierre("Práctica anotada", `${nueva ? "Sumaste 10 puntos. " : ""}Anotar lo que pasó, salga como salga, es lo que enseña.`);
     } catch (x) { b.disabled = false; if (q("prError")) q("prError").textContent = /demasiados/.test(x.message) ? "Ya anotaste 30 hoy. Descansa: mañana sigues." : "No se pudo guardar. Revisa tu internet."; }
   };
   q("practicaCuerpo").querySelectorAll("[data-borra]").forEach(b => b.onclick = async () => {
