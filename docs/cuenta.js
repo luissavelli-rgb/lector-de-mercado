@@ -25,7 +25,7 @@ function pantalla(html, escena) {
     document.body.appendChild(capa);
   }
   document.documentElement.style.overflow = "hidden";
-  capa.innerHTML = `<div class="cta-caja"><img${escena ? ' class="escena" src="ninja-escena.jpg"' : ' src="ninja-192.png"'} alt="">${html}<div class="cta-error" role="alert"></div></div>`;
+  capa.innerHTML = `<div class="cta-caja"><img${escena ? ' class="escena" src="ninja-escena.jpg"' : ' src="equipo-192.png"'} alt="">${html}<div class="cta-error" role="alert"></div></div>`;
   return capa;
 }
 function cerrar() { if (capa) { capa.remove(); capa = null; } document.documentElement.style.overflow = ""; }
