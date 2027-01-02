@@ -39,7 +39,7 @@ const estrategia = id => id === "imp" ? IMP : (E && E.estrategias.find(e => e.id
 let audio = null, sonido = localStorage.getItem("sonido") !== "0";
 function pintarSonido() { q("icoSonido").textContent = sonido ? "🔔 encendido" : "🔕 apagado"; q("btnAjustes").textContent = sonido ? "🔔" : "🔕"; if (window.Toques) Toques.pintar(); }
 const ctxAudio = () => { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== "running") audio.resume(); return audio; };
-window.sonidoApp = {ctx: ctxAudio, encendido: () => sonido};      // lo usa toques.js
+window.sonidoApp = {encendido: () => sonido};      // lo usa toques.js
 // interruptores de avisos (se guardan en el teléfono y, para las notificaciones con la app cerrada, en OneSignal)
 const TIPOS_AV = [
   ["senal", "🔔 Señales (entra ahora y en 1 min)"],
